@@ -170,11 +170,14 @@ func readTarget(at point: CGPoint) -> Target? {
 
 // MARK: - 截帧（ScreenCaptureKit 单帧）
 
+/// 每次抓帧都用一个全新实例，避免上一次截图残留的 `done=true` 状态
+/// 让后续 `grab` 永远直接返回 nil（这正是"只记录第一步"的根因）。
 final class FrameGrabber: NSObject, SCStreamOutput, @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<CGImage?, Never>?
     private var done = false
 
+    /// 抓取单帧。注意：本类是**一次性**的，一次 `grab` 用完即弃。
     func grab(display: SCDisplay) async -> CGImage? {
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let cfg = SCStreamConfiguration()
@@ -250,7 +253,7 @@ struct ShotMeta {
 
 let counterQueue = DispatchQueue(label: "steplens.counter")
 var frameCounter = 0
-let grabber = FrameGrabber()
+// 注意：不再复用单个 FrameGrabber 实例 —— 它是一次性的，复用会导致第二次起截图返回 nil。
 var scDisplayCache: [SCDisplay] = []
 
 let screensInitial = activeDisplays().enumerated().map { (i, d) -> [String: Any] in
@@ -277,7 +280,8 @@ func captureShot(_ info: DisplayInfo, index: Int) async -> ShotMeta? {
     do {
         let content = try await shareableContent()
         guard let scDisplay = content.displays.first(where: { $0.displayID == info.displayID }) else { return nil }
-        guard let image = await grabber.grab(display: scDisplay) else { return nil }
+        // 每次都用全新抓帧器，避免状态污染。
+        guard let image = await FrameGrabber().grab(display: scDisplay) else { return nil }
         let n: Int = counterQueue.sync { frameCounter += 1; return frameCounter }
         let name = "s-\(Int(Date().timeIntervalSince1970 * 1000))-\(n).png"
         let url = shotsDir.appendingPathComponent(name)

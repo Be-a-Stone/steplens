@@ -205,29 +205,57 @@ fn is_executable(path: &std::path::Path) -> bool {
     path.is_file()
 }
 
+// 系统权限探测：必须在本进程（StepLens.app）内调用。
+//
+// 这些 preflight API 检查的是**调用进程自身**的 TCC 身份。权限是授予
+// StepLens.app 的，而捕获助手是另一个可执行文件；若在子进程里查会得到
+// false（身份不匹配），导致"实际能用但界面报无权限"的误报。
+#[cfg(target_os = "macos")]
+mod macos_permission {
+    #[link(name = "ApplicationServices", kind = "framework")]
+    extern "C" {
+        // 返回 Boolean（UInt8），非零表示已信任。
+        fn AXIsProcessTrusted() -> u8;
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGPreflightScreenCaptureAccess() -> u8;
+        fn CGPreflightListenEventAccess() -> u8;
+    }
+
+    pub fn ax_trusted() -> bool {
+        unsafe { AXIsProcessTrusted() != 0 }
+    }
+
+    pub fn screen_trusted() -> bool {
+        unsafe { CGPreflightScreenCaptureAccess() != 0 }
+    }
+
+    pub fn input_trusted() -> bool {
+        unsafe { CGPreflightListenEventAccess() != 0 }
+    }
+}
+
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {
-    let Some(path) = helper_path(app) else {
+    // 助手缺失时即便有权限也无法录制，_available_ 直接判定为 false。
+    if helper_path(app).is_none() {
         return HelperStatus { ax: false, screen: false, input: false, available: false };
-    };
-    let out = Command::new(path).arg("--check").output();
-    match out {
-        Ok(o) => {
-            let text = String::from_utf8_lossy(&o.stdout).to_string();
-            // 解析最后一行 JSON。
-            let line = text.lines().rev().find(|l| l.contains("\"check\""));
-            if let Some(line) = line {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
-                    return HelperStatus {
-                        ax: v["ax"].as_bool().unwrap_or(false),
-                        screen: v["screen"].as_bool().unwrap_or(false),
-                        input: v["input"].as_bool().unwrap_or(false),
-                        available: true,
-                    };
-                }
-            }
-            HelperStatus { ax: false, screen: false, input: false, available: true }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        HelperStatus {
+            ax: macos_permission::ax_trusted(),
+            screen: macos_permission::screen_trusted(),
+            input: macos_permission::input_trusted(),
+            available: true,
         }
-        Err(_) => HelperStatus { ax: false, screen: false, input: false, available: false },
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        HelperStatus { ax: false, screen: false, input: false, available: true }
     }
 }
 
@@ -342,10 +370,19 @@ fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
                 "right" => StepKind::RightClick,
                 _ => StepKind::Click,
             };
-            let frame_rect = frame_bounds.map(|r| r.to_rect()).unwrap_or_default();
-            if frame_rect.is_empty() {
-                return; // 没有截图就没有步骤（避免无图空步骤）
-            }
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            // 截图缺失时用该屏幕的虚拟边界兜底，保证"每次点击都成步"。
+            // 只有当既没有帧边界、文档里也找不到该屏幕信息时才放弃。
+            let frame_rect = match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
+                Some(r) => r,
+                None => match doc.screens.iter().find(|s| s.index == screen_index) {
+                    Some(s) => s.bounds(),
+                    None => return,
+                },
+            };
             let target_info = target.map(|t| TargetInfo {
                 role: t.role,
                 name: t.name,
@@ -366,10 +403,6 @@ fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
                 pre_action: true,
             };
             let redactions: Vec<Rect> = redact.iter().map(|r| r.to_rect()).collect();
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
             {
                 let mut rec = state.recorder.lock().unwrap();
                 rec.push_click(&mut doc, click, &redactions);
@@ -398,10 +431,18 @@ fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
             let _ = app.emit("sl://step-added", step_count(&doc));
         }
         HelperEvent::Scroll { x, y, t, screen_index, scale, frame, frame_bounds } => {
-            let frame_rect = frame_bounds.map(|r| r.to_rect()).unwrap_or_default();
-            if frame_rect.is_empty() {
-                return;
-            }
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            // 截图缺失时用屏幕边界兜底，保证每次滚动也成步。
+            let frame_rect = match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
+                Some(r) => r,
+                None => match doc.screens.iter().find(|s| s.index == screen_index) {
+                    Some(s) => s.bounds(),
+                    None => return,
+                },
+            };
             let click = RawClick {
                 kind: StepKind::Scroll,
                 x,
@@ -413,10 +454,6 @@ fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
                 screen_index,
                 scale_factor: scale,
                 pre_action: true,
-            };
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
             };
             {
                 let mut rec = state.recorder.lock().unwrap();
