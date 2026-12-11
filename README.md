@@ -128,11 +128,26 @@ macOS 15.7.7 (arm64) · Rust 1.99.1 · Node 26.4.0 · npm 11.17.0 · Swift 6.1.2
 cd apps/desktop
 npm install
 npm run tauri dev        # 开发模式，带热更新
-# 或
-npm run tauri build      # 打包 .app / .dmg（需要完整 Xcode 才能签名）
 ```
 
-首次启动后，应用会在首页检测三项系统权限并给出一键跳转。
+首次启动后，应用会在首页检测三项系统权限，并给出逐项「去开启」与「一键请求授权」。
+
+### 打包
+
+```bash
+bash scripts/setup-signing.sh   # 一次性：创建稳定签名身份（避免重建后权限失效）
+cd apps/desktop
+npm run release                 # patch 版本 +1，然后打包 .app / .dmg
+```
+
+版本号在根 `Cargo.toml`（workspace）、`apps/desktop/package.json`、
+`apps/desktop/src-tauri/tauri.conf.json` 三处保持一致；`npm run release` 会先执行
+`scripts/version.sh bump patch` 再打包，版本体现在 `.app/.dmg` 文件名与 `Info.plist`。
+
+> 关于签名：默认 ad-hoc 签名的 designated requirement 绑定 CDHash，重建即变，
+> 会让系统设置里已授予的权限失效（表现为"明明开了却报无权限"）。运行
+> `scripts/setup-signing.sh` 后会改用本地自签名证书签名，DR 基于证书根哈希、跨重建稳定，
+> 权限因此可以保留。首次切换身份需在系统设置重新授权一次，之后不再反复丢失。
 
 ### 测试
 

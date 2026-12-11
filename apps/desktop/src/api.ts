@@ -98,7 +98,10 @@ export type PermissionReport = {
 
 export const api = {
   checkPermissions: () => invoke<PermissionReport>("check_permissions"),
+  requestPermissions: () => invoke<void>("request_permissions"),
   openPermissionSettings: () => invoke<void>("open_permission_settings"),
+  openPermissionPage: (kind: "ax" | "screen" | "input") =>
+    invoke<void>("open_permission_page", { kind }),
   openExternal: (url: string) => invoke<void>("open_external", { url }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   createProject: (title: string) => invoke<Document>("create_project", { title }),

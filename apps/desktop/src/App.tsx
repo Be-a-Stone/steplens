@@ -113,7 +113,6 @@ export default function App() {
           onCreate={create}
           onDelete={remove}
           onRecheck={checkPerms}
-          onPermissionSettings={api.openPermissionSettings}
           toast={toast}
         />
       ) : (

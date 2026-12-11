@@ -1,9 +1,9 @@
 [package]
 name = "steplens-desktop"
-version = "0.1.0"
+version.workspace = true
 description = "StepLens 桌面应用"
-edition = "2021"
-license = "Proprietary"
+edition.workspace = true
+license.workspace = true
 
 [lib]
 name = "steplens_desktop_lib"

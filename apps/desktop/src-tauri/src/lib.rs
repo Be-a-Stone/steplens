@@ -49,7 +49,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::check_permissions,
+            commands::request_permissions,
             commands::open_permission_settings,
+            commands::open_permission_page,
             commands::open_external,
             commands::list_projects,
             commands::create_project,

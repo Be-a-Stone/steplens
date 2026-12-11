@@ -222,6 +222,9 @@ mod macos_permission {
     extern "C" {
         fn CGPreflightScreenCaptureAccess() -> u8;
         fn CGPreflightListenEventAccess() -> u8;
+        // Request 版本会弹系统提示并把本 app 登记进 TCC 列表。
+        fn CGRequestScreenCaptureAccess() -> u8;
+        fn CGRequestListenEventAccess() -> u8;
     }
 
     pub fn ax_trusted() -> bool {
@@ -235,6 +238,23 @@ mod macos_permission {
     pub fn input_trusted() -> bool {
         unsafe { CGPreflightListenEventAccess() != 0 }
     }
+
+    /// 请求屏幕录制与输入监控：会弹出系统提示并把 app 自动登记到
+    /// 「隐私与安全性」列表。已授权时为空操作。
+    /// 辅助功能没有无参 Request API，需用户到系统设置手动勾选（由前端引导）。
+    pub fn request_screen_and_input() {
+        unsafe {
+            let _ = CGRequestScreenCaptureAccess();
+            let _ = CGRequestListenEventAccess();
+        }
+    }
+}
+
+/// 主动触发系统授权请求：屏幕录制与输入监控会弹系统提示并自动登记到
+/// 「隐私与安全性」列表；辅助功能无此 API，需前端打开设置页引导用户手动勾选。
+pub fn request_permissions() {
+    #[cfg(target_os = "macos")]
+    macos_permission::request_screen_and_input();
 }
 
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {

@@ -38,12 +38,32 @@ pub fn check_permissions(app: AppHandle) -> PermissionReport {
     }
 }
 
+/// 主动请求系统授权（屏幕录制 / 输入监控会弹系统提示并自动登记）。
+#[tauri::command]
+pub fn request_permissions() -> R<()> {
+    capture::request_permissions();
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_permission_settings() -> R<()> {
     // 逐个打开系统设置里对应的隐私页面。
     let _ = std::process::Command::new("open")
         .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         .spawn();
+    Ok(())
+}
+
+/// 打开指定权限对应的系统设置页面（ax / screen / input）。
+#[tauri::command]
+pub fn open_permission_page(kind: String) -> R<()> {
+    let anchor = match kind.as_str() {
+        "ax" => "Privacy_Accessibility",
+        "input" => "Privacy_ListenEvent",
+        _ => "Privacy_ScreenCapture",
+    };
+    let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
+    std::process::Command::new("open").arg(url).spawn().map_err(err)?;
     Ok(())
 }
 

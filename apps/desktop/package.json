@@ -1,13 +1,15 @@
 {
   "name": "steplens-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "version:sync": "bash ../../scripts/version.sh show",
+    "release": "bash ../../scripts/version.sh bump patch && bash ../../scripts/build-signed.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
