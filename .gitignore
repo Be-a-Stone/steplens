@@ -1,0 +1,40 @@
+# Rust
+/target/
+**/target/
+*.rs.bk
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+.pnpm-store/
+
+# Tauri
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+
+# 构建产物
+build/
+*.dmg
+*.app
+
+# 编辑器
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# macOS
+.DS_Store
+._*
+
+# 本地环境与密钥
+.env
+.env.*
+!.env.example
+*.pem
+
+# 用户录制的测试数据
+/sandbox/
+*.steplens.tmp
