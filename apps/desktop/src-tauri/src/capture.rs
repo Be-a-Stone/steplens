@@ -151,18 +151,62 @@ pub struct HelperStatus {
     pub available: bool,
 }
 
-/// 助手的可执行文件路径。由 build.rs 在编译期注入。
-pub fn helper_path() -> Option<PathBuf> {
-    let p = env!("STEPLENS_HELPER");
-    if p.is_empty() {
-        return None;
+/// 助手的可执行文件路径，按优先级查找：
+/// 1. `.app/Contents/Resources/steplens-helper`（打包后的正式位置）
+/// 2. 构建期注入的 `src-tauri/resources/steplens-helper`（开发模式兜底）
+pub fn helper_path(app: &AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("steplens-helper"));
     }
-    let path = PathBuf::from(p);
-    path.is_file().then_some(path)
+    let dev = env!("STEPLENS_HELPER_DEV");
+    if !dev.is_empty() {
+        candidates.push(PathBuf::from(dev));
+    }
+
+    for path in candidates {
+        if !path.is_file() {
+            continue;
+        }
+        ensure_executable(&path);
+        if is_executable(&path) {
+            return Some(path);
+        }
+    }
+    None
 }
 
-pub fn check_permissions() -> HelperStatus {
-    let Some(path) = helper_path() else {
+#[cfg(unix)]
+fn ensure_executable(path: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.mode() & 0o111 == 0 {
+            perms.set_mode(0o755);
+            let _ = std::fs::set_permissions(path, perms);
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn ensure_executable(_path: &std::path::Path) {}
+
+#[cfg(unix)]
+fn is_executable(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|m| m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn is_executable(path: &std::path::Path) -> bool {
+    path.is_file()
+}
+
+pub fn check_permissions(app: &AppHandle) -> HelperStatus {
+    let Some(path) = helper_path(app) else {
         return HelperStatus { ax: false, screen: false, input: false, available: false };
     };
     let out = Command::new(path).arg("--check").output();
@@ -189,8 +233,8 @@ pub fn check_permissions() -> HelperStatus {
 
 /// 启动录制助手，并在后台线程里持续解析其输出。
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
-    let path = helper_path().ok_or_else(|| {
-        "捕获助手不可用（Swift 编译失败或非 macOS 构建）".to_string()
+    let path = helper_path(&app).ok_or_else(|| {
+        "捕获助手不可用（资源未随包分发或非 macOS 构建）".to_string()
     })?;
 
     let shots = {

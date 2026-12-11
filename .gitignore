@@ -18,6 +18,10 @@ apps/desktop/src-tauri/target/
 build/
 *.dmg
 *.app
+dist-installers/
+
+# 编译期生成的捕获助手二进制（由 build.rs 产出，不入库）
+apps/desktop/src-tauri/resources/steplens-helper
 
 # 编辑器
 .vscode/*

@@ -28,8 +28,8 @@ pub struct PermissionReport {
 }
 
 #[tauri::command]
-pub fn check_permissions() -> PermissionReport {
-    let s = capture::check_permissions();
+pub fn check_permissions(app: AppHandle) -> PermissionReport {
+    let s = capture::check_permissions(&app);
     PermissionReport {
         ax: s.ax,
         screen: s.screen,
