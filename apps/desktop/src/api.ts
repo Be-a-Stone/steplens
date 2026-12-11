@@ -1,0 +1,125 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+export type AnnotationType = "rect" | "ellipse";
+
+export type Annotation = {
+  id: string;
+  kind: AnnotationType;
+  r: Rect;
+  confidence: number;
+};
+
+export type Redaction = {
+  id: string;
+  r: Rect;
+  kind: "blur" | "fill";
+};
+
+export type TargetInfo = {
+  role: string;
+  name: string;
+  description: string;
+  path: string;
+  bounds: Rect | null;
+};
+
+export type Shot = {
+  file: string;
+  screenIndex: number;
+  scaleFactor: number;
+  frameBounds: Rect;
+  mode: "pre" | "current";
+};
+
+export type StepKind =
+  | "click"
+  | "double_click"
+  | "right_click"
+  | "key_press"
+  | "scroll"
+  | "type"
+  | "focus"
+  | "manual";
+
+export type Step = {
+  id: string;
+  kind: StepKind;
+  title: string;
+  description: string;
+  key: string | null;
+  shot: Shot | null;
+  target: TargetInfo | null;
+  annotation: Annotation | null;
+  manualAnnotations: Annotation[];
+  redactions: Redaction[];
+  note: string;
+  hidden: boolean;
+  tMs: number;
+};
+
+export type ScreenInfo = {
+  index: number;
+  scaleFactor: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+export type Document = {
+  schemaVersion: number;
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  capture: { appName: string; bundleId: string; windowTitle: string };
+  screens: ScreenInfo[];
+  steps: Step[];
+};
+
+export type ProjectSummary = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  createdAt: string;
+  stepCount: number;
+  appName: string;
+  coverShot: string | null;
+};
+
+export type PermissionReport = {
+  ax: boolean;
+  screen: boolean;
+  input: boolean;
+  available: boolean;
+};
+
+export const api = {
+  checkPermissions: () => invoke<PermissionReport>("check_permissions"),
+  openPermissionSettings: () => invoke<void>("open_permission_settings"),
+  openExternal: (url: string) => invoke<void>("open_external", { url }),
+  listProjects: () => invoke<ProjectSummary[]>("list_projects"),
+  createProject: (title: string) => invoke<Document>("create_project", { title }),
+  loadProject: (id: string) => invoke<Document>("load_project", { id }),
+  saveProject: (doc: Document) => invoke<void>("save_project", { doc }),
+  deleteProject: (id: string) => invoke<void>("delete_project", { id }),
+  readShot: (id: string, file: string) => invoke<string>("read_shot", { id, file }),
+  addAnnotation: (id: string, stepId: string, rect: Rect, ellipse = false) =>
+    invoke<Document>("add_annotation", { id, stepId, rect, ellipse }),
+  addRedaction: (id: string, stepId: string, rect: Rect) =>
+    invoke<Document>("add_redaction", { id, stepId, rect }),
+  clearAnnotations: (id: string, stepId: string) =>
+    invoke<Document>("clear_annotations", { id, stepId }),
+  startRecording: (projectId: string) =>
+    invoke<void>("start_recording", { projectId }),
+  stopRecording: () => invoke<void>("stop_recording"),
+  recordingActive: () => invoke<boolean>("recording_active"),
+  exportProject: (id: string, dir: string, format: string) =>
+    invoke<{ dir: string; html: string; markdown: string }>("export_project", {
+      id,
+      dir,
+      format,
+    }),
+};

@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, type Document, type Rect, type Step } from "../api";
+import ShotCanvas from "./ShotCanvas";
+import ExportDialog from "./ExportDialog";
+
+type Props = {
+  id: string;
+  recording: boolean;
+  onBack: () => void;
+  onStartRec: (id: string) => Promise<void>;
+  onStopRec: () => Promise<void>;
+  toast: (t: string) => void;
+};
+
+type Tool = "select" | "annotate" | "redact";
+
+const kindLabel: Record<string, string> = {
+  click: "点击",
+  double_click: "双击",
+  right_click: "右键",
+  key_press: "快捷键",
+  scroll: "滚动",
+};
+
+export default function Editor({ id, recording, onBack, onStartRec, onStopRec, toast }: Props) {
+  const [doc, setDoc] = useState<Document | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [shots, setShots] = useState<Record<string, string>>({});
+  const [showExport, setShowExport] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const saveTimer = useRef<number | null>(null);
+  const docRef = useRef<Document | null>(null);
+
+  docRef.current = doc;
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api.loadProject(id);
+      setDoc(d);
+      setActive((cur) => cur ?? d.steps[0]?.id ?? null);
+    } catch (e) {
+      toast(`打开失败：${e}`);
+    }
+  }, [id, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // 录制过程中，后端每有新步骤就刷新文档。
+  useEffect(() => {
+    const refresh = () => {
+      api.loadProject(id).then((d) => {
+        setDoc(d);
+        setActive((cur) => cur ?? d.steps[0]?.id ?? null);
+      });
+    };
+    window.addEventListener("sl-step-added", refresh);
+    return () => window.removeEventListener("sl-step-added", refresh);
+  }, [id]);
+
+  // 按需加载截图。
+  useEffect(() => {
+    if (!doc) return;
+    let cancelled = false;
+    (async () => {
+      const missing = doc.steps
+        .filter((s) => s.shot && !shots[s.shot.file])
+        .map((s) => s.shot!.file);
+      if (missing.length === 0) return;
+      const entries: Record<string, string> = {};
+      for (const file of missing) {
+        try {
+          entries[file] = await api.readShot(id, file);
+        } catch {
+          /* 忽略单张失败 */
+        }
+      }
+      if (!cancelled) setShots((s) => ({ ...s, ...entries }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [doc, id, shots]);
+
+  const scheduleSave = useCallback(
+    (next: Document) => {
+      setDoc(next);
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(() => {
+        api.saveProject(next).catch((e) => toast(`保存失败：${e}`));
+      }, 400);
+    },
+    [toast],
+  );
+
+  const updateStep = (stepId: string, patch: Partial<Step>) => {
+    if (!doc) return;
+    const steps = doc.steps.map((s) => (s.id === stepId ? { ...s, ...patch } : s));
+    scheduleSave({ ...doc, steps });
+  };
+
+  const reorder = (stepId: string, dir: -1 | 1) => {
+    if (!doc) return;
+    const idx = doc.steps.findIndex((s) => s.id === stepId);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= doc.steps.length) return;
+    const steps = [...doc.steps];
+    [steps[idx], steps[target]] = [steps[target], steps[idx]];
+    scheduleSave({ ...doc, steps });
+  };
+
+  const removeStep = (stepId: string) => {
+    if (!doc) return;
+    const steps = doc.steps.filter((s) => s.id !== stepId);
+    scheduleSave({ ...doc, steps });
+    setActive(steps[0]?.id ?? null);
+  };
+
+  const onDraw = async (rect: Rect) => {
+    if (!active) return;
+    try {
+      const next = tool === "redact"
+        ? await api.addRedaction(id, active, rect)
+        : await api.addAnnotation(id, active, rect, false);
+      setDoc(next);
+    } catch (e) {
+      toast(`操作失败：${e}`);
+    }
+  };
+
+  const clearMarks = async () => {
+    if (!active) return;
+    try {
+      setDoc(await api.clearAnnotations(id, active));
+    } catch (e) {
+      toast(`清空失败：${e}`);
+    }
+  };
+
+  const start = async () => {
+    setStarting(true);
+    try {
+      await onStartRec(id);
+      toast("录制已开始，去正常操作软件即可");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  if (!doc) {
+    return (
+      <div className="screen" style={{ alignItems: "center", justifyContent: "center", color: "var(--faint)" }}>
+        正在打开…
+      </div>
+    );
+  }
+
+  const activeStep = doc.steps.find((s) => s.id === active) ?? null;
+  const activeIdx = activeStep ? doc.steps.findIndex((s) => s.id === activeStep.id) + 1 : 0;
+  const visibleCount = doc.steps.filter((s) => !s.hidden).length;
+
+  return (
+    <div className="screen">
+      <div className="editor">
+        {/* 左侧列表 */}
+        <aside className="sidebar">
+          <div className="side-head">
+            <button className="back" onClick={onBack}>
+              ← 全部文档
+            </button>
+            <input
+              className="doc-title"
+              value={doc.title}
+              onChange={(e) => scheduleSave({ ...doc, title: e.target.value })}
+              spellCheck={false}
+            />
+            <div className="side-sub">
+              <span>{visibleCount} 个步骤</span>
+              {doc.capture.appName && (
+                <>
+                  <span>·</span>
+                  <span>{doc.capture.appName}</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="rec-bar">
+            {recording ? (
+              <button className="btn rec-btn danger" onClick={onStopRec}>
+                <span className="rec-live">
+                  <span className="pulse" /> 停止录制
+                </span>
+              </button>
+            ) : (
+              <button className="btn primary rec-btn" onClick={start} disabled={starting}>
+                {starting ? "启动中…" : "● 开始录制"}
+              </button>
+            )}
+          </div>
+
+          <div className="steps">
+            {doc.steps.length === 0 ? (
+              <div className="steps-empty">
+                还没有步骤。
+                <br />
+                点击「开始录制」，然后正常操作要讲解的软件，
+                <br />
+                每一步点击都会自动记录。
+              </div>
+            ) : (
+              doc.steps.map((s, i) => (
+                <div
+                  key={s.id}
+                  className={`step-item ${active === s.id ? "active" : ""} ${s.hidden ? "hidden-step" : ""}`}
+                  onClick={() => setActive(s.id)}
+                >
+                  <div className="thumb">
+                    {s.shot && shots[s.shot.file] ? (
+                      <img src={shots[s.shot.file]} alt="" />
+                    ) : null}
+                    <span className="n">{i + 1}</span>
+                  </div>
+                  <div className="txt">
+                    <div className="t">
+                      <span>{s.title || `步骤 ${i + 1}`}</span>
+                      {s.kind === "key_press" && <span className="badge">{s.key}</span>}
+                    </div>
+                    <div className="d">{s.description || kindLabel[s.kind]}</div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
+
+        {/* 右侧编辑区 */}
+        <section className="canvas">
+          <div className="canvas-head">
+            {activeStep ? (
+              <>
+                <span className="step-index">步骤 {activeIdx}</span>
+                <div className="chips" style={{ gap: 6 }}>
+                  <button
+                    className={`tool ${tool === "select" ? "on" : ""}`}
+                    onClick={() => setTool("select")}
+                  >
+                    选择
+                  </button>
+                  <button
+                    className={`tool ${tool === "annotate" ? "on" : ""}`}
+                    onClick={() => setTool("annotate")}
+                    disabled={!activeStep.shot}
+                  >
+                    框选标注
+                  </button>
+                  <button
+                    className={`tool ${tool === "redact" ? "on" : ""}`}
+                    onClick={() => setTool("redact")}
+                    disabled={!activeStep.shot}
+                  >
+                    打码遮挡
+                  </button>
+                </div>
+                <span className="spacer" />
+                <button
+                  className="tool"
+                  onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
+                >
+                  {activeStep.hidden ? "取消隐藏" : "隐藏此步"}
+                </button>
+                <button className="tool" onClick={() => reorder(activeStep.id, -1)}>
+                  ↑
+                </button>
+                <button className="tool" onClick={() => reorder(activeStep.id, 1)}>
+                  ↓
+                </button>
+                <button className="tool danger" onClick={() => removeStep(activeStep.id)}>
+                  删除
+                </button>
+                <button className="btn primary small" onClick={() => setShowExport(true)}>
+                  导出
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="step-index">导出</span>
+                <span className="spacer" />
+                <button className="btn primary small" onClick={() => setShowExport(true)}>
+                  导出文档
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="canvas-scroll" style={{ flexDirection: "column", alignItems: "center" }}>
+            {activeStep ? (
+              <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+                <ShotCanvas
+                  step={activeStep}
+                  src={activeStep.shot ? shots[activeStep.shot.file] ?? null : null}
+                  tool={tool}
+                  onSubmit={onDraw}
+                />
+              </div>
+            ) : (
+              <div className="no-shot" style={{ maxWidth: 520 }}>
+                选择左侧的一个步骤查看与编辑，或开始录制生成新步骤。
+              </div>
+            )}
+
+            {activeStep && (
+              <div style={{ width: "100%", maxWidth: 860, marginTop: 10 }} />
+            )}
+          </div>
+
+          {activeStep && (
+            <div className="detail">
+              <div className="field">
+                <label>步骤标题</label>
+                <input
+                  type="text"
+                  value={activeStep.title}
+                  onChange={(e) => updateStep(activeStep.id, { title: e.target.value })}
+                  placeholder="例如：点击「导出」"
+                />
+              </div>
+              <div className="field">
+                <label>说明文字</label>
+                <textarea
+                  value={activeStep.description}
+                  onChange={(e) => updateStep(activeStep.id, { description: e.target.value })}
+                  placeholder="补充这步操作的上下文…"
+                />
+              </div>
+              <div className="chips">
+                {activeStep.target?.path && (
+                  <span className="mini-note">控件：{activeStep.target.path}</span>
+                )}
+                <span className="mini-note right">
+                  {(activeStep.manualAnnotations.length > 0 || activeStep.redactions.length > 0) && (
+                    <button className="btn small ghost danger" onClick={clearMarks}>
+                      清除所有手画标注与遮罩
+                    </button>
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {showExport && (
+        <ExportDialog id={id} onClose={() => setShowExport(false)} toast={toast} />
+      )}
+    </div>
+  );
+}

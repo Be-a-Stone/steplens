@@ -4,7 +4,7 @@
 
 StepLens 在你正常操作软件时安静地记录每一次点击，在截图上自动圈出被点中的控件，并生成对应的说明文字。录制结束即可得到一份可直接分发、分步阅读的操作手册。
 
-> 状态：**macOS 端开发中（MVP 未发布）**
+> 状态：**macOS 端 MVP 可运行**（录制 → 自动圈选 → 编辑 → 导出 HTML/Markdown 已跑通）
 
 ---
 
@@ -81,21 +81,30 @@ StepLens 的定位：**默认全本地、买断制、控件级自动圈选**。�
 
 ```
 steplens/
-├── core/                    # Rust 核心库（跨平台）
+├── Cargo.toml               # Rust workspace 根
+├── core/                    # Rust 核心库（跨平台，无平台 API）
 │   └── src/
-│       ├── domain/          # 项目 / 步骤 / 标注 数据模型
-│       ├── events/          # InputEvent 归一化 + 步骤合并
-│       ├── privacy/         # 脱敏规则
-│       ├── ai/              # 说明文字生成
-│       └── export/          # 文档导出
+│       ├── domain.rs        # 项目 / 步骤 / 标注 / 坐标模型
+│       ├── events/          # RawClick 归一化、步骤合并、schema 迁移
+│       ├── privacy.rs       # 快捷键 / 密码框脱敏规则
+│       ├── ai/              # 文案生成 Provider（当前规则实现）
+│       ├── storage.rs       # 项目目录、原子写入、截图读写
+│       └── export/          # Markdown / HTML 分享页
 ├── apps/
 │   └── desktop/             # Tauri 2 桌面应用
-│       ├── src/             # React 前端
-│       └── src-tauri/       # Rust 壳 + macOS 平台适配
+│       ├── src/             # React 前端（列表 / 编辑器 / 截图画布）
+│       └── src-tauri/
+│           ├── src/         # Rust 壳：命令层、捕获进程管理、托盘
+│           └── helper/      # Swift 捕获助手（见 ADR 0003）
 └── docs/
     ├── adr/                 # 架构决策记录
     └── spikes/              # 技术验证结论
 ```
+
+### 数据位置
+
+项目数据保存在 `~/Library/Application Support/StepLens/projects/<id>/`，每个项目一个
+`document.json` 加一个 `shots/` 目录，便于整目录打包与迁移。
 
 ---
 
@@ -109,23 +118,26 @@ macOS 15.7.7 (arm64) · Rust 1.99.1 · Node 26.4.0 · npm 11.17.0 · Swift 6.1.2
 
 ### 前置依赖
 
-```bash
-# 1. 完整 Xcode（当前只有 Command Line Tools，Tauri 打包与 ScreenCaptureKit 链接需要完整 Xcode）
-#    从 App Store 安装后：
-sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-sudo xcodebuild -license accept
-
-# 2. Tauri CLI
-npm install -g @tauri-apps/cli@^2
-# 或 cargo install tauri-cli --version "^2"
-```
+- **Xcode 命令行工具**：`swiftc` 用于构建 macOS 捕获助手。若只有完整的 App Store 版
+  Xcode，请先 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`。
+- **Tauri CLI**：随 `npm install` 装在 `apps/desktop/node_modules`，无需全局安装。
 
 ### 本地运行
 
 ```bash
 cd apps/desktop
 npm install
-npm run tauri dev
+npm run tauri dev        # 开发模式，带热更新
+# 或
+npm run tauri build      # 打包 .app / .dmg（需要完整 Xcode 才能签名）
+```
+
+首次启动后，应用会在首页检测三项系统权限并给出一键跳转。
+
+### 测试
+
+```bash
+cargo test -p steplens-core    # 文档模型、步骤合并、导出的单元测试
 ```
 
 ---
@@ -147,11 +159,14 @@ macOS 平台层需要三项系统授权，首次启动时引导用户逐项开�
 ## 里程碑
 
 - [x] 市场调研与技术选型
-- [ ] **M1 · 捕获链路打通**：点击 → 截图 → 取得控件 `bounds` → 生成带高亮的步骤
-- [ ] **M2 · 步骤编排**：自动切分、手动增删/合并、文案改写
-- [ ] **M3 · 导出**：PDF / Markdown / HTML 分享页
+- [x] **M1 · 捕获链路打通**：点击 → 截图 → 取得控件 `bounds` → 生成带高亮的步骤
+- [x] **M2（MVP 子集）**：步骤列表、上下移动、隐藏、删除、标题/说明改写
+- [x] **M3（MVP 子集）**：Markdown / HTML 分享页导出
+- [x] M5（MVP 子集）· 密码框自动遮罩 + 手动打码
+- [ ] **M2 剩余**：多步合并、拖拽排序、大文档虚拟列表
+- [ ] **M3 剩余**：PDF（Typst）、docx
 - [ ] M4 · AI 说明生成（本地模型 + BYOK）
-- [ ] M5 · 脱敏（密码框、证件号、手动遮罩）
+- [ ] M5 剩余 · 证件号 / 银行卡规则、整窗敏感区自动检测
 - [ ] M6 · Windows 端
 - [ ] M7 · Android 轻量端
 
@@ -168,10 +183,24 @@ macOS 平台层需要三项系统授权，首次启动时引导用户逐项开�
 
 ---
 
+## 已经能做什么（MVP）
+
+1. 新建文档 → 点「开始录制」→ 正常操作任意软件，点击/双击/右键/快捷键/滚动都会记录并截图。
+2. 每个步骤自动生成标题与说明、自动用红框圈出被点中的控件（来自无障碍树）。
+3. 编辑器里可改文案、框选手动标注、打码遮挡、上下移动/隐藏/删除步骤。
+4. 一键导出：**HTML 分享页**（自包含、可直接发给同事）或 **Markdown**，截图随目录一起带走。
+
+## 已知限制（MVP）
+
+- 浏览器内部控件拿不到 AX 树时，圈选会退化（见 ADR 0003）。
+- 菜单类点击的"点击前帧"偶有抓不到的情况，该步骤会标记为当前帧。
+- 快捷键目前记录到步骤，但 `⌘` 类全局热键停止录制尚未接入（用托盘 / 按钮停止）。
+
 ## 文档
 
 - [技术选型决策](docs/adr/0001-tech-stack.md)
 - [文档数据模型](docs/adr/0002-document-model.md)
+- [macOS 捕获助手方案](docs/adr/0003-macos-capture-helper.md)
 
 ## License
 

@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { api, type Document, type PermissionReport, type ProjectSummary } from "./api";
+import Home from "./components/Home";
+import Editor from "./components/Editor";
+
+type Route = { name: "home" } | { name: "editor"; id: string };
+
+type Toast = { id: number; text: string };
+
+export default function App() {
+  const [route, setRoute] = useState<Route>({ name: "home" });
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [perms, setPerms] = useState<PermissionReport | null>(null);
+  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastSeq = useRef(0);
+
+  const toast = useCallback((text: string) => {
+    const id = ++toastSeq.current;
+    setToasts((t) => [...t, { id, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      setProjects(await api.listProjects());
+    } catch (e) {
+      toast(`读取项目失败：${e}`);
+    }
+  }, [toast]);
+
+  const checkPerms = useCallback(async () => {
+    try {
+      setPerms(await api.checkPermissions());
+    } catch {
+      setPerms({ ax: false, screen: false, input: false, available: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    checkPerms();
+    api.recordingActive().then((active) => {
+      if (active) toast("检测到录制仍在进行");
+    });
+  }, [refresh, checkPerms, toast]);
+
+  // 录制事件：步骤新增 / 状态变化。
+  useEffect(() => {
+    const unStep = listen<{ count: number }>("sl://step-added", () => {
+      // 正在录制时让编辑器知道去刷新文档。
+      window.dispatchEvent(new CustomEvent("sl-step-added"));
+    });
+    const unStatus = listen<{ type: string; message?: string; reason?: string }>(
+      "sl://recording-status",
+      (e) => {
+        const p = e.payload;
+        if (p.type === "error" && p.message) toast(p.message);
+        else if (p.type === "status" && p.message) toast(p.message);
+        else if (p.type === "ended") {
+          setRecordingId(null);
+          window.dispatchEvent(new CustomEvent("sl-recording-ended"));
+        }
+      },
+    );
+    return () => {
+      unStep.then((f) => f());
+      unStatus.then((f) => f());
+    };
+  }, [toast]);
+
+  const openProject = (id: string) => setRoute({ name: "editor", id });
+
+  const create = async () => {
+    const doc: Document = await api.createProject("未命名文档");
+    await refresh();
+    openProject(doc.id);
+  };
+
+  const remove = async (id: string) => {
+    await api.deleteProject(id);
+    await refresh();
+    toast("已删除");
+  };
+
+  const startRec = async (id: string) => {
+    try {
+      await api.startRecording(id);
+      setRecordingId(id);
+    } catch (e) {
+      toast(`开始录制失败：${e}`);
+    }
+  };
+
+  const stopRec = async () => {
+    await api.stopRecording();
+    setRecordingId(null);
+  };
+
+  return (
+    <div className="app">
+      <div className="titlebar">
+        <span className="brand">StepLens</span>
+      </div>
+
+      {route.name === "home" ? (
+        <Home
+          projects={projects}
+          perms={perms}
+          recordingId={recordingId}
+          onOpen={openProject}
+          onCreate={create}
+          onDelete={remove}
+          onRecheck={checkPerms}
+          onPermissionSettings={api.openPermissionSettings}
+          toast={toast}
+        />
+      ) : (
+        <Editor
+          id={route.id}
+          recording={recordingId === route.id}
+          onBack={() => {
+            setRoute({ name: "home" });
+            refresh();
+          }}
+          onStartRec={startRec}
+          onStopRec={stopRec}
+          toast={toast}
+        />
+      )}
+
+      {toasts.map((t) => (
+        <div key={t.id} className="toast">
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+}
