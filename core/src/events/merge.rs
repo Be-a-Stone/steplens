@@ -8,10 +8,17 @@ use crate::privacy;
 ///
 /// 策略：**每一次点击/双击/右键/快捷键/滚动都各自生成一个独立步骤**，不做自动
 /// 合并或去重。冗余步骤由用户在编辑器里手动删除即可（用户体验优先于自动精简）。
+/// 连续滚动的合并窗口：同一窗口内的后续滚动不再生成新步骤。
+/// 一次滚动手势通常持续数十到数百毫秒，800ms 可把它归并为 1 步；
+/// 明显间隔（>800ms）的两次滚动仍各自成步。
+const SCROLL_COALESCE_MS: u64 = 800;
+
 pub struct StepRecorder {
     origin_ms: Option<u64>,
     /// 自动圈选形状，默认圆形；由设置注入。
     annotation_shape: AnnotationType,
+    /// 上一次被接受的滚动步骤时间（相对录制起点），用于合并连续滚动。
+    last_scroll_ms: Option<u64>,
 }
 
 impl Default for StepRecorder {
@@ -22,11 +29,16 @@ impl Default for StepRecorder {
 
 impl StepRecorder {
     pub fn new() -> Self {
-        StepRecorder { origin_ms: None, annotation_shape: AnnotationType::Ellipse }
+        StepRecorder {
+            origin_ms: None,
+            annotation_shape: AnnotationType::Ellipse,
+            last_scroll_ms: None,
+        }
     }
 
     pub fn reset(&mut self) {
         self.origin_ms = None;
+        self.last_scroll_ms = None;
     }
 
     /// 设置自动圈选形状（圆形 -> Ellipse，方形 -> Rect）。
@@ -43,10 +55,10 @@ impl StepRecorder {
         t.saturating_sub(origin)
     }
 
-    /// 每次点击/双击/右键/滚动都会生成一个独立步骤并返回其下标。
+    /// 把一次点击/双击/右键/滚动加工为步骤并返回其下标。
     ///
-    /// 唯一不生成步骤的情况：`StepKind::Type`（普通打字，内容敏感且不是可枚举的
-    /// 界面操作）。其余一律成步，不合并、不去重。
+    /// 不生成步骤的情况：`StepKind::Type`（普通打字），以及 **同一合并窗口内的
+    /// 连续滚动**（返回 `None`）。点击/双击/右键/快捷键仍各自成步。
     pub fn push_click(&mut self, doc: &mut Document, click: RawClick, redact: &[RawRedaction]) -> Option<usize> {
         // 普通打字不单独成步：内容敏感且不属于"可复现的界面操作"。
         if click.kind == StepKind::Type {
@@ -54,6 +66,20 @@ impl StepRecorder {
         }
 
         let t_ms = self.rel(click.t_ms);
+
+        // 连滚合并：一次滚动手势会产生大量高频 wheel 事件，只保留窗口内的第一帧。
+        if click.kind == StepKind::Scroll {
+            if let Some(last) = self.last_scroll_ms {
+                if t_ms.saturating_sub(last) < SCROLL_COALESCE_MS {
+                    return None;
+                }
+            }
+            self.last_scroll_ms = Some(t_ms);
+        } else {
+            // 非滚动操作打断了滚动序列，下次滚动重新计步。
+            self.last_scroll_ms = None;
+        }
+
         // 先生成标注（需借用 click 的坐标/控件界），再做字段 move。
         let annotation = auto_circle_annotation(&click, self.annotation_shape);
 

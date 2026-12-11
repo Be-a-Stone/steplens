@@ -78,18 +78,41 @@ fn recorder_builds_annotation_and_copy() {
 }
 
 #[test]
-fn consecutive_scrolls_each_become_step() {
-    let mut doc = Document::new("滚动");
+fn continuous_scrolls_coalesce_into_one_step() {
+    let mut doc = Document::new("连续滚动");
     doc.screens.push(screen());
     let mut rec = StepRecorder::new();
     let mut s = click(10.0, 10.0, None, 0);
     s.kind = StepKind::Scroll;
     s.shot_file = Some("a.png".into());
     assert!(rec.push_click(&mut doc, s.clone(), &[]).is_some());
-    s.t_ms = 500;
+
+    // 800ms 合并窗口内的高频滚动应被丢弃，不生成新步骤。
+    s.t_ms = 200;
     s.shot_file = Some("b.png".into());
-    // 不再合并：连续的滚动也各自成步。
+    assert!(rec.push_click(&mut doc, s.clone(), &[]).is_none());
+    s.t_ms = 600;
+    s.shot_file = Some("c.png".into());
+    assert!(rec.push_click(&mut doc, s, &[]).is_none());
+
+    assert_eq!(doc.steps.len(), 1, "一次滚动手势只应生成一个步骤");
+}
+
+#[test]
+fn scrolls_far_apart_each_become_step() {
+    let mut doc = Document::new("分开滚动");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    let mut s = click(10.0, 10.0, None, 0);
+    s.kind = StepKind::Scroll;
+    s.shot_file = Some("a.png".into());
+    assert!(rec.push_click(&mut doc, s.clone(), &[]).is_some());
+
+    // 超过合并窗口的两次滚动仍是两个步骤。
+    s.t_ms = 900;
+    s.shot_file = Some("b.png".into());
     assert!(rec.push_click(&mut doc, s, &[]).is_some());
+
     assert_eq!(doc.steps.len(), 2);
 }
 

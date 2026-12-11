@@ -61,6 +61,10 @@ static HOOKS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 static FRAME_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// 双击判定：上次点击的 (time, x, y, 连击计数)。
 static LAST_CLICK: Mutex<(u32, i32, i32, u32)> = Mutex::new((0, 0, 0, 0));
+/// 滚轮去抖：一次滚动手势会产生大量高频 wheel 消息，窗口内的直接丢弃，
+/// 避免为每个消息都做一次截图与步骤写入。
+const WHEEL_COALESCE_MS: u32 = 700;
+static LAST_WHEEL_MS: AtomicU32 = AtomicU32::new(0);
 
 // ---------------------------------------------------------------------------
 // 平台接口
@@ -322,6 +326,12 @@ unsafe fn handle_scroll(lparam: LPARAM) {
     if is_self_point(pt) {
         return;
     }
+    // 滚轮去抖：合并窗口内的后续 wheel 消息直接跳过。
+    let now = info.time;
+    if now.wrapping_sub(LAST_WHEEL_MS.load(Ordering::Relaxed)) < WHEEL_COALESCE_MS {
+        return;
+    }
+    LAST_WHEEL_MS.store(now, Ordering::Relaxed);
     let Some((app, project_id, shots_dir)) = backend_snapshot() else {
         return;
     };

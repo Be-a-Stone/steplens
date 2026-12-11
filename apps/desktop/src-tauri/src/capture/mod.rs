@@ -378,9 +378,13 @@ pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent
                 scale_factor: scale,
                 pre_action: true,
             };
-            {
+            let added = {
                 let mut rec = state.recorder.lock().unwrap();
-                rec.push_click(&mut doc, click, &[]);
+                rec.push_click(&mut doc, click, &[])
+            };
+            // 连滚合并会返回 None：不写盘、不通知前端，避免刷新风暴。
+            if added.is_none() {
+                return;
             }
             let _ = state.store.write_document(&doc);
             let _ = app.emit("sl://step-added", step_count(&doc));
