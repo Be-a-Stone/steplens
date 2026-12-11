@@ -171,8 +171,9 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
     platform::start(app, project_id)
 }
 
-/// 停止录制：写入 stop 让助手自行退出，超时则强杀。
+/// 停止录制：先让平台后端停止采集，再清理可能存在的子进程。
 pub fn stop(app: &AppHandle) {
+    platform::stop(app);
     let state = app.state::<AppState>();
     let mut session = state.session.lock().unwrap();
     if let Some(mut stdin) = session.stdin.take() {
@@ -236,9 +237,14 @@ pub fn request_permissions() {
     platform::request_permissions();
 }
 
+/// 平台级初始化（Windows 的 DPI 感知等），必须在创建窗口前调用。
+pub fn init_process() {
+    platform::init_process();
+}
+
 /// 探测权限与后端可用性。`available` 表示采集后端本身是否就绪。
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {
-    let available = platform::helper_path(app).is_some();
+    let available = platform::backend_available(app);
     let (ax, screen, input) = platform::permission_status();
     let granted = |b: bool| available && b;
     HelperStatus {
@@ -249,7 +255,7 @@ pub fn check_permissions(app: &AppHandle) -> HelperStatus {
     }
 }
 
-fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
+pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
     let state = app.state::<AppState>();
     match event {
         HelperEvent::Started { ax_trusted, screen_trusted, screens } => {

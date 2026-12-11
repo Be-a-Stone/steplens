@@ -99,6 +99,17 @@ mod macos_permission {
     }
 }
 
+/// macOS 无需进程级初始化。
+pub fn init_process() {}
+
+/// 采集后端是否就绪：macOS 依赖随包分发的 Swift 助手。
+pub fn backend_available(app: &AppHandle) -> bool {
+    helper_path(app).is_some()
+}
+
+/// 停止录制：macOS 的子进程清理由共享层统一处理，这里无需额外动作。
+pub fn stop(_app: &AppHandle) {}
+
 /// (辅助功能, 屏幕录制, 输入监控) 三项授权状态。
 pub fn permission_status() -> (bool, bool, bool) {
     (

@@ -38,6 +38,8 @@ fn data_root() -> PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 平台初始化（Windows 必须在建窗前设置 DPI 感知）。
+    capture::init_process();
     let root = data_root();
 
     tauri::Builder::default()

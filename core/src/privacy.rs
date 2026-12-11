@@ -2,12 +2,22 @@
 
 /// 只有带修饰键的快捷键才算"可记录的操作"。裸字符输入一律丢弃，
 /// 避免把用户真正敲进去的敏感文本写进文档。
+///
+/// 同时识别 macOS 字形（⌘⌃⌥⇧）和 Windows 文本修饰键（Ctrl/Alt/Shift/Win），
+/// 使各平台捕获层产出的 combo 字符串都能被同一套规则判断。
 pub fn is_shortcut(combo: &str) -> bool {
     let c = combo.trim();
     if c.is_empty() {
         return false;
     }
-    c.contains('⌘') || c.contains('⌃') || c.contains('⌥') || c.contains('⇧')
+    if c.contains('⌘') || c.contains('⌃') || c.contains('⌥') || c.contains('⇧') {
+        return true;
+    }
+    // Windows 风格：按非字母数字切词，命中修饰键即算快捷键。
+    let lower = c.to_ascii_lowercase();
+    lower
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .any(|token| matches!(token, "ctrl" | "alt" | "shift" | "win" | "cmd" | "meta"))
 }
 
 /// 控件角色/名称看起来像密码输入时，返回 true，平台层据此强制遮罩。
@@ -40,6 +50,16 @@ mod tests {
         assert!(is_shortcut("⇧⌘T"));
         assert!(!is_shortcut("a"));
         assert!(!is_shortcut("abc"));
+    }
+
+    #[test]
+    fn windows_shortcut_detection() {
+        assert!(is_shortcut("Ctrl+S"));
+        assert!(is_shortcut("Ctrl+Shift+T"));
+        assert!(is_shortcut("Alt+F4"));
+        assert!(is_shortcut("Win+R"));
+        assert!(!is_shortcut("S"));
+        assert!(!is_shortcut("Enter"));
     }
 
     #[test]
