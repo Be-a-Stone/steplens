@@ -242,6 +242,11 @@ pub fn init_process() {
     platform::init_process();
 }
 
+/// 让录制悬浮窗不出现在屏幕捕获/截图里（平台实现，macOS 为空操作）。
+pub fn exclude_overlay_from_capture(title: &str) {
+    platform::exclude_overlay_from_capture(title);
+}
+
 /// 探测权限与后端可用性。`available` 表示采集后端本身是否就绪。
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {
     let available = platform::backend_available(app);

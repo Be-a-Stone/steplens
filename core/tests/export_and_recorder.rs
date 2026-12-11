@@ -210,6 +210,19 @@ fn circle_centered_on_click_when_control_is_huge_container() {
 }
 
 #[test]
+fn annotation_shape_is_configurable() {
+    let mut doc = Document::new("方形圈选");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    rec.set_annotation_shape(AnnotationType::Rect);
+    let idx = rec
+        .push_click(&mut doc, click(100.0, 100.0, None, 0), &[])
+        .expect("step recorded");
+    let ann = doc.steps[idx].annotation.as_ref().expect("auto annotation");
+    assert_eq!(ann.kind, AnnotationType::Rect, "设置为方形后应生成矩形标注");
+}
+
+#[test]
 fn medium_container_uses_fixed_radius() {
     let mut doc = Document::new("中等容器");
     doc.screens.push(screen());

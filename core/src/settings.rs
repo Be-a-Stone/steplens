@@ -1,0 +1,145 @@
+//! 应用设置模型（跨平台、纯数据）。
+//!
+//! 持久化交由应用层（桌面端把 JSON 写到数据目录）。这里只定义结构、
+//! 默认值、以及内置提示词模板。
+
+use serde::{Deserialize, Serialize};
+
+use crate::domain::AnnotationType;
+
+/// 自动圈选形状：圆形（Ellipse）/ 方形（Rect）。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnnotationShape {
+    #[default]
+    Circle,
+    Square,
+}
+
+impl AnnotationShape {
+    pub fn to_annotation_type(self) -> AnnotationType {
+        match self {
+            AnnotationShape::Circle => AnnotationType::Ellipse,
+            AnnotationShape::Square => AnnotationType::Rect,
+        }
+    }
+}
+
+/// 一条可复用的系统提示词模板。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptTemplate {
+    pub id: String,
+    pub name: String,
+    pub body: String,
+}
+
+impl Default for PromptTemplate {
+    fn default() -> Self {
+        PromptTemplate { id: "default".into(), name: "默认".into(), body: default_prompt() }
+    }
+}
+
+fn default_prompt() -> String {
+    "你是操作文档撰写助手。根据给定的界面操作上下文，输出严格 JSON（不要多余文字）：\
+     {\"title\":\"简短动作标题，不超过 20 字\",\"description\":\"一句话说明，不超过 60 字\"}。"
+        .to_string()
+}
+
+fn default_prompts() -> Vec<PromptTemplate> {
+    vec![
+        PromptTemplate {
+            id: "default".into(),
+            name: "默认".into(),
+            body: default_prompt(),
+        },
+        PromptTemplate {
+            id: "concise".into(),
+            name: "极简".into(),
+            body: "用最精炼的中文描述这一步操作。输出严格 JSON：\
+                   {\"title\":\"不超过 12 字\",\"description\":\"不超过 30 字\"}。"
+                .into(),
+        },
+        PromptTemplate {
+            id: "detailed".into(),
+            name: "详细".into(),
+            body: "以面向新手的口吻描述这一步操作，点明控件所在位置。输出严格 JSON：\
+                   {\"title\":\"不超过 24 字\",\"description\":\"不超过 100 字\"}。"
+                .into(),
+        },
+    ]
+}
+
+/// AI 文案生成配置。默认关闭，关闭时使用规则文案。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AiSettings {
+    pub enabled: bool,
+    pub endpoint: String,
+    pub api_key: String,
+    pub model: String,
+    /// 当前选中的提示词模板 id。
+    pub prompt_id: String,
+    pub prompts: Vec<PromptTemplate>,
+}
+
+impl Default for AiSettings {
+    fn default() -> Self {
+        AiSettings {
+            enabled: false,
+            endpoint: String::new(),
+            api_key: String::new(),
+            model: "gpt-4o-mini".into(),
+            prompt_id: "default".into(),
+            prompts: default_prompts(),
+        }
+    }
+}
+
+/// 全局快捷键配置（平台各自的加速键字符串）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HotkeySettings {
+    pub start: String,
+    pub stop: String,
+}
+
+impl Default for HotkeySettings {
+    fn default() -> Self {
+        HotkeySettings {
+            start: "Ctrl+Shift+F9".into(),
+            stop: "Ctrl+Shift+F10".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub annotation_shape: AnnotationShape,
+    pub ai: AiSettings,
+    pub hotkeys: HotkeySettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            annotation_shape: AnnotationShape::Circle,
+            ai: AiSettings::default(),
+            hotkeys: HotkeySettings::default(),
+        }
+    }
+}
+
+impl Settings {
+    /// 当前选中模板的系统提示词；缺失时回退到内置默认模板。
+    pub fn prompt_body(&self) -> String {
+        self.ai
+            .prompts
+            .iter()
+            .find(|p| p.id == self.ai.prompt_id)
+            .map(|p| p.body.clone())
+            .filter(|b| !b.trim().is_empty())
+            .unwrap_or_else(default_prompt)
+    }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type PermissionReport, type ProjectSummary } from "../api";
+import SettingsPanel from "./SettingsPanel";
 
 type Props = {
   projects: ProjectSummary[];
@@ -67,6 +68,7 @@ export default function Home({
 }: Props) {
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,9 +99,14 @@ export default function Home({
             <h1>我的操作文档</h1>
             <p>录制真实操作，自动生成带高亮的分步图文手册。全程本地处理。</p>
           </div>
-          <button className="btn primary" onClick={onCreate}>
-            ＋ 新建文档
-          </button>
+          <div className="home-actions">
+            <button className="btn ghost" onClick={() => setShowSettings(true)}>
+              ⚙ 设置
+            </button>
+            <button className="btn primary" onClick={onCreate}>
+              ＋ 新建文档
+            </button>
+          </div>
         </div>
 
         {perms && !perms.available && (
@@ -262,6 +269,10 @@ export default function Home({
           </div>
         )}
       </div>
+
+      {showSettings && (
+        <SettingsPanel onClose={() => setShowSettings(false)} toast={toast} />
+      )}
     </div>
   );
 }

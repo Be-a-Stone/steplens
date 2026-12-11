@@ -102,6 +102,9 @@ mod macos_permission {
 /// macOS 无需进程级初始化。
 pub fn init_process() {}
 
+/// macOS 侧的悬浮窗排除暂不处理（录制助手已按前台应用排除自身点击）。
+pub fn exclude_overlay_from_capture(_title: &str) {}
+
 /// 采集后端是否就绪：macOS 依赖随包分发的 Swift 助手。
 pub fn backend_available(app: &AppHandle) -> bool {
     helper_path(app).is_some()

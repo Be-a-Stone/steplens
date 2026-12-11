@@ -97,6 +97,27 @@ export type PermissionReport = {
   platform: "macos" | "windows" | "unknown";
 };
 
+export type AnnotationShape = "circle" | "square";
+
+export type PromptTemplate = { id: string; name: string; body: string };
+
+export type AiSettings = {
+  enabled: boolean;
+  endpoint: string;
+  apiKey: string;
+  model: string;
+  promptId: string;
+  prompts: PromptTemplate[];
+};
+
+export type HotkeySettings = { start: string; stop: string };
+
+export type Settings = {
+  annotationShape: AnnotationShape;
+  ai: AiSettings;
+  hotkeys: HotkeySettings;
+};
+
 export const api = {
   checkPermissions: () => invoke<PermissionReport>("check_permissions"),
   requestPermissions: () => invoke<void>("request_permissions"),
@@ -104,6 +125,8 @@ export const api = {
   openPermissionPage: (kind: "ax" | "screen" | "input") =>
     invoke<void>("open_permission_page", { kind }),
   openExternal: (url: string) => invoke<void>("open_external", { url }),
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   createProject: (title: string) => invoke<Document>("create_project", { title }),
   loadProject: (id: string) => invoke<Document>("load_project", { id }),

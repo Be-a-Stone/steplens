@@ -10,6 +10,8 @@ use crate::privacy;
 /// 合并或去重。冗余步骤由用户在编辑器里手动删除即可（用户体验优先于自动精简）。
 pub struct StepRecorder {
     origin_ms: Option<u64>,
+    /// 自动圈选形状，默认圆形；由设置注入。
+    annotation_shape: AnnotationType,
 }
 
 impl Default for StepRecorder {
@@ -20,11 +22,20 @@ impl Default for StepRecorder {
 
 impl StepRecorder {
     pub fn new() -> Self {
-        StepRecorder { origin_ms: None }
+        StepRecorder { origin_ms: None, annotation_shape: AnnotationType::Ellipse }
     }
 
     pub fn reset(&mut self) {
         self.origin_ms = None;
+    }
+
+    /// 设置自动圈选形状（圆形 -> Ellipse，方形 -> Rect）。
+    pub fn set_annotation_shape(&mut self, shape: AnnotationType) {
+        self.annotation_shape = shape;
+    }
+
+    pub fn annotation_shape(&self) -> AnnotationType {
+        self.annotation_shape
     }
 
     fn rel(&mut self, t: u64) -> u64 {
@@ -44,7 +55,7 @@ impl StepRecorder {
 
         let t_ms = self.rel(click.t_ms);
         // 先生成标注（需借用 click 的坐标/控件界），再做字段 move。
-        let annotation = auto_circle_annotation(&click);
+        let annotation = auto_circle_annotation(&click, self.annotation_shape);
 
         let shot = click.shot_file.map(|file| Shot {
             file,
@@ -167,7 +178,7 @@ pub fn draft_copy(step: &Step) -> (String, String) {
 /// 控件的外框（取其长边一半），但当控件界明显过大（例如 AX 只命中了整块
 /// `AXScrollArea` 容器，覆盖大半个屏幕）时，说明它不是真正的目标控件，此时退回
 /// 固定半径，避免画出占满全屏的巨型圆圈。
-fn auto_circle_annotation(click: &RawClick) -> Option<Annotation> {
+fn auto_circle_annotation(click: &RawClick, shape: AnnotationType) -> Option<Annotation> {
     let frame = click.frame_bounds;
     let cx = click.x;
     let cy = click.y;
@@ -196,7 +207,7 @@ fn auto_circle_annotation(click: &RawClick) -> Option<Annotation> {
 
     Some(Annotation {
         id: uuid::Uuid::now_v7().to_string(),
-        kind: AnnotationType::Ellipse,
+        kind: shape,
         r: circle.to_fraction(frame),
         confidence: 1.0,
     })

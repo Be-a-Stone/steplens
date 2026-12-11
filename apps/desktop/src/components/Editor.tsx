@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { api, type Document, type Rect, type Step } from "../api";
 import ShotCanvas from "./ShotCanvas";
 import ExportDialog from "./ExportDialog";
@@ -59,6 +60,27 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     window.addEventListener("sl-step-added", refresh);
     return () => window.removeEventListener("sl-step-added", refresh);
   }, [id]);
+
+  // AI 文案：录制结束后后台生成，完成时刷新文档并提示。
+  useEffect(() => {
+    const unUp = listen("sl://ai-updated", () => {
+      api
+        .loadProject(id)
+        .then((d) => setDoc(d))
+        .catch(() => {});
+    });
+    const unSt = listen<{ type: string; changed?: number }>("sl://ai-status", (e) => {
+      if (e.payload.type === "started") toast("正在用 AI 优化文案…");
+      else if (e.payload.type === "done") {
+        const n = e.payload.changed ?? 0;
+        toast(n > 0 ? `AI 已更新 ${n} 个步骤` : "AI 文案无变化");
+      }
+    });
+    return () => {
+      unUp.then((f) => f());
+      unSt.then((f) => f());
+    };
+  }, [id, toast]);
 
   // 按需加载截图。
   useEffect(() => {

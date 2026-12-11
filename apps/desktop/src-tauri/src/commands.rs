@@ -4,13 +4,13 @@ use std::path::PathBuf;
 
 use base64::Engine;
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::capture;
 use crate::state::AppState;
 use steplens_core::export::{to_html, to_markdown};
-use steplens_core::{Annotation, AnnotationType, Document, ProjectSummary, Rect, Redaction};
+use steplens_core::{Annotation, AnnotationType, Document, ProjectSummary, Rect, Redaction, Settings};
 
 type R<T> = Result<T, String>;
 
@@ -200,16 +200,83 @@ fn uuid_like() -> String {
 }
 
 #[tauri::command]
+pub fn get_settings(state: State<AppState>) -> Settings {
+    state.settings.lock().unwrap().clone()
+}
+
+/// 保存设置：同步圈选形状、重新注册全局快捷键、持久化到 settings.json。
+#[tauri::command]
+pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
+    {
+        let mut rec = state.recorder.lock().unwrap();
+        rec.set_annotation_shape(settings.annotation_shape.to_annotation_type());
+    }
+    crate::apply_hotkeys(&app, &settings.hotkeys);
+    state.write_settings(&settings)?;
+    *state.settings.lock().unwrap() = settings;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn start_recording(app: AppHandle, state: State<AppState>, project_id: String) -> R<()> {
-    // 录制前清空 reader 状态与计数器。
-    state.recorder.lock().unwrap().reset();
-    capture::start(app, project_id)
+    {
+        // 录制前清空 reader 状态，并注入当前圈选形状。
+        let shape = state.settings.lock().unwrap().annotation_shape.to_annotation_type();
+        let mut rec = state.recorder.lock().unwrap();
+        rec.reset();
+        rec.set_annotation_shape(shape);
+    }
+    capture::start(app.clone(), project_id)?;
+    // 主窗口隐藏到托盘，显示悬浮窗并把其排除出截图。
+    crate::enter_recording_ui(&app);
+    Ok(())
 }
 
 #[tauri::command]
 pub fn stop_recording(app: AppHandle) -> R<()> {
     capture::stop(&app);
+    crate::exit_recording_ui(&app);
+    // AI 文案：录制结束后按配置后台生成，失败时规则文案兜底，不打断。
+    auto_generate_ai(&app);
     Ok(())
+}
+
+/// 录制结束后后台生成 AI 文案。未启用或未配置端点时直接跳过。
+fn auto_generate_ai(app: &AppHandle) {
+    let (enabled, ai, system) = {
+        let st = app.state::<AppState>();
+        let s = st.settings.lock().unwrap();
+        (s.ai.enabled, s.ai.clone(), s.prompt_body())
+    };
+    if !enabled {
+        return;
+    }
+    let project_id = {
+        let st = app.state::<AppState>();
+        let guard = st.session.lock().unwrap();
+        guard.project_id.clone()
+    };
+    if project_id.is_empty() {
+        return;
+    }
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let mut doc = match state.store.load(&project_id) {
+            Ok(d) => d,
+            Err(_) => return,
+        };
+        let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "started" }));
+        let changed = crate::ai::generate_document(&mut doc, &ai, &system);
+        if changed > 0 {
+            let _ = state.store.write_document(&doc);
+        }
+        let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "done", "changed": changed }));
+        if changed > 0 {
+            let _ = app.emit("sl://ai-updated", serde_json::json!({}));
+        }
+    });
 }
 
 #[tauri::command]

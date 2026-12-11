@@ -98,6 +98,24 @@ export default function App() {
     setRecordingId(null);
   };
 
+  // 全局快捷键：Rust 侧注册，按下后发事件给主窗口处理。
+  useEffect(() => {
+    const un = listen<{ action: string }>("sl://hotkey", async (e) => {
+      const action = e.payload.action;
+      if (action === "stop") {
+        if (recordingId) await stopRec();
+        else await api.stopRecording();
+      } else if (action === "start") {
+        if (recordingId) return;
+        if (route.name === "editor") await startRec(route.id);
+        else toast("请先打开一个文档再开始录制");
+      }
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, [route, recordingId, toast]);
+
   const isWindows = perms?.platform === "windows";
 
   return (

@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react";
+import { api, type Settings } from "../api";
+
+type Props = {
+  onClose: () => void;
+  toast: (t: string) => void;
+};
+
+export default function SettingsPanel({ onClose, toast }: Props) {
+  const [s, setS] = useState<Settings | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .getSettings()
+      .then(setS)
+      .catch((e) => toast(`读取设置失败：${e}`));
+  }, [toast]);
+
+  if (!s) {
+    return (
+      <div className="settings-back" onClick={onClose}>
+        <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
+          <p>正在读取设置…</p>
+        </div>
+      </div>
+    );
+  }
+
+  const setAi = (patch: Partial<Settings["ai"]>) => setS({ ...s, ai: { ...s.ai, ...patch } });
+  const setHk = (patch: Partial<Settings["hotkeys"]>) =>
+    setS({ ...s, hotkeys: { ...s.hotkeys, ...patch } });
+
+  const selected = s.ai.prompts.find((p) => p.id === s.ai.promptId) ?? s.ai.prompts[0];
+  const setPromptBody = (body: string) => {
+    if (!selected) return;
+    const prompts = s.ai.prompts.map((p) => (p.id === selected.id ? { ...p, body } : p));
+    setAi({ prompts });
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.saveSettings(s);
+      toast("设置已保存");
+      onClose();
+    } catch (e) {
+      toast(`保存失败：${e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="settings-back" onClick={onClose}>
+      <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="settings-head">
+          <h3>设置</h3>
+          <button className="btn small ghost" onClick={onClose}>
+            关闭
+          </button>
+        </div>
+
+        <div className="settings-scroll">
+          <section className="settings-sec">
+            <h4>自动圈选形状</h4>
+            <div className="seg-inline">
+              <label className={s.annotationShape === "circle" ? "on" : ""}>
+                <input
+                  type="radio"
+                  checked={s.annotationShape === "circle"}
+                  onChange={() => setS({ ...s, annotationShape: "circle" })}
+                />
+                圆形
+              </label>
+              <label className={s.annotationShape === "square" ? "on" : ""}>
+                <input
+                  type="radio"
+                  checked={s.annotationShape === "square"}
+                  onChange={() => setS({ ...s, annotationShape: "square" })}
+                />
+                方形
+              </label>
+            </div>
+            <p className="settings-hint">录制时自动圈出被点控件的形状，编辑器与导出同步生效。</p>
+          </section>
+
+          <section className="settings-sec">
+            <h4>AI 文案（录制结束后自动生成）</h4>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={s.ai.enabled}
+                onChange={(e) => setAi({ enabled: e.target.checked })}
+              />
+              启用 AI 生成标题与说明（失败自动回退规则文案）
+            </label>
+            <div className="settings-grid">
+              <label>Endpoint</label>
+              <input
+                type="text"
+                value={s.ai.endpoint}
+                placeholder="https://api.openai.com/v1/chat/completions"
+                onChange={(e) => setAi({ endpoint: e.target.value })}
+              />
+              <label>API Key</label>
+              <input
+                type="password"
+                value={s.ai.apiKey}
+                placeholder="sk-..."
+                onChange={(e) => setAi({ apiKey: e.target.value })}
+              />
+              <label>Model</label>
+              <input
+                type="text"
+                value={s.ai.model}
+                onChange={(e) => setAi({ model: e.target.value })}
+              />
+            </div>
+          </section>
+
+          <section className="settings-sec">
+            <h4>提示词模板</h4>
+            <select
+              value={s.ai.promptId}
+              onChange={(e) => setAi({ promptId: e.target.value })}
+            >
+              {s.ai.prompts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <textarea
+              className="settings-prompt"
+              value={selected?.body ?? ""}
+              onChange={(e) => setPromptBody(e.target.value)}
+            />
+            <p className="settings-hint">所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。</p>
+          </section>
+
+          <section className="settings-sec">
+            <h4>全局快捷键</h4>
+            <div className="settings-grid">
+              <label>开始录制</label>
+              <input
+                type="text"
+                value={s.hotkeys.start}
+                onChange={(e) => setHk({ start: e.target.value })}
+                placeholder="Ctrl+Shift+F9"
+              />
+              <label>结束录制</label>
+              <input
+                type="text"
+                value={s.hotkeys.stop}
+                onChange={(e) => setHk({ stop: e.target.value })}
+                placeholder="Ctrl+Shift+F10"
+              />
+            </div>
+            <p className="settings-hint">示例：Ctrl+Shift+F9 / Alt+F10。保存后立即生效。</p>
+          </section>
+        </div>
+
+        <div className="modal-foot">
+          <button className="btn ghost" onClick={onClose} disabled={busy}>
+            取消
+          </button>
+          <button className="btn primary" onClick={save} disabled={busy}>
+            {busy ? "保存中…" : "保存设置"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

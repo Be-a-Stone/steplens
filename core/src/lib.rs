@@ -9,7 +9,9 @@ pub mod domain;
 pub mod events;
 pub mod export;
 pub mod privacy;
+pub mod settings;
 pub mod storage;
 
 pub use domain::*;
+pub use settings::{AnnotationShape, Settings};
 pub use storage::{Error, ProjectStore, ProjectSummary};

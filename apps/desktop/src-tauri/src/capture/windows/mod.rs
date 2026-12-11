@@ -15,7 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
 
-use windows::core::{BOOL, BSTR};
+use windows::core::{BOOL, BSTR, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
@@ -24,7 +24,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -32,9 +32,10 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetDoubleClickTime};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetCursorPos, GetMessageW,
-    GetSystemMetrics, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    HHOOK, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WH_KEYBOARD_LL,
+    CallNextHookEx, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, GetSystemMetrics,
+    GetWindowThreadProcessId, PostThreadMessageW, SetWindowDisplayAffinity, SetWindowsHookExW,
+    TranslateMessage, UnhookWindowsHookEx, WindowFromPoint, HHOOK, KBDLLHOOKSTRUCT, MSG,
+    MSLLHOOKSTRUCT, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL,
     WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
 };
 
@@ -81,6 +82,27 @@ pub fn permission_status() -> (bool, bool, bool) {
 
 pub fn request_permissions() {}
 
+/// 把指定标题的窗口排除出屏幕捕获与截图（Windows 10 2004+）。
+pub fn exclude_overlay_from_capture(title: &str) {
+    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(wide.as_ptr())) {
+            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        }
+    }
+}
+
+/// 某点是否落在本进程的窗口上（用于跳过对自身悬浮窗/主窗的录制）。
+unsafe fn is_self_point(pt: POINT) -> bool {
+    let hwnd = WindowFromPoint(pt);
+    if hwnd.is_invalid() {
+        return false;
+    }
+    let mut pid: u32 = 0;
+    let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    pid == GetCurrentProcessId()
+}
+
 /// 进程级 DPI 感知：必须在创建任何窗口之前调用。非 Windows 目标为空操作。
 pub fn init_process() {
     unsafe {
@@ -104,7 +126,9 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
 
     {
         let state = app.state::<AppState>();
-        state.session.lock().unwrap().reader_alive.store(true, Ordering::SeqCst);
+        let mut session = state.session.lock().unwrap();
+        session.reader_alive.store(true, Ordering::SeqCst);
+        session.project_id = project_id.clone();
     }
 
     // 先登记显示器信息，让文档拿到 screens（后续坐标换算依赖它）。
@@ -224,6 +248,9 @@ fn backend_snapshot() -> Option<(AppHandle, String, PathBuf)> {
 unsafe fn handle_click(msg: u32, lparam: LPARAM) {
     let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
     let pt = info.pt;
+    if is_self_point(pt) {
+        return;
+    }
 
     let kind = if msg == WM_RBUTTONDOWN {
         "right"
@@ -292,6 +319,9 @@ unsafe fn handle_click(msg: u32, lparam: LPARAM) {
 unsafe fn handle_scroll(lparam: LPARAM) {
     let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
     let pt = info.pt;
+    if is_self_point(pt) {
+        return;
+    }
     let Some((app, project_id, shots_dir)) = backend_snapshot() else {
         return;
     };
@@ -325,6 +355,9 @@ unsafe fn handle_key(vk: u16) {
     };
     let mut pt = POINT::default();
     let _ = GetCursorPos(&mut pt);
+    if is_self_point(pt) {
+        return;
+    }
     let (x, y) = (pt.x, pt.y);
     std::thread::spawn(move || {
         let shot = capture_at(&shots_dir, x, y);
