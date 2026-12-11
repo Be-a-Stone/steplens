@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.1.5] - 2026-12-12
+
+### 变更
+- 打包发布在无 `gh` CLI 的环境下自动回退到 GitHub REST API（复用本机 git 推送凭据），`npm run package:win` 可直接创建 Release 并上传安装包与便携版。
+
+### 修复
+- 补齐 0.1.1–0.1.4 的历史 GitHub Release（含安装包；0.1.4 另含便携版）。
+
 ## [0.1.4] - 2026-12-12
 
 ### 修复

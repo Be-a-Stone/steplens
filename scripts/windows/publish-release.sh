@@ -3,8 +3,8 @@
 #
 #   bash scripts/windows/publish-release.sh <version> <installer.exe>
 #
-# 依赖 `gh` CLI 已安装并登录（github.com），且对目标仓库有写权限。
-# 未安装/未登录时只提示并退出 0，不阻断打包。
+# 优先使用 `gh` CLI；没有 gh 时回退到 GitHub REST API（复用本机 git 凭据）。
+# 两处都不可用则只提示并退出 0，不阻断打包。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -12,6 +12,7 @@ VERSION="${1:-}"
 SETUP="${2:-}"
 REPO="${STEPLENS_REPO:-Be-a-Stone/steplens}"
 TAG="v${VERSION}"
+TARGET="${STEPLENS_RELEASE_TARGET:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo main)}"
 
 if [ -z "$VERSION" ] || [ -z "$SETUP" ]; then
   echo "用法：$0 <version> <installer.exe>" >&2
@@ -22,43 +23,45 @@ if [ ! -f "$SETUP" ]; then
   exit 1
 fi
 
-if ! command -v gh >/dev/null 2>&1; then
-  echo "[release] 未安装 gh CLI，跳过 GitHub Release 发布。"
-  echo "          安装并登录后重试：winget install --id GitHub.cli && gh auth login"
-  exit 0
-fi
-if ! gh auth status >/dev/null 2>&1; then
-  echo "[release] gh 未登录，跳过 GitHub Release 发布。请先运行：gh auth login"
-  exit 0
-fi
-
-# 从 CHANGELOG.md 抽取该版本的段落作为 release notes。
-NOTES="$(mktemp)"
-trap 'rm -f "$NOTES"' EXIT
+tmp_notes="$(mktemp)"
+trap 'rm -f "$tmp_notes"' EXIT
 awk -v v="$VERSION" '
   $0 ~ "^## \\["v"\\]" { f = 1 }
   f && /^## \[/ && $0 !~ "^## \\["v"\\]" { exit }
   f { print }
-' "$ROOT/CHANGELOG.md" > "$NOTES"
-if [ ! -s "$NOTES" ]; then
-  printf 'StepLens %s\n\n详见仓库 CHANGELOG.md。\n' "$TAG" > "$NOTES"
+' "$ROOT/CHANGELOG.md" > "$tmp_notes"
+if [ ! -s "$tmp_notes" ]; then
+  printf 'StepLens %s\n\n详见仓库 CHANGELOG.md。\n' "$TAG" > "$tmp_notes"
 fi
 
-PORTABLE="$ROOT/target/release/steplens-desktop.exe"
-ASSETS=("$SETUP")
-if [ -f "$PORTABLE" ]; then
-  ASSETS+=("$PORTABLE")
+# 1) 优先 gh
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  PORTABLE="$ROOT/target/release/steplens-desktop.exe"
+  ASSETS=("$SETUP")
+  [ -f "$PORTABLE" ] && ASSETS+=("$PORTABLE")
+  if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+    echo "[release] 已存在 $TAG，覆盖上传资产。"
+    gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
+  else
+    echo "[release] 通过 gh 创建 $TAG。"
+    gh release create "$TAG" "${ASSETS[@]}" \
+      --repo "$REPO" --target "$TARGET" \
+      --title "StepLens ${TAG}" --notes-file "$tmp_notes"
+  fi
+  echo "[release] 完成：https://github.com/${REPO}/releases/tag/${TAG}"
+  exit 0
 fi
 
-if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  echo "[release] 已存在 $TAG，覆盖上传资产。"
-  gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
-else
-  echo "[release] 创建 $TAG 并上传资产。"
-  gh release create "$TAG" "${ASSETS[@]}" \
-    --repo "$REPO" \
-    --target main \
-    --title "StepLens ${TAG}" \
-    --notes-file "$NOTES"
+# 2) 回退：REST API + 本机 git 凭据
+CRED="$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git credential fill 2>/dev/null || true)"
+TOKEN="$(printf '%s\n' "$CRED" | sed -n 's/^password=//p')"
+if [ -n "$TOKEN" ] && command -v node >/dev/null 2>&1; then
+  echo "[release] 未找到 gh，使用 GitHub REST API 发布 $TAG。"
+  GH_TOKEN_LOCAL="$TOKEN" STEPLENS_REPO="$REPO" \
+    node "$ROOT/scripts/windows/publish-release.mjs" "$VERSION" "$SETUP" "$TARGET"
+  exit 0
 fi
-echo "[release] 完成：https://github.com/${REPO}/releases/tag/${TAG}"
+
+echo "[release] 无 gh 且无可用 git 凭据，跳过 GitHub Release 发布。"
+echo "          安装 gh（winget install --id GitHub.cli）并登录，或配置 git 推送凭据后重试。"
+exit 0
