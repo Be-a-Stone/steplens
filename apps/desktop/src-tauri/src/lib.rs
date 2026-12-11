@@ -11,7 +11,8 @@ use tauri::Emitter;
 
 use state::AppState;
 
-/// 数据目录：macOS 下为 ~/Library/Application Support/StepLens，其他平台跟随系统。
+/// 数据目录：macOS 下为 ~/Library/Application Support/StepLens，
+/// Windows 下为 %APPDATA%\StepLens。
 fn data_root() -> PathBuf {
     #[cfg(target_os = "macos")]
     {
@@ -22,7 +23,14 @@ fn data_root() -> PathBuf {
             .join("StepLens")
             .join("projects")
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let base = std::env::var("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        base.join("StepLens").join("projects")
+    }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     {
         std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join("steplens-data")
     }
@@ -77,7 +85,7 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &stop, &quit])?;
 
-    let _tray = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::new()
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -97,8 +105,12 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                 show_main(tray.app_handle());
             }
-        })
-        .build(app)?;
+        });
+    // Windows 托盘需要显式图标；macOS 允许缺省。
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    let _tray = builder.build(app)?;
     Ok(())
 }
 

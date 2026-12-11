@@ -7,13 +7,13 @@ fn main() {
     tauri_build::build();
 }
 
-/// 用 swiftc 把 `helper/main.swift` 编成捕获助手可执行文件。
+/// 用 swiftc 把 `src/capture/macos/helper/main.swift` 编成捕获助手可执行文件。
 ///
 /// 编译成功后同时落一份到 `resources/steplens-helper`：
 /// 该文件会被 Tauri bundler 打进 `.app/Contents/Resources/`，
 /// 开发模式下也作为兜底路径被运行时直接引用。
 fn build_helper() {
-    println!("cargo:rerun-if-changed=helper/main.swift");
+    println!("cargo:rerun-if-changed=src/capture/macos/helper/main.swift");
     println!("cargo:rerun-if-env-changed=STEPLENS_SKIP_HELPER");
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
@@ -36,7 +36,7 @@ fn build_helper() {
     let build_dest = out_dir.join("steplens-helper");
 
     let status = Command::new("xcrun")
-        .args(["-sdk", "macosx", "swiftc", "-O", "helper/main.swift", "-o"])
+        .args(["-sdk", "macosx", "swiftc", "-O", "src/capture/macos/helper/main.swift", "-o"])
         .arg(&build_dest)
         .status();
 

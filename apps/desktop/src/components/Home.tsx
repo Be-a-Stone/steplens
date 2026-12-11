@@ -105,8 +105,17 @@ export default function Home({
         {perms && !perms.available && (
           <div className="perm-bar">
             <span>
-              <strong>捕获助手不可用。</strong>当前构建未编译出 macOS 捕获组件（需要 Xcode 命令行工具里的 swiftc），
-              录制功能将无法使用。
+              {perms.platform === "windows" ? (
+                <>
+                  <strong>录制功能正在适配 Windows。</strong>
+                  当前版本可浏览、编辑文档并导出 HTML / Markdown，录制能力将在后续版本提供。
+                </>
+              ) : (
+                <>
+                  <strong>捕获助手不可用。</strong>当前构建未编译出 macOS 捕获组件（需要 Xcode 命令行工具里的 swiftc），
+                  录制功能将无法使用。
+                </>
+              )}
             </span>
           </div>
         )}

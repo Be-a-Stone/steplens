@@ -25,6 +25,18 @@ pub struct PermissionReport {
     pub screen: bool,
     pub input: bool,
     pub available: bool,
+    /// 当前平台标识，前端据此调整权限文案（"macos" | "windows" | ...）。
+    pub platform: String,
+}
+
+fn platform_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "unknown"
+    }
 }
 
 #[tauri::command]
@@ -35,6 +47,7 @@ pub fn check_permissions(app: AppHandle) -> PermissionReport {
         screen: s.screen,
         input: s.input,
         available: s.available,
+        platform: platform_name().to_string(),
     }
 }
 
@@ -47,32 +60,43 @@ pub fn request_permissions() -> R<()> {
 
 #[tauri::command]
 pub fn open_permission_settings() -> R<()> {
-    // 逐个打开系统设置里对应的隐私页面。
-    let _ = std::process::Command::new("open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-        .spawn();
+    #[cfg(target_os = "macos")]
+    {
+        // 逐个打开系统设置里对应的隐私页面。
+        let _ = std::process::Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+            .spawn();
+    }
     Ok(())
 }
 
 /// 打开指定权限对应的系统设置页面（ax / screen / input）。
 #[tauri::command]
 pub fn open_permission_page(kind: String) -> R<()> {
-    let anchor = match kind.as_str() {
-        "ax" => "Privacy_Accessibility",
-        "input" => "Privacy_ListenEvent",
-        _ => "Privacy_ScreenCapture",
-    };
-    let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
-    std::process::Command::new("open").arg(url).spawn().map_err(err)?;
+    #[cfg(target_os = "macos")]
+    {
+        let anchor = match kind.as_str() {
+            "ax" => "Privacy_Accessibility",
+            "input" => "Privacy_ListenEvent",
+            _ => "Privacy_ScreenCapture",
+        };
+        let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
+        std::process::Command::new("open").arg(url).spawn().map_err(err)?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = kind;
+    }
     Ok(())
 }
 
 #[tauri::command]
-pub fn open_external(url: String) -> R<()> {
+pub fn open_external(app: AppHandle, url: String) -> R<()> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("只允许打开 http(s) 链接".into());
     }
-    std::process::Command::new("open").arg(url).spawn().map_err(err)?;
+    // 用 opener 插件跨平台打开，避免依赖 macOS 的 `open` 命令。
+    app.opener().open_url(url, None::<&str>).map_err(err)?;
     Ok(())
 }
 

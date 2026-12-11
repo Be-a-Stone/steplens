@@ -34,7 +34,7 @@ export default function App() {
     try {
       setPerms(await api.checkPermissions());
     } catch {
-      setPerms({ ax: false, screen: false, input: false, available: false });
+      setPerms({ ax: false, screen: false, input: false, available: false, platform: "unknown" });
     }
   }, []);
 
@@ -98,11 +98,15 @@ export default function App() {
     setRecordingId(null);
   };
 
+  const isWindows = perms?.platform === "windows";
+
   return (
     <div className="app">
-      <div className="titlebar">
-        <span className="brand">StepLens</span>
-      </div>
+      {!isWindows && (
+        <div className="titlebar">
+          <span className="brand">StepLens</span>
+        </div>
+      )}
 
       {route.name === "home" ? (
         <Home

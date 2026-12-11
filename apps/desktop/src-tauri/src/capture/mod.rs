@@ -1,8 +1,17 @@
-//! macOS 捕获助手（Swift 可执行文件）的进程管理与事件解析。
+//! 采集层：平台无关的事件管线 + 按平台分派的采集后端。
+//!
+//! 目录划分：
+//!   - 本文件（共享）：Session、NDJSON 读取循环、事件 → 文档（`handle_event`）
+//!   - `capture/macos/`：Swift 助手子进程 + 三权限 FFI
+//!   - `capture/windows/`：Windows 原生采集后端（录制待实现）
+//!
+//! 两个平台只需产出同形的 [`HelperEvent`]（NDJSON），产品逻辑完全不动。
+
+// Windows 采集后端尚未产出事件，共享的解析/处理逻辑暂未被引用。
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -14,9 +23,15 @@ use tauri::Manager;
 
 use crate::state::AppState;
 use steplens_core::events::RawClick;
-use steplens_core::{
-    Document, Rect, ScreenInfo, StepKind, TargetInfo,
-};
+use steplens_core::{Document, Rect, ScreenInfo, StepKind, TargetInfo};
+
+// 按平台选择采集后端目录。非 macOS 一律走 windows 目录（当前为占位实现）。
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod platform;
+#[cfg(not(target_os = "macos"))]
+#[path = "windows/mod.rs"]
+mod platform;
 
 /// 助手写到 stdout 的每一行。
 #[derive(Debug, Deserialize)]
@@ -151,161 +166,42 @@ pub struct HelperStatus {
     pub available: bool,
 }
 
-/// 助手的可执行文件路径，按优先级查找：
-/// 1. `.app/Contents/Resources/steplens-helper`（打包后的正式位置）
-/// 2. 构建期注入的 `src-tauri/resources/steplens-helper`（开发模式兜底）
-pub fn helper_path(app: &AppHandle) -> Option<PathBuf> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
-    if let Ok(dir) = app.path().resource_dir() {
-        candidates.push(dir.join("steplens-helper"));
-    }
-    let dev = env!("STEPLENS_HELPER_DEV");
-    if !dev.is_empty() {
-        candidates.push(PathBuf::from(dev));
-    }
-
-    for path in candidates {
-        if !path.is_file() {
-            continue;
-        }
-        ensure_executable(&path);
-        if is_executable(&path) {
-            return Some(path);
-        }
-    }
-    None
-}
-
-#[cfg(unix)]
-fn ensure_executable(path: &std::path::Path) {
-    use std::os::unix::fs::PermissionsExt;
-    if let Ok(meta) = std::fs::metadata(path) {
-        let mut perms = meta.permissions();
-        if perms.mode() & 0o111 == 0 {
-            perms.set_mode(0o755);
-            let _ = std::fs::set_permissions(path, perms);
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn ensure_executable(_path: &std::path::Path) {}
-
-#[cfg(unix)]
-fn is_executable(path: &std::path::Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .map(|m| m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
-}
-
-#[cfg(not(unix))]
-fn is_executable(path: &std::path::Path) -> bool {
-    path.is_file()
-}
-
-// 系统权限探测：必须在本进程（StepLens.app）内调用。
-//
-// 这些 preflight API 检查的是**调用进程自身**的 TCC 身份。权限是授予
-// StepLens.app 的，而捕获助手是另一个可执行文件；若在子进程里查会得到
-// false（身份不匹配），导致"实际能用但界面报无权限"的误报。
-#[cfg(target_os = "macos")]
-mod macos_permission {
-    #[link(name = "ApplicationServices", kind = "framework")]
-    extern "C" {
-        // 返回 Boolean（UInt8），非零表示已信任。
-        fn AXIsProcessTrusted() -> u8;
-    }
-
-    #[link(name = "CoreGraphics", kind = "framework")]
-    extern "C" {
-        fn CGPreflightScreenCaptureAccess() -> u8;
-        fn CGPreflightListenEventAccess() -> u8;
-        // Request 版本会弹系统提示并把本 app 登记进 TCC 列表。
-        fn CGRequestScreenCaptureAccess() -> u8;
-        fn CGRequestListenEventAccess() -> u8;
-    }
-
-    pub fn ax_trusted() -> bool {
-        unsafe { AXIsProcessTrusted() != 0 }
-    }
-
-    pub fn screen_trusted() -> bool {
-        unsafe { CGPreflightScreenCaptureAccess() != 0 }
-    }
-
-    pub fn input_trusted() -> bool {
-        unsafe { CGPreflightListenEventAccess() != 0 }
-    }
-
-    /// 请求屏幕录制与输入监控：会弹出系统提示并把 app 自动登记到
-    /// 「隐私与安全性」列表。已授权时为空操作。
-    /// 辅助功能没有无参 Request API，需用户到系统设置手动勾选（由前端引导）。
-    pub fn request_screen_and_input() {
-        unsafe {
-            let _ = CGRequestScreenCaptureAccess();
-            let _ = CGRequestListenEventAccess();
-        }
-    }
-}
-
-/// 主动触发系统授权请求：屏幕录制与输入监控会弹系统提示并自动登记到
-/// 「隐私与安全性」列表；辅助功能无此 API，需前端打开设置页引导用户手动勾选。
-pub fn request_permissions() {
-    #[cfg(target_os = "macos")]
-    macos_permission::request_screen_and_input();
-}
-
-pub fn check_permissions(app: &AppHandle) -> HelperStatus {
-    // 助手缺失时即便有权限也无法录制，_available_ 直接判定为 false。
-    if helper_path(app).is_none() {
-        return HelperStatus { ax: false, screen: false, input: false, available: false };
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        HelperStatus {
-            ax: macos_permission::ax_trusted(),
-            screen: macos_permission::screen_trusted(),
-            input: macos_permission::input_trusted(),
-            available: true,
-        }
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        HelperStatus { ax: false, screen: false, input: false, available: true }
-    }
-}
-
-/// 启动录制助手，并在后台线程里持续解析其输出。
+/// 启动录制：交给平台后端真正拉起采集源。
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
-    let path = helper_path(&app).ok_or_else(|| {
-        "捕获助手不可用（资源未随包分发或非 macOS 构建）".to_string()
-    })?;
+    platform::start(app, project_id)
+}
 
-    let shots = {
-        let state = app.state::<AppState>();
-        state.store.shots_dir(&project_id).map_err(|e| e.to_string())?
-    };
-    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+/// 停止录制：写入 stop 让助手自行退出，超时则强杀。
+pub fn stop(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut session = state.session.lock().unwrap();
+    if let Some(mut stdin) = session.stdin.take() {
+        let _ = stdin.write_all(b"stop\n");
+        let _ = stdin.flush();
+    }
+    if let Some(mut child) = session.child.take() {
+        // 给助手一点时间自行退出，否则强杀。
+        for _ in 0..20 {
+            if let Ok(Some(_)) = child.try_wait() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
 
-    let identifier = app.config().identifier.clone();
-
-    let mut child = Command::new(path)
-        .arg("--record")
-        .arg(&shots)
-        .arg(&identifier)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("启动捕获助手失败：{e}"))?;
-
-    let stdout = child.stdout.take().ok_or("无法读取助手输出")?;
-    let stdin = child.stdin.take();
-
+/// 把已拉起的采集进程接入 Session，并在后台线程里解析其 stdout。
+///
+/// 平台后端拿到子进程后调用它即可，事件处理逻辑在此统一完成。
+pub(crate) fn run(
+    app: AppHandle,
+    project_id: String,
+    child: Child,
+    stdin: Option<ChildStdin>,
+    stdout: ChildStdout,
+) {
     let reader_alive = {
         let state = app.state::<AppState>();
         let mut session = state.session.lock().unwrap();
@@ -333,27 +229,23 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
         }
         reader_alive_for_thread.store(false, Ordering::SeqCst);
     });
-
-    Ok(())
 }
 
-pub fn stop(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    let mut session = state.session.lock().unwrap();
-    if let Some(mut stdin) = session.stdin.take() {
-        let _ = stdin.write_all(b"stop\n");
-        let _ = stdin.flush();
-    }
-    if let Some(mut child) = session.child.take() {
-        // 给助手一点时间自行退出，否则强杀。
-        for _ in 0..20 {
-            if let Ok(Some(_)) = child.try_wait() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(25));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+/// 主动触发系统授权请求（平台另实现）。
+pub fn request_permissions() {
+    platform::request_permissions();
+}
+
+/// 探测权限与后端可用性。`available` 表示采集后端本身是否就绪。
+pub fn check_permissions(app: &AppHandle) -> HelperStatus {
+    let available = platform::helper_path(app).is_some();
+    let (ax, screen, input) = platform::permission_status();
+    let granted = |b: bool| available && b;
+    HelperStatus {
+        ax: granted(ax),
+        screen: granted(screen),
+        input: granted(input),
+        available,
     }
 }
 
@@ -497,4 +389,3 @@ fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
 fn step_count(doc: &Document) -> serde_json::Value {
     serde_json::json!({ "count": doc.steps.len() })
 }
-

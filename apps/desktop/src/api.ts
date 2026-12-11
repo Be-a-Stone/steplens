@@ -94,6 +94,7 @@ export type PermissionReport = {
   screen: boolean;
   input: boolean;
   available: boolean;
+  platform: "macos" | "windows" | "unknown";
 };
 
 export const api = {
