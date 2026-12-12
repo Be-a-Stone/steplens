@@ -100,20 +100,21 @@ export default function SettingsPanel({ onClose, toast }: Props) {
               <input
                 type="text"
                 value={s.ai.endpoint}
-                placeholder="https://api.openai.com/v1/chat/completions"
+                placeholder="https://api.deepseek.com/v1/chat/completions"
                 onChange={(e) => setAi({ endpoint: e.target.value })}
               />
               <label>API Key</label>
               <input
                 type="password"
                 value={s.ai.apiKey}
-                placeholder="sk-..."
+                placeholder="DeepSeek API Key（sk-...）"
                 onChange={(e) => setAi({ apiKey: e.target.value })}
               />
               <label>Model</label>
               <input
                 type="text"
                 value={s.ai.model}
+                placeholder="deepseek-chat"
                 onChange={(e) => setAi({ model: e.target.value })}
               />
             </div>

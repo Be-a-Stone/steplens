@@ -30,6 +30,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [shots, setShots] = useState<Record<string, string>>({});
   const [showExport, setShowExport] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
 
@@ -171,6 +172,21 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     }
   };
 
+  // 手动触发 AI 优化：对所有步骤重写标题/说明；失败回退规则文案（不中断）。
+  const runAi = async () => {
+    setAiBusy(true);
+    try {
+      const n = await api.generateAiCopy(id);
+      const d = await api.loadProject(id);
+      setDoc(d);
+      toast(n > 0 ? `AI 已更新 ${n} 个步骤` : "AI 文案无变化");
+    } catch (e) {
+      toast(`AI 优化失败：${e}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   if (!doc) {
     return (
       <div className="screen" style={{ alignItems: "center", justifyContent: "center", color: "var(--faint)" }}>
@@ -301,6 +317,9 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                 </button>
                 <button className="tool danger" onClick={() => removeStep(activeStep.id)}>
                   删除
+                </button>
+                <button className="tool" onClick={runAi} disabled={aiBusy}>
+                  {aiBusy ? "AI 优化中…" : "AI 优化文案"}
                 </button>
                 <button className="btn primary small" onClick={() => setShowExport(true)}>
                   导出

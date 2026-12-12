@@ -127,6 +127,7 @@ export const api = {
   openExternal: (url: string) => invoke<void>("open_external", { url }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  generateAiCopy: (projectId: string) => invoke<number>("generate_ai_copy", { projectId }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   createProject: (title: string) => invoke<Document>("create_project", { title }),
   loadProject: (id: string) => invoke<Document>("load_project", { id }),

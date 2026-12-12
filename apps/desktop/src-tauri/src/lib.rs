@@ -75,6 +75,7 @@ pub fn run() {
             commands::open_external,
             commands::get_settings,
             commands::save_settings,
+            commands::generate_ai_copy,
             commands::list_projects,
             commands::create_project,
             commands::load_project,

@@ -87,9 +87,10 @@ impl Default for AiSettings {
     fn default() -> Self {
         AiSettings {
             enabled: false,
-            endpoint: String::new(),
+            // 默认预设 DeepSeek；仅在无 settings.json 时生效，不覆盖用户已保存配置。
+            endpoint: "https://api.deepseek.com/v1/chat/completions".into(),
             api_key: String::new(),
-            model: "gpt-4o-mini".into(),
+            model: "deepseek-chat".into(),
             prompt_id: "default".into(),
             prompts: default_prompts(),
         }
@@ -141,5 +142,19 @@ impl Settings {
             .map(|p| p.body.clone())
             .filter(|b| !b.trim().is_empty())
             .unwrap_or_else(default_prompt)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ai_defaults_to_deepseek() {
+        let ai = AiSettings::default();
+        assert_eq!(ai.endpoint, "https://api.deepseek.com/v1/chat/completions");
+        assert_eq!(ai.model, "deepseek-chat");
+        assert!(!ai.enabled);
+        assert!(ai.api_key.is_empty());
     }
 }

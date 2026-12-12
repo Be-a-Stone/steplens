@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.1.6] - 2026-12-12
+
+### 新增
+- 编辑器工具栏新增「AI 优化文案」：一键对当前文档所有步骤重写标题/说明，处理中按钮加载并禁用，完成后刷新文档并提示改动步骤数；AI 未启用或调用失败时回退规则文案，不中断。
+
+### 变更
+- 新增 Tauri 命令 `generate_ai_copy`，录制结束自动生成与手动优化共用同一套 AI 生成逻辑。
+- AI 默认预设改为 DeepSeek：endpoint `https://api.deepseek.com/v1/chat/completions`、model `deepseek-chat`；仅新安装生效，不覆盖已保存的 `settings.json`；设置面板占位符同步更新。
+
 ## [0.1.5] - 2026-12-12
 
 ### 变更

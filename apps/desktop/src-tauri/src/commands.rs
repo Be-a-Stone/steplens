@@ -241,12 +241,31 @@ pub fn stop_recording(app: AppHandle) -> R<()> {
     Ok(())
 }
 
-/// 录制结束后后台生成 AI 文案。未启用或未配置端点时直接跳过。
-fn auto_generate_ai(app: &AppHandle) {
-    let (enabled, ai, system) = {
+/// 对某个项目执行一次 AI 文案生成，返回改动的步骤数。
+///
+/// 复用 `ai::generate_document`：AI 未启用 / 未配置端点 / 调用失败时，
+/// 内部自动回退规则文案，不会报错中断。
+fn run_ai_for_project(app: &AppHandle, project_id: &str) -> Result<usize, String> {
+    let (ai, system) = {
         let st = app.state::<AppState>();
         let s = st.settings.lock().unwrap();
-        (s.ai.enabled, s.ai.clone(), s.prompt_body())
+        (s.ai.clone(), s.prompt_body())
+    };
+    let st = app.state::<AppState>();
+    let mut doc = st.store.load(project_id).map_err(|e| e.to_string())?;
+    let changed = crate::ai::generate_document(&mut doc, &ai, &system);
+    if changed > 0 {
+        st.store.write_document(&doc).map_err(|e| e.to_string())?;
+    }
+    Ok(changed)
+}
+
+/// 录制结束后后台生成 AI 文案。仅当 AI 已启用时执行，失败不打断。
+fn auto_generate_ai(app: &AppHandle) {
+    let enabled = {
+        let st = app.state::<AppState>();
+        let guard = st.settings.lock().unwrap();
+        guard.ai.enabled
     };
     if !enabled {
         return;
@@ -262,21 +281,30 @@ fn auto_generate_ai(app: &AppHandle) {
 
     let app = app.clone();
     std::thread::spawn(move || {
-        let state = app.state::<AppState>();
-        let mut doc = match state.store.load(&project_id) {
-            Ok(d) => d,
-            Err(_) => return,
-        };
         let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "started" }));
-        let changed = crate::ai::generate_document(&mut doc, &ai, &system);
-        if changed > 0 {
-            let _ = state.store.write_document(&doc);
-        }
+        let changed = run_ai_for_project(&app, &project_id).unwrap_or(0);
         let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "done", "changed": changed }));
         if changed > 0 {
             let _ = app.emit("sl://ai-updated", serde_json::json!({}));
         }
     });
+}
+
+/// 编辑器里手动触发的「AI 优化文案」。返回改动的步骤数。
+///
+/// 放在阻塞线程池执行，避免多次 HTTP 调用卡住 UI。
+#[tauri::command]
+pub async fn generate_ai_copy(app: AppHandle, project_id: String) -> R<u32> {
+    let worker_app = app.clone();
+    let pid = project_id.clone();
+    let changed = tauri::async_runtime::spawn_blocking(move || run_ai_for_project(&worker_app, &pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "done", "changed": changed }));
+    if changed > 0 {
+        let _ = app.emit("sl://ai-updated", serde_json::json!({}));
+    }
+    Ok(changed as u32)
 }
 
 #[tauri::command]
