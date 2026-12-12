@@ -120,8 +120,17 @@ pub(crate) fn enter_recording_ui(app: &tauri::AppHandle) {
         let _ = w.hide();
     }
     if let Some(o) = app.get_webview_window("overlay") {
-        let _ = o.show();
+        // 定位到主屏右上角，避免遮挡操作区。
+        if let Ok(Some(m)) = app.primary_monitor() {
+            let p = m.position();
+            let s = m.size();
+            let x = p.x + s.width as i32 - 300 - 16;
+            let y = p.y + 16;
+            let _ = o.set_position(tauri::PhysicalPosition::new(x, y));
+        }
         let _ = o.set_always_on_top(true);
+        // show 放在最后：确保窗口在最前且可见。
+        let _ = o.show();
     }
     capture::exclude_overlay_from_capture(OVERLAY_TITLE);
 }

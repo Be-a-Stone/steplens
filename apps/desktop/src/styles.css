@@ -1031,3 +1031,107 @@ textarea {
   --blue: #5b8def;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
+
+/* ---------- 步骤拖拽排序 ---------- */
+.steps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px 4px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.steps-head span:first-child {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.steps-hint {
+  opacity: 0.8;
+}
+.drag-handle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  cursor: grab;
+  font-size: 12px;
+  letter-spacing: -2px;
+  padding: 0 2px;
+  opacity: 0.5;
+  user-select: none;
+}
+.step-item:hover .drag-handle {
+  opacity: 1;
+}
+.step-item.dragging {
+  opacity: 0.5;
+}
+.step-item.drag-over {
+  border-color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* ---------- 暗色主题：按钮与控件对比度修复 ---------- */
+[data-theme="dark"] .btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+[data-theme="dark"] .btn.primary:hover {
+  background: #ff6a4d;
+}
+[data-theme="dark"] .tool.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+[data-theme="dark"] .step-item.active {
+  background: rgba(255, 90, 60, 0.14);
+  border-color: rgba(255, 90, 60, 0.45);
+}
+[data-theme="dark"] .step-item .thumb {
+  background: var(--panel-2);
+}
+[data-theme="dark"] .step-item .txt .t .badge {
+  background: rgba(91, 141, 239, 0.18);
+  color: var(--blue);
+}
+[data-theme="dark"] .canvas-head .step-index {
+  background: rgba(255, 90, 60, 0.16);
+  color: var(--accent);
+}
+[data-theme="dark"] .seg button.on {
+  background: rgba(255, 90, 60, 0.16);
+  border-color: var(--accent);
+}
+[data-theme="dark"] .field input[type="text"]:focus,
+[data-theme="dark"] .field textarea:focus {
+  background: var(--panel-2);
+}
+[data-theme="dark"] .perm-bar {
+  background: rgba(224, 166, 64, 0.12);
+  border-color: rgba(224, 166, 64, 0.35);
+  color: #f0d9a8;
+}
+[data-theme="dark"] .perm-bar.ok {
+  background: rgba(62, 207, 142, 0.12);
+  border-color: rgba(62, 207, 142, 0.35);
+  color: #b7f0d3;
+}
+[data-theme="dark"] .perm-item.ok {
+  background: rgba(62, 207, 142, 0.08);
+  border-color: rgba(62, 207, 142, 0.3);
+}
+[data-theme="dark"] .perm-dot {
+  background: var(--panel-2);
+  color: var(--sub);
+}
+[data-theme="dark"] .seg-inline label {
+  background: var(--panel-2);
+}
+[data-theme="dark"] .settings-sec > select,
+[data-theme="dark"] .settings-grid input,
+[data-theme="dark"] .settings-prompt {
+  color: var(--ink);
+}
+[data-theme="dark"] .danger {
+  color: #ff7a6b;
+}

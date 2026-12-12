@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { DragEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, type Document, type Rect, type Step } from "../api";
 import ShotCanvas from "./ShotCanvas";
@@ -33,6 +34,8 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [aiBusy, setAiBusy] = useState(false);
   const [aiDialog, setAiDialog] = useState(false);
   const [aiMode, setAiMode] = useState<"overwrite" | "refine">("overwrite");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
 
@@ -143,6 +146,26 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     setActive(steps[0]?.id ?? null);
   };
 
+  // 拖拽排序：把被拖步骤插入到目标位置。
+  const moveStep = (fromId: string, toId: string) => {
+    if (!doc || fromId === toId) return;
+    const from = doc.steps.findIndex((s) => s.id === fromId);
+    const to = doc.steps.findIndex((s) => s.id === toId);
+    if (from < 0 || to < 0) return;
+    const steps = [...doc.steps];
+    const [moved] = steps.splice(from, 1);
+    steps.splice(to, 0, moved);
+    scheduleSave({ ...doc, steps });
+  };
+
+  const onDropOn = (e: DragEvent, targetId: string) => {
+    e.preventDefault();
+    const src = dragId ?? e.dataTransfer.getData("text/plain");
+    setDragId(null);
+    setOverId(null);
+    if (src) moveStep(src, targetId);
+  };
+
   const onDraw = async (rect: Rect) => {
     if (!active) return;
     try {
@@ -242,6 +265,13 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
             )}
           </div>
 
+          {doc.steps.length > 0 && (
+            <div className="steps-head">
+              <span>步骤列表</span>
+              <span className="steps-hint">拖动可排序</span>
+            </div>
+          )}
+
           <div className="steps">
             {doc.steps.length === 0 ? (
               <div className="steps-empty">
@@ -255,12 +285,38 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
               doc.steps.map((s, i) => (
                 <div
                   key={s.id}
-                  className={`step-item ${active === s.id ? "active" : ""} ${s.hidden ? "hidden-step" : ""}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragId(s.id);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", s.id);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (overId !== s.id) setOverId(s.id);
+                  }}
+                  onDragLeave={() => {
+                    if (overId === s.id) setOverId(null);
+                  }}
+                  onDrop={(e) => onDropOn(e, s.id)}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOverId(null);
+                  }}
+                  className={`step-item ${active === s.id ? "active" : ""} ${
+                    s.hidden ? "hidden-step" : ""
+                  } ${dragId === s.id ? "dragging" : ""} ${
+                    overId === s.id && dragId !== s.id ? "drag-over" : ""
+                  }`}
                   onClick={() => setActive(s.id)}
                 >
+                  <span className="drag-handle" title="拖动排序">
+                    ⋮⋮
+                  </span>
                   <div className="thumb">
                     {s.shot && shots[s.shot.file] ? (
-                      <img src={shots[s.shot.file]} alt="" />
+                      <img src={shots[s.shot.file]} alt="" draggable={false} />
                     ) : null}
                     <span className="n">{i + 1}</span>
                   </div>
