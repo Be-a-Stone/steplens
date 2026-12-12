@@ -954,3 +954,58 @@ textarea {
   opacity: 0.6;
   cursor: default;
 }
+
+/* ---------- 权限状态按钮 ---------- */
+.perm-status {
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.perm-status.ok {
+  color: var(--green);
+  border-color: var(--green);
+  background: rgba(31, 157, 85, 0.06);
+}
+.perm-status.warn {
+  color: var(--amber);
+  border-color: var(--amber);
+  background: rgba(183, 121, 31, 0.06);
+}
+
+/* ---------- AI 优化模式选择 ---------- */
+.ai-mode {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  margin: 8px 0;
+  cursor: pointer;
+}
+.ai-mode.on {
+  border-color: var(--accent);
+  background: rgba(232, 69, 44, 0.05);
+}
+.ai-mode input {
+  margin-top: 3px;
+}
+.ai-mode-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-mode-body b {
+  font-size: 14px;
+}
+.ai-mode-hint {
+  font-size: 12px;
+  color: var(--faint);
+}
+.ai-warn {
+  font-size: 12px;
+  color: #d92d20;
+}

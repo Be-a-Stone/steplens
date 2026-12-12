@@ -245,7 +245,11 @@ pub fn stop_recording(app: AppHandle) -> R<()> {
 ///
 /// 复用 `ai::generate_document`：AI 未启用 / 未配置端点 / 调用失败时，
 /// 内部自动回退规则文案，不会报错中断。
-fn run_ai_for_project(app: &AppHandle, project_id: &str) -> Result<usize, String> {
+fn run_ai_for_project(
+    app: &AppHandle,
+    project_id: &str,
+    mode: crate::ai::AiMode,
+) -> Result<usize, String> {
     let (ai, system) = {
         let st = app.state::<AppState>();
         let s = st.settings.lock().unwrap();
@@ -253,7 +257,7 @@ fn run_ai_for_project(app: &AppHandle, project_id: &str) -> Result<usize, String
     };
     let st = app.state::<AppState>();
     let mut doc = st.store.load(project_id).map_err(|e| e.to_string())?;
-    let changed = crate::ai::generate_document(&mut doc, &ai, &system);
+    let changed = crate::ai::generate_document(&mut doc, &ai, &system, mode);
     if changed > 0 {
         st.store.write_document(&doc).map_err(|e| e.to_string())?;
     }
@@ -282,7 +286,7 @@ fn auto_generate_ai(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "started" }));
-        let changed = run_ai_for_project(&app, &project_id).unwrap_or(0);
+        let changed = run_ai_for_project(&app, &project_id, crate::ai::AiMode::Overwrite).unwrap_or(0);
         let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "done", "changed": changed }));
         if changed > 0 {
             let _ = app.emit("sl://ai-updated", serde_json::json!({}));
@@ -294,12 +298,14 @@ fn auto_generate_ai(app: &AppHandle) {
 ///
 /// 放在阻塞线程池执行，避免多次 HTTP 调用卡住 UI。
 #[tauri::command]
-pub async fn generate_ai_copy(app: AppHandle, project_id: String) -> R<u32> {
+pub async fn generate_ai_copy(app: AppHandle, project_id: String, mode: String) -> R<u32> {
+    let ai_mode = crate::ai::AiMode::parse(&mode);
     let worker_app = app.clone();
     let pid = project_id.clone();
-    let changed = tauri::async_runtime::spawn_blocking(move || run_ai_for_project(&worker_app, &pid))
-        .await
-        .map_err(|e| e.to_string())??;
+    let changed =
+        tauri::async_runtime::spawn_blocking(move || run_ai_for_project(&worker_app, &pid, ai_mode))
+            .await
+            .map_err(|e| e.to_string())??;
     let _ = app.emit("sl://ai-status", serde_json::json!({ "type": "done", "changed": changed }));
     if changed > 0 {
         let _ = app.emit("sl://ai-updated", serde_json::json!({}));

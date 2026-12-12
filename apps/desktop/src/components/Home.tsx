@@ -69,6 +69,7 @@ export default function Home({
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPerm, setShowPerm] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +101,16 @@ export default function Home({
             <p>录制真实操作，自动生成带高亮的分步图文手册。全程本地处理。</p>
           </div>
           <div className="home-actions">
+            <button
+              className={`perm-status ${permsOk ? "ok" : "warn"}`}
+              title={permsOk ? "已获得权限" : "权限未就绪，点击查看并重新检测"}
+              onClick={() => {
+                onRecheck();
+                if (!permsOk) setShowPerm((v) => !v);
+              }}
+            >
+              {permsOk ? "✓ 权限" : "⚠ 权限"}
+            </button>
             <button className="btn ghost" onClick={() => setShowSettings(true)}>
               ⚙ 设置
             </button>
@@ -127,66 +138,52 @@ export default function Home({
           </div>
         )}
 
-        {perms && perms.available && !permsOk && (
-          <div className="perm-bar">
-            <span>
-              <strong>需要系统授权。</strong>
-              请开启下列权限，授权后点「重新检测」：
-            </span>
-            <span className="spacer" />
-            <button
-              className="btn small"
-              onClick={async () => {
-                await api.requestPermissions();
-                toast("已请求屏幕录制与输入监控授权，请在系统提示中允许");
-              }}
-            >
-              一键请求授权
-            </button>
-            <button
-              className="btn small"
-              onClick={() => {
-                onRecheck();
-                toast("已重新检测权限");
-              }}
-            >
-              重新检测
-            </button>
-          </div>
-        )}
-
-        {perms && perms.available && !permsOk && (
-          <div className="perm-items">
-            <PermItem
-              label="屏幕录制"
-              granted={perms.screen}
-              onFix={() => api.openPermissionPage("screen")}
-            />
-            <PermItem
-              label="辅助功能"
-              granted={perms.ax}
-              onFix={() => api.openPermissionPage("ax")}
-            />
-            <PermItem
-              label="输入监控"
-              granted={perms.input}
-              optional
-              onFix={() => api.openPermissionPage("input")}
-            />
-          </div>
-        )}
-
-        {perms && perms.available && permsOk && projects.length > 0 && (
-          <div className="perm-bar ok">
-            <span>
-              <strong>权限就绪</strong>，可以开始录制。
-              {!perms.input && "（输入监控未开启：只能录制点击，快捷键不会被捕获）"}
-            </span>
-            <span className="spacer" />
-            <button className="btn small ghost" onClick={onRecheck}>
-              重新检测
-            </button>
-          </div>
+        {perms && perms.available && !permsOk && showPerm && (
+          <>
+            <div className="perm-bar">
+              <span>
+                <strong>需要系统授权。</strong>
+                请开启下列权限，授权后点「重新检测」：
+              </span>
+              <span className="spacer" />
+              <button
+                className="btn small"
+                onClick={async () => {
+                  await api.requestPermissions();
+                  toast("已请求屏幕录制与输入监控授权，请在系统提示中允许");
+                }}
+              >
+                一键请求授权
+              </button>
+              <button
+                className="btn small"
+                onClick={() => {
+                  onRecheck();
+                  toast("已重新检测权限");
+                }}
+              >
+                重新检测
+              </button>
+            </div>
+            <div className="perm-items">
+              <PermItem
+                label="屏幕录制"
+                granted={perms.screen}
+                onFix={() => api.openPermissionPage("screen")}
+              />
+              <PermItem
+                label="辅助功能"
+                granted={perms.ax}
+                onFix={() => api.openPermissionPage("ax")}
+              />
+              <PermItem
+                label="输入监控"
+                granted={perms.input}
+                optional
+                onFix={() => api.openPermissionPage("input")}
+              />
+            </div>
+          </>
         )}
 
         {projects.length === 0 ? (

@@ -31,6 +31,8 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [showExport, setShowExport] = useState(false);
   const [starting, setStarting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiDialog, setAiDialog] = useState(false);
+  const [aiMode, setAiMode] = useState<"overwrite" | "refine">("overwrite");
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
 
@@ -172,11 +174,12 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     }
   };
 
-  // 手动触发 AI 优化：对所有步骤重写标题/说明；失败回退规则文案（不中断）。
-  const runAi = async () => {
+  // 手动触发 AI 优化：按所选模式重写/润色所有步骤；失败回退规则文案（不中断）。
+  const runAi = async (mode: "overwrite" | "refine") => {
+    setAiDialog(false);
     setAiBusy(true);
     try {
-      const n = await api.generateAiCopy(id);
+      const n = await api.generateAiCopy(id, mode);
       const d = await api.loadProject(id);
       setDoc(d);
       toast(n > 0 ? `AI 已更新 ${n} 个步骤` : "AI 文案无变化");
@@ -318,7 +321,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                 <button className="tool danger" onClick={() => removeStep(activeStep.id)}>
                   删除
                 </button>
-                <button className="tool" onClick={runAi} disabled={aiBusy}>
+                <button className="tool" onClick={() => setAiDialog(true)} disabled={aiBusy}>
                   {aiBusy ? "AI 优化中…" : "AI 优化文案"}
                 </button>
                 <button className="btn primary small" onClick={() => setShowExport(true)}>
@@ -392,6 +395,47 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
           )}
         </section>
       </div>
+
+      {aiDialog && (
+        <div className="modal-back" onClick={() => setAiDialog(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>AI 优化文案</h3>
+            <p>选择优化方式：</p>
+            <label className={`ai-mode ${aiMode === "overwrite" ? "on" : ""}`}>
+              <input
+                type="radio"
+                checked={aiMode === "overwrite"}
+                onChange={() => setAiMode("overwrite")}
+              />
+              <span className="ai-mode-body">
+                <b>优化全文</b>
+                <span className="ai-warn">该选项会自动让AI覆盖标题及所有文案，请选择谨慎</span>
+              </span>
+            </label>
+            <label className={`ai-mode ${aiMode === "refine" ? "on" : ""}`}>
+              <input
+                type="radio"
+                checked={aiMode === "refine"}
+                onChange={() => setAiMode("refine")}
+              />
+              <span className="ai-mode-body">
+                <b>在原有基础上优化</b>
+                <span className="ai-mode-hint">
+                  保留现有标题/说明作为上下文，让 AI 润色、补充，不整体覆盖。
+                </span>
+              </span>
+            </label>
+            <div className="modal-foot">
+              <button className="btn ghost" onClick={() => setAiDialog(false)}>
+                取消
+              </button>
+              <button className="btn primary" onClick={() => runAi(aiMode)}>
+                开始优化
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showExport && (
         <ExportDialog id={id} onClose={() => setShowExport(false)} toast={toast} />
