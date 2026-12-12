@@ -1,0 +1,226 @@
+/**
+ * 浏览器预览兼容层（dev-only）。
+ *
+ * 仅在非 Tauri 环境（window.__TAURI_INTERNALS__ 不存在）时被 main.tsx 动态加载，
+ * 通过 Tauri 官方 `mocks` 注入 IPC / 窗口元数据，让现有组件在普通浏览器里
+ * 也能渲染（Home / Editor / Overlay），并返回可预览的示例数据。
+ *
+ * Tauri 运行时不会加载本模块；生产打包行为不变。
+ */
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import type { Document, Rect, Settings, Step } from "../api";
+
+const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
+
+const PLACEHOLDER_SHOT =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+      <rect width="800" height="450" fill="#eceff3"/>
+      <rect x="40" y="30" width="720" height="60" rx="10" fill="#ffffff" stroke="#d9dee6"/>
+      <rect x="40" y="120" width="460" height="24" rx="6" fill="#d9dee6"/>
+      <rect x="40" y="160" width="360" height="16" rx="6" fill="#e4e8ee"/>
+      <rect x="40" y="220" width="720" height="180" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+      <text x="400" y="320" font-family="Segoe UI, sans-serif" font-size="22" fill="#9aa3b0" text-anchor="middle">预览截图占位</text>
+    </svg>`,
+  );
+
+function makeStep(
+  id: string,
+  kind: Step["kind"],
+  title: string,
+  description: string,
+  withShot: boolean,
+): Step {
+  return {
+    id,
+    kind,
+    title,
+    description,
+    key: kind === "key_press" ? "Ctrl+S" : null,
+    shot: withShot
+      ? {
+          file: `${id}.png`,
+          screenIndex: 0,
+          scaleFactor: 1,
+          frameBounds: rect(0, 0, 1600, 900),
+          mode: "pre",
+        }
+      : null,
+    target: {
+      role: "Button",
+      name: title,
+      description: "",
+      path: "主窗口 > 工具栏",
+      bounds: rect(640, 80, 140, 44),
+    },
+    annotation: withShot
+      ? { id: `ann-${id}`, kind: "ellipse", r: rect(0.4, 0.09, 0.09, 0.05), confidence: 1 }
+      : null,
+    manualAnnotations: [],
+    redactions: [],
+    note: "",
+    hidden: false,
+    tMs: 1200,
+  };
+}
+
+function makeDoc(id = "preview-doc", title = "如何导出月度报表"): Document {
+  const now = new Date().toISOString();
+  return {
+    schemaVersion: 1,
+    id,
+    title,
+    createdAt: now,
+    updatedAt: now,
+    capture: {
+      appName: "Numbers",
+      bundleId: "com.apple.iWork.Numbers",
+      windowTitle: "月度报表",
+    },
+    screens: [{ index: 0, scaleFactor: 1, x: 0, y: 0, w: 1600, h: 900 }],
+    steps: [
+      makeStep("s1", "click", "点击「导出」", "在右上角工具栏找到导出按钮。", true),
+      makeStep("s2", "click", "选择报表周期", "在弹窗中选择本月报表。", true),
+      makeStep("s3", "key_press", "按下 Ctrl+S", "使用快捷键保存当前文档。", true),
+      makeStep("s4", "scroll", "滚动页面", "向下滚动查看其余内容。", true),
+    ],
+  };
+}
+
+const defaultSettings: Settings = {
+  annotationShape: "circle",
+  ai: {
+    enabled: false,
+    endpoint: "https://api.deepseek.com/v1/chat/completions",
+    apiKey: "",
+    model: "deepseek-chat",
+    promptId: "default",
+    prompts: [
+      { id: "default", name: "默认", body: "你是操作文档撰写助手，输出 {title, description} JSON。" },
+      { id: "concise", name: "极简", body: "用最精炼的中文描述这一步。" },
+      { id: "detailed", name: "详细", body: "面向新手详细描述这一步。" },
+    ],
+  },
+  hotkeys: { start: "Ctrl+Shift+F9", stop: "Ctrl+Shift+F10" },
+  theme: "system",
+  exportDir: "~/Downloads",
+};
+
+let settings: Settings = structuredClone(defaultSettings);
+let currentDoc: Document = makeDoc();
+
+function handle(cmd: string, args: any): unknown {
+  switch (cmd) {
+    // ---- 检查类 ----
+    case "check_permissions":
+      return { ax: true, screen: true, input: true, available: true, platform: "windows" };
+    case "recording_active":
+      return false;
+    case "get_settings":
+      return structuredClone(settings);
+    case "save_settings":
+      settings = structuredClone(args.settings);
+      return null;
+    case "get_update_notice":
+      return null;
+    case "ack_update":
+      return null;
+
+    // ---- 项目 / 文档 ----
+    case "list_projects":
+      return [
+        {
+          id: currentDoc.id,
+          title: currentDoc.title,
+          updatedAt: currentDoc.updatedAt,
+          createdAt: currentDoc.createdAt,
+          stepCount: currentDoc.steps.filter((s) => !s.hidden).length,
+          appName: currentDoc.capture.appName,
+          coverShot: currentDoc.steps[0]?.shot?.file ?? null,
+        },
+      ];
+    case "create_project":
+      currentDoc = makeDoc(`preview-${Date.now()}`, args?.title || "未命名文档");
+      return structuredClone(currentDoc);
+    case "load_project":
+      return structuredClone(currentDoc);
+    case "save_project":
+      currentDoc = structuredClone(args.doc);
+      return null;
+    case "delete_project":
+      return null;
+    case "read_shot":
+      return PLACEHOLDER_SHOT;
+
+    // ---- 标注 ----
+    case "add_annotation": {
+      const step = currentDoc.steps.find((s) => s.id === args.stepId);
+      if (step) {
+        step.manualAnnotations.push({
+          id: `a-${Date.now()}`,
+          kind: args.ellipse ? "ellipse" : "rect",
+          r: args.rect,
+          confidence: 1,
+        });
+      }
+      return structuredClone(currentDoc);
+    }
+    case "add_redaction": {
+      const step = currentDoc.steps.find((s) => s.id === args.stepId);
+      if (step) step.redactions.push({ id: `r-${Date.now()}`, r: args.rect, kind: "blur" });
+      return structuredClone(currentDoc);
+    }
+    case "clear_annotations": {
+      const step = currentDoc.steps.find((s) => s.id === args.stepId);
+      if (step) {
+        step.manualAnnotations = [];
+        step.redactions = [];
+      }
+      return structuredClone(currentDoc);
+    }
+
+    // ---- 录制 / 导出 / AI ----
+    case "start_recording":
+    case "stop_recording":
+    case "request_permissions":
+    case "open_permission_page":
+    case "open_permission_settings":
+    case "open_external":
+    case "reveal_path":
+      return null;
+    case "generate_ai_copy":
+      return 0;
+    case "export_project":
+      return {
+        dir: "~/Downloads/StepLens 文档",
+        html: "~/Downloads/StepLens 文档/StepLens 文档.html",
+        markdown: "~/Downloads/StepLens 文档/StepLens 文档.md",
+      };
+
+    // ---- 插件调用 ----
+    case "plugin:event|listen":
+      // 返回一个 eventId，listen() 会据此返回 unlisten。
+      return args?.handler ?? 1;
+    case "plugin:event|unlisten":
+      return null;
+    case "plugin:dialog|open":
+    case "plugin:dialog|save":
+      return null;
+    case "plugin:dialog|message":
+      return null;
+    default:
+      return null;
+  }
+}
+
+/** 安装浏览器预览的 Tauri 兼容层。 */
+export async function setupBrowserPreview() {
+  // 让 getCurrentWindow().label 安全返回 "main"。
+  mockWindows("main");
+  // 拦截所有 IPC 调用，返回预览数据。
+  mockIPC((cmd, args) => handle(cmd, args));
+  (window as unknown as { __STEPLENS_PREVIEW__?: boolean }).__STEPLENS_PREVIEW__ = true;
+  // eslint-disable-next-line no-console
+  console.info("[StepLens] 浏览器预览模式：使用模拟数据（非 Tauri 运行时）");
+}
