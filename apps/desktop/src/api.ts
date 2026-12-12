@@ -119,6 +119,7 @@ export type Settings = {
   ai: AiSettings;
   hotkeys: HotkeySettings;
   theme: Theme;
+  exportDir: string;
 };
 
 export const api = {
@@ -128,6 +129,7 @@ export const api = {
   openPermissionPage: (kind: "ax" | "screen" | "input") =>
     invoke<void>("open_permission_page", { kind }),
   openExternal: (url: string) => invoke<void>("open_external", { url }),
+  revealPath: (path: string) => invoke<void>("reveal_path", { path }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>

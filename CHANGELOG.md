@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.1.10] - 2026-12-12
+
+### 修复
+- 修复 Windows 上左侧步骤列表拖拽显示「禁止」光标且顺序不变：Tauri 主窗口关闭原生拖放（`dragDropEnabled: false`），让 WebView2 内 HTML5 拖拽生效；并加固 `dragover/dragenter` 的 `preventDefault` 与空白区域落点。
+
+### 新增
+- 设置新增「默认导出目录」，默认系统下载文件夹（Windows 为 `%USERPROFILE%\Downloads`，macOS 为 `~/Downloads`），可填写或选择；导出默认使用该目录，仍可改选其它文件夹。
+- 导出成功后右下角显示 5 秒可点击提示，点击在系统文件管理器中打开导出目录；超时自动消失。
+
+### 变更
+- `export_project` 不再自动弹出文件夹，改由导出提示按需定位。
+
 ## [0.1.9] - 2026-12-12
 
 ### 修复

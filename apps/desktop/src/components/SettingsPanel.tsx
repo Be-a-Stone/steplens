@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Settings, type Theme } from "../api";
 import { applyTheme } from "../theme";
 
@@ -85,6 +86,32 @@ export default function SettingsPanel({ onClose, toast }: Props) {
               ))}
             </div>
             <p className="settings-hint">保存后立即生效；跟随系统时随系统明暗自动切换。</p>
+          </section>
+
+          <section className="settings-sec">
+            <h4>默认导出目录</h4>
+            <div className="settings-row">
+              <input
+                type="text"
+                value={s.exportDir}
+                placeholder="系统下载文件夹"
+                onChange={(e) => setS({ ...s, exportDir: e.target.value })}
+              />
+              <button
+                className="btn small"
+                onClick={async () => {
+                  const dir = await open({
+                    directory: true,
+                    title: "选择默认导出目录",
+                    defaultPath: s.exportDir || undefined,
+                  });
+                  if (dir && !Array.isArray(dir)) setS({ ...s, exportDir: dir as string });
+                }}
+              >
+                选择…
+              </button>
+            </div>
+            <p className="settings-hint">导出时默认使用该目录，仍可在导出对话框改选其它文件夹。</p>
           </section>
 
           <section className="settings-sec">

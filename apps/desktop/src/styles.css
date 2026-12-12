@@ -1135,3 +1135,65 @@ textarea {
 [data-theme="dark"] .danger {
   color: #ff7a6b;
 }
+
+/* ---------- 设置：路径行 / 导出提示 ---------- */
+.settings-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.settings-row input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.export-default-hint {
+  font-size: 12px;
+  color: var(--faint);
+  margin: -6px 0 14px;
+  word-break: break-all;
+}
+.export-default-hint code {
+  background: var(--panel-2);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.modal-foot {
+  flex-wrap: wrap;
+}
+.export-notice {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 380px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.export-notice:hover {
+  background: var(--panel-2);
+}
+.export-notice-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.export-notice small {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

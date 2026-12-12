@@ -90,6 +90,24 @@ pub fn open_permission_page(kind: String) -> R<()> {
     Ok(())
 }
 
+/// 在系统文件管理器中打开导出结果：目录直接打开，文件则打开其所在目录。
+#[tauri::command]
+pub fn reveal_path(app: AppHandle, path: String) -> R<()> {
+    let p = PathBuf::from(&path);
+    if !p.exists() {
+        return Err("路径不存在".into());
+    }
+    let target = if p.is_dir() {
+        p
+    } else {
+        p.parent().map(|x| x.to_path_buf()).unwrap_or(p)
+    };
+    app.opener()
+        .open_path(target.display().to_string(), None::<&str>)
+        .map_err(err)?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_external(app: AppHandle, url: String) -> R<()> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
@@ -329,7 +347,6 @@ pub struct ExportResult {
 /// 导出到用户选择的目录，返回生成的文件路径。
 #[tauri::command]
 pub fn export_project(
-    app: AppHandle,
     state: State<AppState>,
     id: String,
     dir: String,
@@ -363,8 +380,7 @@ pub fn export_project(
         result.markdown = String::new();
     }
 
-    // 打开导出文件夹。
-    let _ = app.opener().open_path(base.display().to_string(), None::<&str>);
+    // 不自动打开文件夹：由前端在 5 秒可点击提示中按需定位。
     Ok(result)
 }
 

@@ -132,6 +132,8 @@ pub struct Settings {
     pub hotkeys: HotkeySettings,
     /// 主题；旧 settings.json 缺失该字段时按默认（跟随系统）补齐，不影响其它配置。
     pub theme: Theme,
+    /// 默认导出目录；空串表示由平台解析为系统「下载」文件夹。
+    pub export_dir: String,
 }
 
 impl Default for Settings {
@@ -141,6 +143,7 @@ impl Default for Settings {
             ai: AiSettings::default(),
             hotkeys: HotkeySettings::default(),
             theme: Theme::System,
+            export_dir: String::new(),
         }
     }
 }
@@ -186,5 +189,7 @@ mod tests {
         assert_eq!(s.theme, Theme::System);
         assert_eq!(s.annotation_shape, AnnotationShape::Square);
         assert_eq!(s.ai.endpoint, "x");
+        // 旧配置缺失 export_dir：默认空串（由桌面端解析为系统下载目录）。
+        assert!(s.export_dir.is_empty());
     }
 }

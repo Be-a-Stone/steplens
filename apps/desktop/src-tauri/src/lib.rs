@@ -73,6 +73,7 @@ pub fn run() {
             commands::open_permission_settings,
             commands::open_permission_page,
             commands::open_external,
+            commands::reveal_path,
             commands::get_settings,
             commands::save_settings,
             commands::generate_ai_copy,

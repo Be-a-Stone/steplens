@@ -22,7 +22,11 @@ impl AppState {
             .parent()
             .map(|p| p.join("settings.json"))
             .unwrap_or_else(|| root.join("settings.json"));
-        let settings = load_settings(&settings_path);
+        let mut settings = load_settings(&settings_path);
+        // 未配置导出目录时，解析为系统「下载」文件夹。
+        if settings.export_dir.trim().is_empty() {
+            settings.export_dir = default_download_dir().to_string_lossy().to_string();
+        }
 
         let mut recorder = StepRecorder::new();
         recorder.set_annotation_shape(settings.annotation_shape.to_annotation_type());
@@ -54,4 +58,20 @@ fn load_settings(path: &Path) -> Settings {
         .ok()
         .and_then(|t| serde_json::from_str::<Settings>(&t).ok())
         .unwrap_or_default()
+}
+
+/// 系统「下载」文件夹：Windows 用 %USERPROFILE%\Downloads，其余用 ~/Downloads。
+fn default_download_dir() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(up) = std::env::var("USERPROFILE") {
+            return PathBuf::from(up).join("Downloads");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join("Downloads");
+    }
+    std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("Downloads")
 }

@@ -36,6 +36,8 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [aiMode, setAiMode] = useState<"overwrite" | "refine">("overwrite");
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<{ dir: string } | null>(null);
+  const noticeTimer = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
 
@@ -160,6 +162,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
 
   const onDropOn = (e: DragEvent, targetId: string) => {
     e.preventDefault();
+    e.stopPropagation();
     const src = dragId ?? e.dataTransfer.getData("text/plain");
     setDragId(null);
     setOverId(null);
@@ -195,6 +198,29 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     } finally {
       setStarting(false);
     }
+  };
+
+  // 导出成功提示：5 秒内可点击，在文件管理器中打开导出目录。
+  useEffect(() => {
+    return () => {
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    };
+  }, []);
+
+  const showExportNotice = (res: { dir: string }) => {
+    setExportNotice({ dir: res.dir });
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setExportNotice(null), 5000);
+  };
+
+  const locateExport = async () => {
+    if (!exportNotice) return;
+    try {
+      await api.revealPath(exportNotice.dir);
+    } catch (e) {
+      toast(`打开失败：${e}`);
+    }
+    setExportNotice(null);
   };
 
   // 手动触发 AI 优化：按所选模式重写/润色所有步骤；失败回退规则文案（不中断）。
@@ -272,7 +298,23 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
             </div>
           )}
 
-          <div className="steps">
+          <div
+            className="steps"
+            onDragOver={(e) => {
+              // 保证空白/间隙区域也是合法放置目标，避免出现“禁止”光标。
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+            }}
+            onDrop={(e) => {
+              // 落在空白处：移动到列表末尾。
+              if (dragId && doc.steps.length > 0) {
+                e.preventDefault();
+                moveStep(dragId, doc.steps[doc.steps.length - 1].id);
+                setDragId(null);
+                setOverId(null);
+              }
+            }}
+          >
             {doc.steps.length === 0 ? (
               <div className="steps-empty">
                 还没有步骤。
@@ -287,9 +329,13 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   key={s.id}
                   draggable
                   onDragStart={(e) => {
-                    setDragId(s.id);
-                    e.dataTransfer.effectAllowed = "move";
                     e.dataTransfer.setData("text/plain", s.id);
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragId(s.id);
+                  }}
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
                   }}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -494,7 +540,24 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
       )}
 
       {showExport && (
-        <ExportDialog id={id} onClose={() => setShowExport(false)} toast={toast} />
+        <ExportDialog
+          id={id}
+          onClose={() => setShowExport(false)}
+          toast={toast}
+          onExported={showExportNotice}
+        />
+      )}
+
+      {exportNotice && (
+        <div
+          className="export-notice"
+          role="button"
+          title="打开导出文件夹"
+          onClick={locateExport}
+        >
+          <span className="export-notice-title">✓ 导出完成，点击定位</span>
+          <small>{exportNotice.dir}</small>
+        </div>
       )}
     </div>
   );

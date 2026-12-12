@@ -1,34 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
+
+export type ExportResult = { dir: string; html: string; markdown: string };
 
 type Props = {
   id: string;
   onClose: () => void;
   toast: (t: string) => void;
+  onExported?: (res: ExportResult) => void;
 };
 
 type Format = "html" | "markdown" | "both";
 
-export default function ExportDialog({ id, onClose, toast }: Props) {
+export default function ExportDialog({ id, onClose, toast, onExported }: Props) {
   const [format, setFormat] = useState<Format>("html");
   const [busy, setBusy] = useState(false);
+  const [defaultDir, setDefaultDir] = useState("");
 
-  const run = async () => {
-    const dir = await open({ directory: true, title: "选择导出文件夹" });
-    if (!dir || Array.isArray(dir)) return;
+  useEffect(() => {
+    api
+      .getSettings()
+      .then((s) => setDefaultDir(s.exportDir))
+      .catch(() => {});
+  }, []);
+
+  const doExport = async (dir: string) => {
+    if (!dir) return;
     setBusy(true);
     try {
       const res = await api.exportProject(id, dir, format);
       const what =
         format === "html" ? "HTML 分享页" : format === "markdown" ? "Markdown" : "HTML + Markdown";
       toast(`已导出${what}到 ${res.dir}`);
+      onExported?.(res);
       onClose();
     } catch (e) {
       toast(`导出失败：${e}`);
     } finally {
       setBusy(false);
     }
+  };
+
+  const chooseAndExport = async () => {
+    const picked = await open({
+      directory: true,
+      title: "选择导出文件夹",
+      defaultPath: defaultDir || undefined,
+    });
+    if (!picked || Array.isArray(picked)) return;
+    await doExport(picked as string);
   };
 
   return (
@@ -53,12 +74,20 @@ export default function ExportDialog({ id, onClose, toast }: Props) {
             同时生成 HTML 与 Markdown
           </button>
         </div>
+        {defaultDir && (
+          <p className="export-default-hint">
+            默认导出目录：<code>{defaultDir}</code>
+          </p>
+        )}
         <div className="modal-foot">
           <button className="btn ghost" onClick={onClose} disabled={busy}>
             取消
           </button>
-          <button className="btn primary" onClick={run} disabled={busy}>
-            {busy ? "导出中…" : "选择文件夹并导出"}
+          <button className="btn" onClick={chooseAndExport} disabled={busy}>
+            选择其他文件夹…
+          </button>
+          <button className="btn primary" onClick={() => doExport(defaultDir)} disabled={busy || !defaultDir}>
+            {busy ? "导出中…" : "导出到默认目录"}
           </button>
         </div>
       </div>
