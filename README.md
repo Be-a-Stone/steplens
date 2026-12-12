@@ -4,6 +4,8 @@
 
 StepLens 在你正常操作软件时安静地记录每一次点击，在截图上自动圈出被点中的控件，并生成对应的说明文字。录制结束即可得到一份可直接分发、分步阅读的操作手册。
 
+核心用 **Rust** 编写，桌面壳基于 **Tauri 2 + React**：同一份跨平台核心，启动快、常驻录制时内存占用低。步骤文案还可交给**可配置的 AI（默认 DeepSeek）**优化，接口不可用时自动回退本地规则文案。
+
 > 状态：**macOS 端 MVP 可运行**（录制 → 自动圈选 → 编辑 → 导出 HTML/Markdown 已跑通）
 
 ---
@@ -15,7 +17,7 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 - **Scribe / Tango / Guidde** 类产品体验成熟，但全部是云端 SaaS——截图必须先上传。金融、政企、医院、涉密单位直接禁用。
 - **Snagit / CleanShot / Snipaste** 类工具截图标注很强，但它们不监听操作事件，步骤只能靠人手一张张抓、自己码字。
 
-StepLens 的定位：**默认全本地、买断制、控件级自动圈选**。录制、脱敏、编排、导出全部留在本机，AI 说明可选本地模型或自带 Key 的云端点。
+StepLens 的定位：**默认全本地、买断制、控件级自动圈选**。录制、脱敏、编排、导出全部留在本机；**核心用 Rust 实现，轻量、低内存、启动快**。AI 说明可选本地模型或自带 Key 的云端点（默认预设 DeepSeek，调用失败自动回退规则文案）。
 
 ---
 
@@ -35,12 +37,12 @@ StepLens 的定位：**默认全本地、买断制、控件级自动圈选**。�
 
 | 层 | 选型 |
 |---|---|
-| 共享核心 | Rust（单 workspace，无 UI 依赖） |
+| 共享核心 | Rust（单 workspace，无 UI 依赖；**启动快、常驻内存低**） |
 | 桌面壳 + UI | Tauri 2 + React 19 + TypeScript + Vite |
 | macOS 原生能力 | Rust 直接调用 `objc2`（ScreenCaptureKit / CoreGraphics / ApplicationServices / Accessibility） |
 | 存储 | SQLite（`rusqlite`），文档格式为带版本号的 JSON |
 | 导出 | Typst（PDF）+ Markdown/HTML 模板，后续 `docx-rs` |
-| AI | Provider 抽象：规则模板 → 本地小模型 → 云端 Vision LLM（BYOK） |
+| AI | 可配置 Provider（OpenAI 兼容，**默认 DeepSeek**）；未启用或调用失败时回退规则文案 |
 
 选择依据见 [`docs/adr/0001-tech-stack.md`](docs/adr/0001-tech-stack.md)。
 
