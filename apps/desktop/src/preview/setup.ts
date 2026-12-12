@@ -108,7 +108,31 @@ const defaultSettings: Settings = {
 };
 
 let settings: Settings = structuredClone(defaultSettings);
-let currentDoc: Document = makeDoc();
+
+const DOC_STORAGE_KEY = "steplens.preview.doc";
+
+function loadPreviewDoc(): Document {
+  try {
+    const raw = localStorage.getItem(DOC_STORAGE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw) as Document;
+      if (d && d.id && Array.isArray(d.steps)) return d;
+    }
+  } catch {
+    /* 忽略损坏数据 */
+  }
+  return makeDoc();
+}
+
+function persistDoc() {
+  try {
+    localStorage.setItem(DOC_STORAGE_KEY, JSON.stringify(currentDoc));
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
+let currentDoc: Document = loadPreviewDoc();
 
 function handle(cmd: string, args: any): unknown {
   switch (cmd) {
@@ -142,13 +166,19 @@ function handle(cmd: string, args: any): unknown {
       ];
     case "create_project":
       currentDoc = makeDoc(`preview-${Date.now()}`, args?.title || "未命名文档");
+      persistDoc();
       return structuredClone(currentDoc);
     case "load_project":
       return structuredClone(currentDoc);
     case "save_project":
       currentDoc = structuredClone(args.doc);
+      persistDoc();
       return null;
     case "delete_project":
+      if (args?.id === currentDoc.id) {
+        currentDoc = makeDoc();
+        persistDoc();
+      }
       return null;
     case "read_shot":
       return PLACEHOLDER_SHOT;

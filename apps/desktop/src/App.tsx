@@ -11,6 +11,8 @@ import { applyTheme } from "./theme";
 import Home from "./components/Home";
 import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
+import Logo from "./components/Logo";
+import { PRESET_PLUGINS, type PluginDef } from "./plugins";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
 
@@ -23,7 +25,12 @@ export default function App() {
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [plugins, setPlugins] = useState<PluginDef[]>(() => PRESET_PLUGINS.slice(0, 1));
   const toastSeq = useRef(0);
+
+  const addPlugin = (p: PluginDef) =>
+    setPlugins((prev) => (prev.some((x) => x.id === p.id) ? prev : [...prev, p]));
 
   const toast = useCallback((text: string) => {
     const id = ++toastSeq.current;
@@ -93,8 +100,9 @@ export default function App() {
 
   const openProject = (id: string) => setRoute({ name: "editor", id });
 
-  const create = async () => {
-    const doc: Document = await api.createProject("未命名文档");
+  const create = async (title?: string) => {
+    const name = title && title.trim() ? title.trim() : "未命名文档";
+    const doc: Document = await api.createProject(name);
     await refresh();
     openProject(doc.id);
   };
@@ -143,7 +151,10 @@ export default function App() {
     <div className="app">
       {!isWindows && (
         <div className="titlebar">
-          <span className="brand">StepLens</span>
+          <span className="brand">
+            <Logo size={16} />
+            StepLens
+          </span>
         </div>
       )}
 
@@ -157,6 +168,10 @@ export default function App() {
           onDelete={remove}
           onRecheck={checkPerms}
           toast={toast}
+          railCollapsed={railCollapsed}
+          onToggleRail={() => setRailCollapsed((v) => !v)}
+          plugins={plugins}
+          onAddPlugin={addPlugin}
         />
       ) : (
         <Editor

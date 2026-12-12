@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type Document, type Rect, type Step } from "../api";
 import ShotCanvas from "./ShotCanvas";
 import ExportDialog from "./ExportDialog";
+import Icon, { type IconName } from "./Icon";
+import Logo from "./Logo";
 
 type Props = {
   id: string;
@@ -22,6 +24,14 @@ const kindLabel: Record<string, string> = {
   right_click: "右键",
   key_press: "快捷键",
   scroll: "滚动",
+};
+
+const kindIcon: Record<string, IconName> = {
+  click: "cursor",
+  double_click: "cursor",
+  right_click: "cursor",
+  key_press: "keyboard",
+  scroll: "scroll",
 };
 
 export default function Editor({ id, recording, onBack, onStartRec, onStopRec, toast }: Props) {
@@ -119,11 +129,33 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
       setDoc(next);
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
+        saveTimer.current = null;
         api.saveProject(next).catch((e) => toast(`保存失败：${e}`));
       }, 400);
     },
     [toast],
   );
+
+  // 立即冲刷未落盘的编辑（失焦 / 离开编辑器时调用）。
+  const flushSave = useCallback(() => {
+    if (!saveTimer.current) return;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const d = docRef.current;
+    if (d) api.saveProject(d).catch((e) => toast(`保存失败：${e}`));
+  }, [toast]);
+
+  // 组件卸载时兜底保存，避免防抖窗口内离开导致丢改动。
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        const d = docRef.current;
+        if (d) api.saveProject(d).catch(() => {});
+      }
+    };
+  }, []);
 
   const updateStep = (stepId: string, patch: Partial<Step>) => {
     if (!doc) return;
@@ -172,9 +204,10 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const onDraw = async (rect: Rect) => {
     if (!active) return;
     try {
-      const next = tool === "redact"
-        ? await api.addRedaction(id, active, rect)
-        : await api.addAnnotation(id, active, rect, false);
+      const next =
+        tool === "redact"
+          ? await api.addRedaction(id, active, rect)
+          : await api.addAnnotation(id, active, rect, false);
       setDoc(next);
     } catch (e) {
       toast(`操作失败：${e}`);
@@ -241,8 +274,8 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
 
   if (!doc) {
     return (
-      <div className="screen" style={{ alignItems: "center", justifyContent: "center", color: "var(--faint)" }}>
-        正在打开…
+      <div className="screen loading-screen">
+        <div className="loading-box">正在打开文档…</div>
       </div>
     );
   }
@@ -252,51 +285,59 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const visibleCount = doc.steps.filter((s) => !s.hidden).length;
 
   return (
-    <div className="screen">
+    <div className="screen editor-screen">
       <div className="editor">
         {/* 左侧列表 */}
         <aside className="sidebar">
           <div className="side-head">
-            <button className="back" onClick={onBack}>
-              ← 全部文档
-            </button>
+            <div className="side-top">
+              <button
+                className="back with-icon"
+                onClick={() => {
+                  flushSave();
+                  onBack();
+                }}
+              >
+                <Icon name="arrowLeft" size={15} />
+                全部文档
+              </button>
+              <span className="brand-mini" title="StepLens">
+                <Logo size={20} />
+              </span>
+            </div>
             <input
               className="doc-title"
               value={doc.title}
               onChange={(e) => scheduleSave({ ...doc, title: e.target.value })}
+              onBlur={flushSave}
               spellCheck={false}
+              placeholder="未命名文档"
             />
-            <div className="side-sub">
-              <span>{visibleCount} 个步骤</span>
-              {doc.capture.appName && (
-                <>
-                  <span>·</span>
-                  <span>{doc.capture.appName}</span>
-                </>
-              )}
+            <div className="doc-meta">
+              <span className="chip">{visibleCount} 步</span>
+              {doc.capture.appName && <span className="chip subtle">{doc.capture.appName}</span>}
             </div>
           </div>
 
           <div className="rec-bar">
             {recording ? (
-              <button className="btn rec-btn danger" onClick={onStopRec}>
+              <button className="btn rec-btn danger with-icon" onClick={onStopRec}>
                 <span className="rec-live">
                   <span className="pulse" /> 停止录制
                 </span>
               </button>
             ) : (
-              <button className="btn primary rec-btn" onClick={start} disabled={starting}>
-                {starting ? "启动中…" : "● 开始录制"}
+              <button className="btn primary rec-btn with-icon" onClick={start} disabled={starting}>
+                <Icon name="play" size={15} />
+                {starting ? "启动中…" : "开始录制"}
               </button>
             )}
           </div>
 
-          {doc.steps.length > 0 && (
-            <div className="steps-head">
-              <span>步骤列表</span>
-              <span className="steps-hint">拖动可排序</span>
-            </div>
-          )}
+          <div className="steps-head">
+            <span>步骤列表</span>
+            <span className="steps-hint">{doc.steps.length > 0 ? "拖动可排序" : "暂无步骤"}</span>
+          </div>
 
           <div
             className="steps"
@@ -317,11 +358,9 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
           >
             {doc.steps.length === 0 ? (
               <div className="steps-empty">
-                还没有步骤。
-                <br />
-                点击「开始录制」，然后正常操作要讲解的软件，
-                <br />
-                每一步点击都会自动记录。
+                <Icon name="scroll" size={30} />
+                <p>还没有步骤</p>
+                <span>点击「开始录制」，每一步点击都会自动记录。</span>
               </div>
             ) : (
               doc.steps.map((s, i) => (
@@ -358,18 +397,26 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   onClick={() => setActive(s.id)}
                 >
                   <span className="drag-handle" title="拖动排序">
-                    ⋮⋮
+                    <Icon name="grip" size={14} />
                   </span>
+                  <span className="step-num">{i + 1}</span>
                   <div className="thumb">
                     {s.shot && shots[s.shot.file] ? (
                       <img src={shots[s.shot.file]} alt="" draggable={false} />
-                    ) : null}
-                    <span className="n">{i + 1}</span>
+                    ) : (
+                      <div className="thumb-empty">
+                        <Icon name="image" size={16} />
+                      </div>
+                    )}
                   </div>
                   <div className="txt">
                     <div className="t">
-                      <span>{s.title || `步骤 ${i + 1}`}</span>
+                      <span className="kind-icon">
+                        <Icon name={kindIcon[s.kind] ?? "cursor"} size={13} />
+                      </span>
+                      <span className="step-title">{s.title || `步骤 ${i + 1}`}</span>
                       {s.kind === "key_press" && <span className="badge">{s.key}</span>}
+                      {s.hidden && <span className="badge muted">已隐藏</span>}
                     </div>
                     <div className="d">{s.description || kindLabel[s.kind]}</div>
                   </div>
@@ -382,68 +429,96 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
         {/* 右侧编辑区 */}
         <section className="canvas">
           <div className="canvas-head">
-            {activeStep ? (
+            <div className="canvas-title">
+              {activeStep ? (
+                <>
+                  <span className="step-index">步骤 {activeIdx}</span>
+                  <span className="canvas-sub">
+                    {activeStep.title || kindLabel[activeStep.kind]}
+                  </span>
+                </>
+              ) : (
+                <span className="step-index">预览</span>
+              )}
+            </div>
+            <span className="spacer" />
+
+            {activeStep && (
               <>
-                <span className="step-index">步骤 {activeIdx}</span>
-                <div className="chips" style={{ gap: 6 }}>
+                <div className="tool-group">
                   <button
                     className={`tool ${tool === "select" ? "on" : ""}`}
+                    title="选择"
                     onClick={() => setTool("select")}
                   >
-                    选择
+                    <Icon name="cursor" size={15} />
                   </button>
                   <button
                     className={`tool ${tool === "annotate" ? "on" : ""}`}
+                    title="框选标注"
                     onClick={() => setTool("annotate")}
                     disabled={!activeStep.shot}
                   >
-                    框选标注
+                    <Icon name="crop" size={15} />
+                    框选
                   </button>
                   <button
                     className={`tool ${tool === "redact" ? "on" : ""}`}
+                    title="打码遮挡"
                     onClick={() => setTool("redact")}
                     disabled={!activeStep.shot}
                   >
-                    打码遮挡
+                    <Icon name="blur" size={15} />
+                    打码
                   </button>
                 </div>
-                <span className="spacer" />
-                <button
-                  className="tool"
-                  onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
-                >
-                  {activeStep.hidden ? "取消隐藏" : "隐藏此步"}
-                </button>
-                <button className="tool" onClick={() => reorder(activeStep.id, -1)}>
-                  ↑
-                </button>
-                <button className="tool" onClick={() => reorder(activeStep.id, 1)}>
-                  ↓
-                </button>
-                <button className="tool danger" onClick={() => removeStep(activeStep.id)}>
-                  删除
-                </button>
-                <button className="tool" onClick={() => setAiDialog(true)} disabled={aiBusy}>
-                  {aiBusy ? "AI 优化中…" : "AI 优化文案"}
-                </button>
-                <button className="btn primary small" onClick={() => setShowExport(true)}>
-                  导出
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="step-index">导出</span>
-                <span className="spacer" />
-                <button className="btn primary small" onClick={() => setShowExport(true)}>
-                  导出文档
-                </button>
+
+                <div className="tool-group">
+                  <button
+                    className="tool icon-only"
+                    title={activeStep.hidden ? "取消隐藏" : "隐藏此步"}
+                    onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
+                  >
+                    <Icon name="eyeOff" size={15} />
+                  </button>
+                  <button
+                    className="tool icon-only"
+                    title="上移"
+                    onClick={() => reorder(activeStep.id, -1)}
+                  >
+                    <Icon name="chevronUp" size={15} />
+                  </button>
+                  <button
+                    className="tool icon-only"
+                    title="下移"
+                    onClick={() => reorder(activeStep.id, 1)}
+                  >
+                    <Icon name="chevronDown" size={15} />
+                  </button>
+                  <button
+                    className="tool icon-only danger"
+                    title="删除此步"
+                    onClick={() => removeStep(activeStep.id)}
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </div>
               </>
             )}
+
+            <button className="tool ai-tool" onClick={() => setAiDialog(true)} disabled={aiBusy}>
+              <Icon name="sparkles" size={15} />
+              {aiBusy ? "优化中…" : "AI 优化"}
+            </button>
+            <button className="btn primary small with-icon" onClick={() => setShowExport(true)}>
+              <Icon name="export" size={15} />
+              导出
+            </button>
           </div>
 
-          <div className="canvas-scroll" style={{ flexDirection: "column", alignItems: "center" }}>
+          <div className="canvas-scroll">
             {activeStep ? (
-              <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+              <div className="canvas-stage">
                 <ShotCanvas
                   step={activeStep}
                   src={activeStep.shot ? shots[activeStep.shot.file] ?? null : null}
@@ -452,46 +527,51 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                 />
               </div>
             ) : (
-              <div className="no-shot" style={{ maxWidth: 520 }}>
-                选择左侧的一个步骤查看与编辑，或开始录制生成新步骤。
+              <div className="no-shot">
+                <Icon name="image" size={28} />
+                <p>选择左侧的一个步骤查看与编辑，或开始录制生成新步骤。</p>
               </div>
-            )}
-
-            {activeStep && (
-              <div style={{ width: "100%", maxWidth: 860, marginTop: 10 }} />
             )}
           </div>
 
           {activeStep && (
             <div className="detail">
-              <div className="field">
-                <label>步骤标题</label>
-                <input
-                  type="text"
-                  value={activeStep.title}
-                  onChange={(e) => updateStep(activeStep.id, { title: e.target.value })}
-                  placeholder="例如：点击「导出」"
-                />
+              <div className="detail-fields">
+                <div className="field">
+                  <label>步骤标题</label>
+                  <input
+                    type="text"
+                    value={activeStep.title}
+                    onChange={(e) => updateStep(activeStep.id, { title: e.target.value })}
+                    onBlur={flushSave}
+                    placeholder="例如：点击「导出」"
+                  />
+                </div>
+                <div className="field">
+                  <label>说明文字</label>
+                  <textarea
+                    value={activeStep.description}
+                    onChange={(e) => updateStep(activeStep.id, { description: e.target.value })}
+                    onBlur={flushSave}
+                    placeholder="补充这步操作的上下文…"
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label>说明文字</label>
-                <textarea
-                  value={activeStep.description}
-                  onChange={(e) => updateStep(activeStep.id, { description: e.target.value })}
-                  placeholder="补充这步操作的上下文…"
-                />
-              </div>
-              <div className="chips">
+              <div className="detail-meta">
                 {activeStep.target?.path && (
-                  <span className="mini-note">控件：{activeStep.target.path}</span>
+                  <span className="path-chip" title={activeStep.target.path}>
+                    <Icon name="app" size={13} />
+                    {activeStep.target.path}
+                  </span>
                 )}
-                <span className="mini-note right">
-                  {(activeStep.manualAnnotations.length > 0 || activeStep.redactions.length > 0) && (
-                    <button className="btn small ghost danger" onClick={clearMarks}>
-                      清除所有手画标注与遮罩
-                    </button>
-                  )}
-                </span>
+                <span className="spacer" />
+                {(activeStep.manualAnnotations.length > 0 ||
+                  activeStep.redactions.length > 0) && (
+                  <button className="btn small ghost danger with-icon" onClick={clearMarks}>
+                    <Icon name="trash" size={13} />
+                    清除标注与遮罩
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -501,8 +581,15 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
       {aiDialog && (
         <div className="modal-back" onClick={() => setAiDialog(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>AI 优化文案</h3>
-            <p>选择优化方式：</p>
+            <div className="modal-head">
+              <span className="modal-icon">
+                <Icon name="sparkles" size={18} />
+              </span>
+              <div>
+                <h3>AI 优化文案</h3>
+                <p>选择优化方式后开始处理。</p>
+              </div>
+            </div>
             <label className={`ai-mode ${aiMode === "overwrite" ? "on" : ""}`}>
               <input
                 type="radio"
@@ -555,7 +642,9 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
           title="打开导出文件夹"
           onClick={locateExport}
         >
-          <span className="export-notice-title">✓ 导出完成，点击定位</span>
+          <span className="export-notice-title">
+            <Icon name="check" size={15} /> 导出完成，点击定位
+          </span>
           <small>{exportNotice.dir}</small>
         </div>
       )}

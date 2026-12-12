@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Settings, type Theme } from "../api";
 import { applyTheme } from "../theme";
+import Icon from "./Icon";
 
 type Props = {
   onClose: () => void;
   toast: (t: string) => void;
 };
+
+const THEME_OPTIONS: [Theme, string][] = [
+  ["system", "跟随系统"],
+  ["light", "浅色"],
+  ["dark", "深色"],
+];
 
 export default function SettingsPanel({ onClose, toast }: Props) {
   const [s, setS] = useState<Settings | null>(null);
@@ -23,7 +30,7 @@ export default function SettingsPanel({ onClose, toast }: Props) {
     return (
       <div className="settings-back" onClick={onClose}>
         <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
-          <p>正在读取设置…</p>
+          <div className="settings-loading">正在读取设置…</div>
         </div>
       </div>
     );
@@ -57,24 +64,24 @@ export default function SettingsPanel({ onClose, toast }: Props) {
   return (
     <div className="settings-back" onClick={onClose}>
       <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="settings-head">
-          <h3>设置</h3>
-          <button className="btn small ghost" onClick={onClose}>
-            关闭
+        <header className="settings-head">
+          <div>
+            <h3>设置</h3>
+            <p className="settings-sub">外观、录制与 AI 集成</p>
+          </div>
+          <button className="icon-btn" title="关闭" onClick={onClose}>
+            <Icon name="close" size={18} />
           </button>
-        </div>
+        </header>
 
         <div className="settings-scroll">
           <section className="settings-sec">
-            <h4>主题</h4>
+            <div className="settings-sec-head">
+              <Icon name="sparkles" size={15} />
+              <h4>外观</h4>
+            </div>
             <div className="seg-inline">
-              {(
-                [
-                  ["system", "跟随系统"],
-                  ["light", "浅色"],
-                  ["dark", "深色"],
-                ] as [Theme, string][]
-              ).map(([value, label]) => (
+              {THEME_OPTIONS.map(([value, label]) => (
                 <label key={value} className={s.theme === value ? "on" : ""}>
                   <input
                     type="radio"
@@ -89,7 +96,10 @@ export default function SettingsPanel({ onClose, toast }: Props) {
           </section>
 
           <section className="settings-sec">
-            <h4>默认导出目录</h4>
+            <div className="settings-sec-head">
+              <Icon name="export" size={15} />
+              <h4>默认导出目录</h4>
+            </div>
             <div className="settings-row">
               <input
                 type="text"
@@ -98,7 +108,7 @@ export default function SettingsPanel({ onClose, toast }: Props) {
                 onChange={(e) => setS({ ...s, exportDir: e.target.value })}
               />
               <button
-                className="btn small"
+                className="btn small with-icon"
                 onClick={async () => {
                   const dir = await open({
                     directory: true,
@@ -108,14 +118,18 @@ export default function SettingsPanel({ onClose, toast }: Props) {
                   if (dir && !Array.isArray(dir)) setS({ ...s, exportDir: dir as string });
                 }}
               >
-                选择…
+                <Icon name="folder" size={14} />
+                选择
               </button>
             </div>
             <p className="settings-hint">导出时默认使用该目录，仍可在导出对话框改选其它文件夹。</p>
           </section>
 
           <section className="settings-sec">
-            <h4>自动圈选形状</h4>
+            <div className="settings-sec-head">
+              <Icon name="crop" size={15} />
+              <h4>自动圈选形状</h4>
+            </div>
             <div className="seg-inline">
               <label className={s.annotationShape === "circle" ? "on" : ""}>
                 <input
@@ -138,14 +152,17 @@ export default function SettingsPanel({ onClose, toast }: Props) {
           </section>
 
           <section className="settings-sec">
-            <h4>AI 文案（录制结束后自动生成）</h4>
+            <div className="settings-sec-head">
+              <Icon name="sparkles" size={15} />
+              <h4>AI 文案</h4>
+            </div>
             <label className="settings-check">
               <input
                 type="checkbox"
                 checked={s.ai.enabled}
                 onChange={(e) => setAi({ enabled: e.target.checked })}
               />
-              启用 AI 生成标题与说明（失败自动回退规则文案）
+              启用 AI 生成标题与说明（录制结束后自动，失败回退规则文案）
             </label>
             <div className="settings-grid">
               <label>Endpoint</label>
@@ -173,11 +190,11 @@ export default function SettingsPanel({ onClose, toast }: Props) {
           </section>
 
           <section className="settings-sec">
-            <h4>提示词模板</h4>
-            <select
-              value={s.ai.promptId}
-              onChange={(e) => setAi({ promptId: e.target.value })}
-            >
+            <div className="settings-sec-head">
+              <Icon name="doc" size={15} />
+              <h4>提示词模板</h4>
+            </div>
+            <select value={s.ai.promptId} onChange={(e) => setAi({ promptId: e.target.value })}>
               {s.ai.prompts.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -189,11 +206,16 @@ export default function SettingsPanel({ onClose, toast }: Props) {
               value={selected?.body ?? ""}
               onChange={(e) => setPromptBody(e.target.value)}
             />
-            <p className="settings-hint">所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。</p>
+            <p className="settings-hint">
+              所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。
+            </p>
           </section>
 
           <section className="settings-sec">
-            <h4>全局快捷键</h4>
+            <div className="settings-sec-head">
+              <Icon name="keyboard" size={15} />
+              <h4>全局快捷键</h4>
+            </div>
             <div className="settings-grid">
               <label>开始录制</label>
               <input
@@ -214,14 +236,14 @@ export default function SettingsPanel({ onClose, toast }: Props) {
           </section>
         </div>
 
-        <div className="modal-foot">
+        <footer className="modal-foot settings-foot">
           <button className="btn ghost" onClick={onClose} disabled={busy}>
             取消
           </button>
           <button className="btn primary" onClick={save} disabled={busy}>
             {busy ? "保存中…" : "保存设置"}
           </button>
-        </div>
+        </footer>
       </div>
     </div>
   );
