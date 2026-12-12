@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, type Settings } from "../api";
+import { api, type Settings, type Theme } from "../api";
+import { applyTheme } from "../theme";
 
 type Props = {
   onClose: () => void;
@@ -42,6 +43,7 @@ export default function SettingsPanel({ onClose, toast }: Props) {
     setBusy(true);
     try {
       await api.saveSettings(s);
+      applyTheme(s.theme);
       toast("设置已保存");
       onClose();
     } catch (e) {
@@ -62,6 +64,29 @@ export default function SettingsPanel({ onClose, toast }: Props) {
         </div>
 
         <div className="settings-scroll">
+          <section className="settings-sec">
+            <h4>主题</h4>
+            <div className="seg-inline">
+              {(
+                [
+                  ["system", "跟随系统"],
+                  ["light", "浅色"],
+                  ["dark", "深色"],
+                ] as [Theme, string][]
+              ).map(([value, label]) => (
+                <label key={value} className={s.theme === value ? "on" : ""}>
+                  <input
+                    type="radio"
+                    checked={s.theme === value}
+                    onChange={() => setS({ ...s, theme: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="settings-hint">保存后立即生效；跟随系统时随系统明暗自动切换。</p>
+          </section>
+
           <section className="settings-sec">
             <h4>自动圈选形状</h4>
             <div className="seg-inline">

@@ -112,10 +112,13 @@ export type AiSettings = {
 
 export type HotkeySettings = { start: string; stop: string };
 
+export type Theme = "system" | "light" | "dark";
+
 export type Settings = {
   annotationShape: AnnotationShape;
   ai: AiSettings;
   hotkeys: HotkeySettings;
+  theme: Theme;
 };
 
 export const api = {

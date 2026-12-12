@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, type Document, type PermissionReport, type ProjectSummary } from "./api";
+import { applyTheme } from "./theme";
 import Home from "./components/Home";
 import Editor from "./components/Editor";
 
@@ -44,6 +45,11 @@ export default function App() {
     api.recordingActive().then((active) => {
       if (active) toast("检测到录制仍在进行");
     });
+    // 应用持久化主题（新安装默认跟随系统）。
+    api
+      .getSettings()
+      .then((s) => applyTheme(s.theme))
+      .catch(() => {});
   }, [refresh, checkPerms, toast]);
 
   // 录制事件：步骤新增 / 状态变化。

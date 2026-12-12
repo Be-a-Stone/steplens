@@ -7,6 +7,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::AnnotationType;
 
+/// 界面主题：跟随系统 / 浅色 / 深色。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// 自动圈选形状：圆形（Ellipse）/ 方形（Rect）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -120,6 +130,8 @@ pub struct Settings {
     pub annotation_shape: AnnotationShape,
     pub ai: AiSettings,
     pub hotkeys: HotkeySettings,
+    /// 主题；旧 settings.json 缺失该字段时按默认（跟随系统）补齐，不影响其它配置。
+    pub theme: Theme,
 }
 
 impl Default for Settings {
@@ -128,6 +140,7 @@ impl Default for Settings {
             annotation_shape: AnnotationShape::Circle,
             ai: AiSettings::default(),
             hotkeys: HotkeySettings::default(),
+            theme: Theme::System,
         }
     }
 }
@@ -156,5 +169,22 @@ mod tests {
         assert_eq!(ai.model, "deepseek-chat");
         assert!(!ai.enabled);
         assert!(ai.api_key.is_empty());
+    }
+
+    #[test]
+    fn theme_defaults_to_system_and_backfills_missing_field() {
+        assert_eq!(Settings::default().theme, Theme::System);
+
+        // 旧文件没有 theme 字段：应补为 system，且保留其它已保存配置。
+        let json = r#"{
+            "annotationShape": "square",
+            "ai": { "enabled": true, "endpoint": "x", "apiKey": "k", "model": "m",
+                    "promptId": "default", "prompts": [] },
+            "hotkeys": { "start": "Ctrl+Shift+F9", "stop": "Ctrl+Shift+F10" }
+        }"#;
+        let s: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(s.theme, Theme::System);
+        assert_eq!(s.annotation_shape, AnnotationShape::Square);
+        assert_eq!(s.ai.endpoint, "x");
     }
 }

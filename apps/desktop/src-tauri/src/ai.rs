@@ -3,9 +3,9 @@
 //! 复用 `steplens_core::ai::Describer` 抽象：AI 未启用或调用失败时，
 //! 一律回退规则文案，不报错、不中断。
 //!
-//! 支持两种模式：
-//!   - `overwrite`：AI 覆盖标题与所有文案；
-//!   - `refine`：把现有标题/说明作为上下文，要求 AI 润色、补充，保留原意。
+//! 两种模式：
+//!   - `overwrite`：AI 覆盖标题与所有文案，并额外生成整份文档标题；
+//!   - `refine`：把现有标题/说明作为上下文，润色、补充，保留原意。
 
 use std::time::Duration;
 
@@ -30,6 +30,9 @@ impl AiMode {
 }
 
 /// 按指定模式改写整份文档的标题/说明，返回实际改动的步骤数。
+///
+/// `overwrite` 额外尝试生成文档标题（`Document.title`）；`refine` 不动文档标题。
+/// 文档标题的改动不计入返回值，避免影响“已更新 N 个步骤”的提示语义。
 pub fn generate_document(
     doc: &mut Document,
     ai: &AiSettings,
@@ -55,13 +58,23 @@ pub fn generate_document(
     if changed > 0 {
         doc.touch();
     }
+
+    if mode == AiMode::Overwrite {
+        if let Some(new_title) = generate_doc_title(doc, ai) {
+            let t = new_title.trim().to_string();
+            if !t.is_empty() && doc.title != t {
+                doc.title = t;
+                doc.touch();
+            }
+        }
+    }
+
     changed
 }
 
 /// 回退文案：`refine` 保留原文；`overwrite` 使用规则草稿。
 fn fallback_copy(step: &Step, mode: AiMode) -> (String, String) {
-    let has_existing =
-        !step.title.trim().is_empty() || !step.description.trim().is_empty();
+    let has_existing = !step.title.trim().is_empty() || !step.description.trim().is_empty();
     if mode == AiMode::Refine && has_existing {
         (step.title.clone(), step.description.clone())
     } else {
@@ -78,37 +91,16 @@ struct ModeDescriber<'a> {
 impl Describer for ModeDescriber<'_> {
     fn describe(&self, input: &DescribeInput) -> (String, String) {
         let fallback = || fallback_copy(input.step, self.mode);
-
         if !self.ai.enabled || self.ai.endpoint.trim().is_empty() {
             return fallback();
         }
 
-        let body = serde_json::json!({
-            "model": self.ai.model,
-            "messages": [
-                { "role": "system", "content": self.system },
-                { "role": "user", "content": user_prompt(input, self.mode) }
-            ],
-            "temperature": 0.3
-        })
-        .to_string();
-
-        let mut req = ureq::post(self.ai.endpoint.trim())
-            .timeout(Duration::from_secs(20))
-            .set("Content-Type", "application/json");
-        if !self.ai.api_key.trim().is_empty() {
-            req = req.set("Authorization", &format!("Bearer {}", self.ai.api_key.trim()));
-        }
-
-        let text = match req.send_string(&body) {
-            Ok(resp) => match resp.into_string() {
-                Ok(t) => t,
-                Err(_) => return fallback(),
-            },
-            Err(_) => return fallback(),
+        let content = match chat(self.ai, self.system, &user_prompt(input, self.mode)) {
+            Some(c) => c,
+            None => return fallback(),
         };
 
-        match parse_response(&text) {
+        match parse_content(&content) {
             Some((mut title, mut desc)) => {
                 let fb = fallback_copy(input.step, self.mode);
                 if title.trim().is_empty() {
@@ -121,6 +113,53 @@ impl Describer for ModeDescriber<'_> {
             }
             None => fallback(),
         }
+    }
+}
+
+/// 用一次独立调用为整份文档拟标题；失败返回 None（保留原标题）。
+fn generate_doc_title(doc: &Document, ai: &AiSettings) -> Option<String> {
+    if !ai.enabled || ai.endpoint.trim().is_empty() {
+        return None;
+    }
+    if doc.steps.is_empty() {
+        return None;
+    }
+
+    let mut steps = String::new();
+    for (i, s) in doc.steps.iter().enumerate().take(40) {
+        if s.hidden {
+            continue;
+        }
+        let label = if s.title.trim().is_empty() {
+            format!("{:?}", s.kind)
+        } else {
+            s.title.trim().to_string()
+        };
+        steps.push_str(&format!("{}. {}\n", i + 1, label));
+    }
+
+    let system = "你是操作文档撰写助手。根据步骤列表为整份操作文档拟一个简洁准确的中文标题，\
+                  不超过 20 字，只输出标题本身，不要引号、书名号或任何解释。";
+    let user = format!(
+        "应用：{}\n现有标题：{}\n步骤：\n{}",
+        doc.capture.app_name, doc.title, steps
+    );
+
+    let content = chat(ai, system, &user)?;
+    let title = content
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_matches(|c: char| {
+            matches!(c, '"' | '\'' | '“' | '”' | '‘' | '’' | '《' | '》' | '「' | '」')
+        })
+        .trim()
+        .to_string();
+    if title.is_empty() {
+        None
+    } else {
+        Some(title.chars().take(40).collect())
     }
 }
 
@@ -145,19 +184,43 @@ fn user_prompt(input: &DescribeInput, mode: AiMode) -> String {
     }
 }
 
-/// 兼容 OpenAI / DeepSeek Chat Completions 风格响应；模型需返回 `{title, description}`。
-fn parse_response(text: &str) -> Option<(String, String)> {
-    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+/// 调用 OpenAI / DeepSeek Chat Completions 兼容端点，返回 assistant 文本内容。
+fn chat(ai: &AiSettings, system: &str, user: &str) -> Option<String> {
+    let body = serde_json::json!({
+        "model": ai.model,
+        "messages": [
+            { "role": "system", "content": system },
+            { "role": "user", "content": user }
+        ],
+        "temperature": 0.3
+    })
+    .to_string();
+
+    let mut req = ureq::post(ai.endpoint.trim())
+        .timeout(Duration::from_secs(20))
+        .set("Content-Type", "application/json");
+    if !ai.api_key.trim().is_empty() {
+        req = req.set("Authorization", &format!("Bearer {}", ai.api_key.trim()));
+    }
+
+    let text = req.send_string(&body).ok()?.into_string().ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
     let content = v["choices"][0]["message"]["content"].as_str()?.trim().to_string();
     if content.is_empty() {
-        return None;
+        None
+    } else {
+        Some(content)
     }
-    if let Ok(inner) = serde_json::from_str::<serde_json::Value>(&content) {
+}
+
+/// 解析步骤文案：优先 `{title, description}` JSON，否则整段当说明。
+fn parse_content(content: &str) -> Option<(String, String)> {
+    if let Ok(inner) = serde_json::from_str::<serde_json::Value>(content) {
         let title = inner["title"].as_str().unwrap_or("").trim().to_string();
         let desc = inner["description"].as_str().unwrap_or("").trim().to_string();
         if !title.is_empty() || !desc.is_empty() {
             return Some((title, desc));
         }
     }
-    Some((String::new(), content))
+    Some((String::new(), content.to_string()))
 }
