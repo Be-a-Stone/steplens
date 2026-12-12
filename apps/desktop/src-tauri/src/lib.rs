@@ -77,6 +77,8 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::generate_ai_copy,
+            commands::get_update_notice,
+            commands::ack_update,
             commands::list_projects,
             commands::create_project,
             commands::load_project,

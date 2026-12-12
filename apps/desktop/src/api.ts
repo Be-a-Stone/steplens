@@ -114,6 +114,8 @@ export type HotkeySettings = { start: string; stop: string };
 
 export type Theme = "system" | "light" | "dark";
 
+export type UpdateNotice = { version: string; body: string };
+
 export type Settings = {
   annotationShape: AnnotationShape;
   ai: AiSettings;
@@ -130,6 +132,8 @@ export const api = {
     invoke<void>("open_permission_page", { kind }),
   openExternal: (url: string) => invoke<void>("open_external", { url }),
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
+  getUpdateNotice: () => invoke<UpdateNotice | null>("get_update_notice"),
+  ackUpdate: (version: string) => invoke<void>("ack_update", { version }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>

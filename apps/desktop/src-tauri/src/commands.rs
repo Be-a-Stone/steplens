@@ -217,6 +217,70 @@ fn uuid_like() -> String {
     format!("m-{n:x}")
 }
 
+/// 启动时的版本更新提示。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateNotice {
+    pub version: String,
+    pub body: String,
+}
+
+/// 从编译期嵌入的 CHANGELOG.md 抽取某版本段落（含标题与条目）。
+fn changelog_section(version: &str) -> Option<String> {
+    let md = include_str!("../../../../CHANGELOG.md");
+    let marker = format!("## [{version}]");
+    let mut out = String::new();
+    let mut inside = false;
+    for line in md.lines() {
+        if !inside {
+            if line.starts_with(&marker) {
+                inside = true;
+                out.push_str(line);
+                out.push('\n');
+            }
+            continue;
+        }
+        if line.starts_with("## [") {
+            break;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    let trimmed = out.trim().to_string();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed)
+    }
+}
+
+/// 当前版本与上次已读版本不同则返回更新内容，否则 None。
+#[tauri::command]
+pub fn get_update_notice(app: AppHandle, state: State<AppState>) -> Option<UpdateNotice> {
+    let current = app.package_info().version.to_string();
+    let last = {
+        let guard = state.settings.lock().unwrap();
+        guard.last_seen_version.clone()
+    };
+    if last == current {
+        return None;
+    }
+    let body = changelog_section(&current).unwrap_or_else(|| {
+        format!("StepLens 已更新到 v{current}。\n\n本次更新说明详见仓库 CHANGELOG.md。")
+    });
+    Some(UpdateNotice { version: current, body })
+}
+
+/// 用户关闭更新弹窗后记录已读版本。
+#[tauri::command]
+pub fn ack_update(state: State<AppState>, version: String) -> R<()> {
+    let mut s = state.settings.lock().unwrap().clone();
+    s.last_seen_version = version;
+    state.write_settings(&s)?;
+    *state.settings.lock().unwrap() = s;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()

@@ -1197,3 +1197,44 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- 版本更新弹窗 ---------- */
+.update-modal {
+  width: 560px;
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+}
+.update-body {
+  overflow-y: auto;
+  margin: 8px 0 16px;
+  color: var(--sub);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.update-body h3,
+.update-body .update-h3 {
+  color: var(--ink);
+  font-size: 14px;
+  margin: 10px 0 4px;
+}
+.update-body h4,
+.update-body .update-h4 {
+  color: var(--ink);
+  font-size: 13.5px;
+  margin: 12px 0 5px;
+}
+.update-body p {
+  margin: 6px 0;
+}
+.update-list {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+.update-list li {
+  margin: 2px 0;
+  color: var(--sub);
+}
+.update-list li::marker {
+  color: var(--faint);
+}

@@ -134,6 +134,8 @@ pub struct Settings {
     pub theme: Theme,
     /// 默认导出目录；空串表示由平台解析为系统「下载」文件夹。
     pub export_dir: String,
+    /// 上次已读的版本号；为空或与当前版本不同则启动时弹更新提示。
+    pub last_seen_version: String,
 }
 
 impl Default for Settings {
@@ -144,6 +146,7 @@ impl Default for Settings {
             hotkeys: HotkeySettings::default(),
             theme: Theme::System,
             export_dir: String::new(),
+            last_seen_version: String::new(),
         }
     }
 }
@@ -191,5 +194,7 @@ mod tests {
         assert_eq!(s.ai.endpoint, "x");
         // 旧配置缺失 export_dir：默认空串（由桌面端解析为系统下载目录）。
         assert!(s.export_dir.is_empty());
+        // 旧配置缺失 last_seen_version：默认空串。
+        assert!(s.last_seen_version.is_empty());
     }
 }

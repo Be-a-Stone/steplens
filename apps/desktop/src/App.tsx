@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, type Document, type PermissionReport, type ProjectSummary } from "./api";
+import {
+  api,
+  type Document,
+  type PermissionReport,
+  type ProjectSummary,
+  type UpdateNotice,
+} from "./api";
 import { applyTheme } from "./theme";
 import Home from "./components/Home";
 import Editor from "./components/Editor";
+import UpdateDialog from "./components/UpdateDialog";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
 
@@ -15,6 +22,7 @@ export default function App() {
   const [perms, setPerms] = useState<PermissionReport | null>(null);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
   const toastSeq = useRef(0);
 
   const toast = useCallback((text: string) => {
@@ -49,6 +57,13 @@ export default function App() {
     api
       .getSettings()
       .then((s) => applyTheme(s.theme))
+      .catch(() => {});
+    // 版本更新提示：仅当与上次已读版本不同时弹出一次。
+    api
+      .getUpdateNotice()
+      .then((n) => {
+        if (n) setUpdateNotice(n);
+      })
       .catch(() => {});
   }, [refresh, checkPerms, toast]);
 
@@ -162,6 +177,17 @@ export default function App() {
           {t.text}
         </div>
       ))}
+
+      {updateNotice && (
+        <UpdateDialog
+          version={updateNotice.version}
+          body={updateNotice.body}
+          onClose={() => {
+            api.ackUpdate(updateNotice.version).catch(() => {});
+            setUpdateNotice(null);
+          }}
+        />
+      )}
     </div>
   );
 }
