@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.6.0] - 2026-12-13
+
+### 新增
+- **Windows 无边框窗口与自定义标题栏**：移除 Windows 原生标题栏（顶部黑边），改为自绘标题栏——品牌标识、可拖拽区域、最小化 / 最大化·还原 / 关闭按钮；双击拖拽区切换最大化。
+
+### 变更
+- Windows 平台窗口配置 `decorations: false`；新增窗口控件所需 Tauri 权限（`minimize` / `toggle-maximize` / `close`，拖拽沿用 `start-dragging`）。
+- 关闭按钮沿用既有行为（关闭窗口收起到托盘）；macOS 保持原有 Overlay 标题栏不变。
+
+### 说明
+- 本次为**向后兼容的 UI 改进**，按语义化版本归类为 **minor**（0.5.0 → 0.6.0），无破坏性变更。
+
 ## [0.5.0] - 2026-12-13
 
 ### 新增
