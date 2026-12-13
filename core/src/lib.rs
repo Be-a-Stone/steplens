@@ -5,6 +5,7 @@
 //! 只负责产出 `events::RawClick` 形态的数据。
 
 pub mod ai;
+pub mod automation;
 pub mod domain;
 pub mod events;
 pub mod export;
