@@ -6,6 +6,11 @@ import {
   type ProjectSummary,
 } from "../api";
 import SettingsPanel from "./SettingsPanel";
+import SettingsNav from "./SettingsNav";
+import {
+  DEFAULT_SETTINGS_CATEGORY,
+  type SettingsCategory,
+} from "./settingsCategories";
 import AppSidebar from "./AppSidebar";
 import Composer, { type ComposerMode } from "./Composer";
 import PluginPicker from "./PluginPicker";
@@ -27,6 +32,8 @@ type Props = {
   onToggleRail: () => void;
   plugins: PluginDef[];
   onAddPlugin: (p: PluginDef) => void;
+  sidebarWidth: number;
+  onSidebarWidthChange: (w: number) => void;
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -88,10 +95,14 @@ export default function Home({
   onToggleRail,
   plugins,
   onAddPlugin,
+  sidebarWidth,
+  onSidebarWidthChange,
 }: Props) {
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsCategory, setSettingsCategory] =
+    useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY);
   const [showPerm, setShowPerm] = useState(false);
   const [showPlugins, setShowPlugins] = useState(false);
   const [mode, setMode] = useState<ComposerMode>("manual");
@@ -170,26 +181,69 @@ export default function Home({
   return (
     <div className="screen">
       <div className="home-shell">
-        <AppSidebar
-          projects={projects}
-          recordingId={recordingId}
-          confirming={confirming}
-          onConfirmChange={setConfirming}
-          onOpen={onOpen}
-          onDelete={onDelete}
-          onCreate={() => onCreate()}
-          onOpenSettings={() => setShowSettings(true)}
-          permsOk={permsOk}
-          onPermClick={togglePerm}
-          plugins={plugins}
-          pluginsCollapsed={railCollapsed}
-          onTogglePlugins={onToggleRail}
-          onAddPlugin={() => setShowPlugins(true)}
-          onPluginSelect={openPlugin}
+        {showSettings ? (
+          <SettingsNav
+            width={sidebarWidth}
+            active={settingsCategory}
+            onSelect={setSettingsCategory}
+            onClose={() => setShowSettings(false)}
+          />
+        ) : (
+          <AppSidebar
+            projects={projects}
+            recordingId={recordingId}
+            confirming={confirming}
+            onConfirmChange={setConfirming}
+            onOpen={onOpen}
+            onDelete={onDelete}
+            onCreate={() => onCreate()}
+            onOpenSettings={() => {
+              setSettingsCategory(DEFAULT_SETTINGS_CATEGORY);
+              setShowSettings(true);
+            }}
+            permsOk={permsOk}
+            onPermClick={togglePerm}
+            plugins={plugins}
+            pluginsCollapsed={railCollapsed}
+            onTogglePlugins={onToggleRail}
+            onAddPlugin={() => setShowPlugins(true)}
+            onPluginSelect={openPlugin}
+            width={sidebarWidth}
+          />
+        )}
+
+        <div
+          className="sidebar-resizer"
+          title="拖动调整侧栏宽度（双击复位）"
+          onDoubleClick={() => onSidebarWidthChange(290)}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const startX = e.clientX;
+            const startW = sidebarWidth;
+            document.body.style.cursor = "col-resize";
+            const onMove = (ev: PointerEvent) => {
+              const w = Math.max(240, Math.min(460, startW + (ev.clientX - startX)));
+              onSidebarWidthChange(w);
+            };
+            const onUp = () => {
+              document.body.style.cursor = "";
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+            };
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          }}
         />
 
         <main className="home-main">
-          <div className="home-center">
+          {showSettings ? (
+            <SettingsPanel
+              category={settingsCategory}
+              onClose={() => setShowSettings(false)}
+              toast={toast}
+            />
+          ) : (
+            <div className="home-center">
             <section className="hero">
               <span className="hero-mark">
                 <Logo size={56} />
@@ -376,7 +430,8 @@ export default function Home({
                 </div>
               </section>
             )}
-          </div>
+            </div>
+          )}
         </main>
       </div>
 
@@ -435,10 +490,6 @@ export default function Home({
           onAdd={onAddPlugin}
           onClose={() => setShowPlugins(false)}
         />
-      )}
-
-      {showSettings && (
-        <SettingsPanel onClose={() => setShowSettings(false)} toast={toast} />
       )}
     </div>
   );

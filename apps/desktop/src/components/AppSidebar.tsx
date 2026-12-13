@@ -21,6 +21,7 @@ type Props = {
   onTogglePlugins: () => void;
   onAddPlugin: () => void;
   onPluginSelect: (plugin: PluginDef) => void;
+  width: number;
 };
 
 export default function AppSidebar({
@@ -39,9 +40,10 @@ export default function AppSidebar({
   onTogglePlugins,
   onAddPlugin,
   onPluginSelect,
+  width,
 }: Props) {
   return (
-    <aside className="app-sidebar">
+    <aside className="app-sidebar" style={{ width }}>
       <div className="app-sidebar-head">
         <div className="sidebar-brand">
           <Logo size={26} />

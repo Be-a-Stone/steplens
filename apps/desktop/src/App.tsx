@@ -27,6 +27,7 @@ export default function App() {
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [plugins, setPlugins] = useState<PluginDef[]>(() => PRESET_PLUGINS.slice(0, 1));
+  const [sidebarWidth, setSidebarWidth] = useState(290);
   const toastSeq = useRef(0);
 
   const addPlugin = (p: PluginDef) =>
@@ -191,6 +192,8 @@ export default function App() {
           onToggleRail={() => setRailCollapsed((v) => !v)}
           plugins={plugins}
           onAddPlugin={addPlugin}
+          sidebarWidth={sidebarWidth}
+          onSidebarWidthChange={setSidebarWidth}
         />
       ) : (
         <Editor
