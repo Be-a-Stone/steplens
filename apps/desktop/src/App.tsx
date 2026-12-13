@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   api,
   type Document,
@@ -12,6 +13,7 @@ import Home from "./components/Home";
 import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
 import Logo from "./components/Logo";
+import Icon from "./components/Icon";
 import { PRESET_PLUGINS, type PluginDef } from "./plugins";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
@@ -165,18 +167,62 @@ export default function App() {
     };
   }, [route, recordingId, toast]);
 
-  const isWindows = perms?.platform === "windows";
+  // Windows 使用无边框窗口 + 自定义标题栏；macOS 保持原有 Overlay 标题栏。
+  const isWindowsOS =
+    typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+
+  const windowApi = () => {
+    try {
+      return getCurrentWindow();
+    } catch {
+      return null;
+    }
+  };
+  const minimizeWindow = () => {
+    const w = windowApi();
+    if (w) w.minimize().catch(() => {});
+  };
+  const toggleMaximizeWindow = () => {
+    const w = windowApi();
+    if (w) w.toggleMaximize().catch(() => {});
+  };
+  const closeWindow = () => {
+    const w = windowApi();
+    if (w) w.close().catch(() => {});
+  };
 
   return (
     <div className="app">
-      {!isWindows && (
-        <div className="titlebar">
-          <span className="brand">
-            <Logo size={16} />
-            StepLens
-          </span>
-        </div>
-      )}
+      <div className={`titlebar ${isWindowsOS ? "win" : "mac"}`}>
+        <span className="brand" data-tauri-drag-region>
+          <Logo size={16} />
+          StepLens
+        </span>
+        {isWindowsOS && (
+          <>
+            <span
+              className="titlebar-drag"
+              data-tauri-drag-region
+              onDoubleClick={toggleMaximizeWindow}
+            />
+            <div className="window-controls">
+              <button className="win-btn" title="最小化" onClick={minimizeWindow}>
+                <Icon name="minus" size={15} />
+              </button>
+              <button
+                className="win-btn"
+                title="最大化 / 还原"
+                onClick={toggleMaximizeWindow}
+              >
+                <Icon name="square" size={13} />
+              </button>
+              <button className="win-btn close" title="关闭" onClick={closeWindow}>
+                <Icon name="close" size={15} />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
 
       {route.name === "home" ? (
         <Home

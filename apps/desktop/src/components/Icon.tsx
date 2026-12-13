@@ -27,6 +27,8 @@ export type IconName =
   | "sparkles"
   | "export"
   | "close"
+  | "minus"
+  | "square"
   | "folder"
   | "keyboard"
   | "scroll";
@@ -163,6 +165,10 @@ function paths(name: IconName): ReactNode {
       return <path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M5 21h14" />;
     case "close":
       return <path d="M6 6l12 12M18 6 6 18" />;
+    case "minus":
+      return <path d="M5 12h14" />;
+    case "square":
+      return <rect x="4.5" y="4.5" width="15" height="15" rx="2" />;
     case "folder":
       return (
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

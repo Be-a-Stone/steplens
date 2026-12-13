@@ -2650,3 +2650,49 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------- Windows 无边框自定义标题栏 ---------------- */
+.titlebar.win {
+  height: 36px;
+  padding: 0 0 0 12px;
+  gap: 10px;
+  justify-content: flex-start;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: no-drag;
+}
+.titlebar.win .brand {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  -webkit-app-region: no-drag;
+}
+.titlebar-drag {
+  flex: 1;
+  align-self: stretch;
+  -webkit-app-region: drag;
+}
+.window-controls {
+  display: flex;
+  align-self: stretch;
+  height: 100%;
+  flex: 0 0 auto;
+}
+.win-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  border: none;
+  background: transparent;
+  color: var(--sub);
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.win-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.win-btn.close:hover {
+  background: #e81123;
+  color: #fff;
+}
