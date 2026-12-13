@@ -162,6 +162,13 @@ fn press_keys(keys: &str) -> Result<(), ExecError> {
 }
 
 fn vk_for(name: &str) -> Result<VIRTUAL_KEY, ExecError> {
+    if let Some(num) = name.strip_prefix('f') {
+        if let Ok(n) = num.parse::<u16>() {
+            if (1..=12).contains(&n) {
+                return Ok(VIRTUAL_KEY(0x70 + n - 1));
+            }
+        }
+    }
     if name.chars().count() == 1 {
         let c = name.chars().next().unwrap();
         if c.is_ascii_alphabetic() {
@@ -298,4 +305,35 @@ fn downloads_dir() -> PathBuf {
     std::env::current_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("Downloads")
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+
+    /// 安全冒烟：启动计算器 -> 截图 -> Alt+F4 关闭（不下载/不安装/不改系统）。
+    /// 默认忽略；运行：cargo test -p steplens-desktop --lib live_safe_smoke -- --ignored --nocapture
+    #[test]
+    #[ignore = "会真实打开并关闭计算器以验证 Windows 执行器"]
+    fn live_safe_smoke() {
+        perform(&AutoAction::LaunchApp {
+            exe: "calc".into(),
+        })
+        .expect("启动计算器");
+        std::thread::sleep(Duration::from_millis(1400));
+
+        let dir = std::env::temp_dir().join("steplens-auto-smoke");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, frame, _, _) =
+            crate::capture::capture_for_automation(&dir, None).expect("截屏应成功");
+        assert!(dir.join(&file).exists(), "截图文件应存在");
+        assert!(frame.w > 0.0 && frame.h > 0.0);
+
+        perform(&AutoAction::PressKeys {
+            keys: "alt+f4".into(),
+        })
+        .expect("关闭计算器");
+        std::thread::sleep(Duration::from_millis(500));
+        eprintln!("SMOKE_OK shot={file}");
+    }
 }

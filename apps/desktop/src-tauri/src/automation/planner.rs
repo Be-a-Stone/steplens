@@ -64,4 +64,33 @@ mod tests {
         assert_eq!(strip_code_fence(raw), "{\"title\":\"t\",\"steps\":[]}");
         assert_eq!(strip_code_fence("{\"a\":1}"), "{\"a\":1}");
     }
+
+    /// 真实网络+Key 的规划验证：默认忽略，只生成计划、不执行任何系统动作。
+    /// 运行：cargo test -p steplens-desktop --lib live_plan -- --ignored --nocapture
+    #[test]
+    #[ignore = "需要网络与已配置的 AI Key（读取本机 settings.json）"]
+    fn live_plan_from_configured_ai() {
+        let path = if let Ok(appdata) = std::env::var("APPDATA") {
+            std::path::PathBuf::from(appdata)
+                .join("StepLens")
+                .join("settings.json")
+        } else if let Ok(home) = std::env::var("HOME") {
+            std::path::PathBuf::from(home)
+                .join("Library/Application Support/StepLens/settings.json")
+        } else {
+            panic!("无法定位 settings.json")
+        };
+        let text = std::fs::read_to_string(&path).expect("读取 settings.json");
+        let settings: steplens_core::Settings =
+            serde_json::from_str(&text).expect("解析 settings.json");
+        let plan = super::plan("生成一个 Java 环境配置教程", &settings.ai).expect("AI 规划应成功");
+        plan.validate().expect("计划应通过校验");
+        assert!(!plan.steps.is_empty());
+        eprintln!(
+            "LIVE_PLAN title={:?} steps={} first={:?}",
+            plan.title,
+            plan.steps.len(),
+            plan.steps[0].action
+        );
+    }
 }

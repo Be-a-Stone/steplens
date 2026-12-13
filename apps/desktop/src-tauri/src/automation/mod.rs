@@ -35,6 +35,7 @@ pub struct Outcome {
     pub point: Option<(i32, i32)>,
 }
 
+#[derive(Debug)]
 pub struct ExecError {
     pub kind: &'static str,
     pub message: String,
