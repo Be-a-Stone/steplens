@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { api, type PermissionReport, type ProjectSummary } from "../api";
+import {
+  api,
+  type AutoPlanPreview,
+  type PermissionReport,
+  type ProjectSummary,
+} from "../api";
 import SettingsPanel from "./SettingsPanel";
 import AppSidebar from "./AppSidebar";
 import Composer, { type ComposerMode } from "./Composer";
@@ -22,6 +27,17 @@ type Props = {
   onToggleRail: () => void;
   plugins: PluginDef[];
   onAddPlugin: (p: PluginDef) => void;
+};
+
+const ACTION_LABEL: Record<string, string> = {
+  open_url: "打开网页",
+  launch_app: "启动程序",
+  wait: "等待",
+  type_text: "输入文本",
+  press_keys: "按键",
+  click_element: "点击控件",
+  set_value: "填写输入框",
+  download: "下载文件",
 };
 
 /// 单项权限状态行：已授权显示绿色对勾，未授权显示「去开启」按钮。
@@ -80,6 +96,8 @@ export default function Home({
   const [showPlugins, setShowPlugins] = useState(false);
   const [mode, setMode] = useState<ComposerMode>("manual");
   const [autoNotice, setAutoNotice] = useState<string | undefined>(undefined);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoPlanPreview, setAutoPlanPreview] = useState<AutoPlanPreview | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,16 +131,40 @@ export default function Home({
 
   const recent = projects.slice(0, 6);
 
-  // AI 自动生成：本轮仅 UI 占位，不执行真实自动化。
-  const handleAuto = (text: string) => {
+  // AI 自动生成：先用 LLM 生成计划，再由用户确认后执行。
+  const handleAuto = async (text: string) => {
     if (!text) {
       setAutoNotice("请先输入要生成的教程需求，例如「生成一个 Java 环境配置教程」。");
       return;
     }
-    setAutoNotice(
-      `AI 自动生成功能正在开发中，本轮仅界面预览，不会自动操控或下载。\n已记录需求：「${text}」`,
-    );
-    toast("AI 自动生成即将上线，当前为界面预览");
+    setAutoBusy(true);
+    setAutoNotice(undefined);
+    try {
+      const preview = await api.planAutoGenerate(text);
+      setAutoPlanPreview(preview);
+    } catch (e) {
+      setAutoNotice(`AI 规划失败：${e}`);
+      toast(`AI 规划失败：${e}`);
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+
+  const confirmAuto = async () => {
+    if (!autoPlanPreview) return;
+    setAutoBusy(true);
+    try {
+      const id = await api.runAutoGenerate(autoPlanPreview.plan);
+      setAutoPlanPreview(null);
+      setAutoNotice("已开始自动执行，文档会逐步生成；执行期间请勿操作鼠标键盘。");
+      onOpen(id);
+      toast("已开始自动执行…");
+    } catch (e) {
+      setAutoNotice(`启动自动生成失败：${e}`);
+      toast(`启动失败：${e}`);
+    } finally {
+      setAutoBusy(false);
+    }
   };
 
   return (
@@ -204,6 +246,7 @@ export default function Home({
               onCreate={(title) => onCreate(title)}
               onAuto={handleAuto}
               notice={autoNotice}
+              busy={autoBusy}
             />
 
             {perms && !perms.available && (
@@ -336,6 +379,55 @@ export default function Home({
           </div>
         </main>
       </div>
+
+      {autoPlanPreview && (
+        <div className="modal-back" onClick={() => !autoBusy && setAutoPlanPreview(null)}>
+          <div className="modal auto-plan-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <span className="modal-icon">
+                <Icon name="sparkles" size={18} />
+              </span>
+              <div>
+                <h3>确认自动执行</h3>
+                <p>将按以下计划自动操作本机并生成文档，请确认后开始。</p>
+              </div>
+            </div>
+
+            <div className="auto-plan-title">{autoPlanPreview.plan.title}</div>
+            <ol className="auto-plan-steps">
+              {autoPlanPreview.plan.steps.map((s, i) => (
+                <li key={i}>
+                  <span className="auto-step-n">{i + 1}</span>
+                  <div className="auto-step-main">
+                    <b>{s.title}</b>
+                    <small>{ACTION_LABEL[s.action.type] ?? s.action.type}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {autoPlanPreview.requiresConfirmation && (
+              <div className="auto-risk">
+                <Icon name="warning" size={15} />
+                <span>计划包含「下载文件 / 启动程序」等高风险操作，将真实影响本机。</span>
+              </div>
+            )}
+
+            <div className="modal-foot">
+              <button
+                className="btn ghost"
+                onClick={() => setAutoPlanPreview(null)}
+                disabled={autoBusy}
+              >
+                取消
+              </button>
+              <button className="btn primary" onClick={confirmAuto} disabled={autoBusy}>
+                {autoBusy ? "启动中…" : "确认并开始"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showPlugins && (
         <PluginPicker

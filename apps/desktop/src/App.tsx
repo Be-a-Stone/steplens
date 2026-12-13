@@ -98,6 +98,25 @@ export default function App() {
     };
   }, [toast]);
 
+  // AI 自动生成：进度与结果状态。
+  useEffect(() => {
+    const un = listen<{ type: string; message?: string; kind?: string }>(
+      "sl://auto-status",
+      (e) => {
+        const p = e.payload;
+        if (p.type === "error") {
+          toast(`自动生成失败：${p.message ?? p.kind ?? "未知错误"}`);
+        } else if (p.type === "done") {
+          toast("自动生成完成");
+          refresh();
+        }
+      },
+    );
+    return () => {
+      un.then((f) => f());
+    };
+  }, [toast, refresh]);
+
   const openProject = (id: string) => setRoute({ name: "editor", id });
 
   const create = async (title?: string) => {

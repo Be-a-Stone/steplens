@@ -221,6 +221,32 @@ function handle(cmd: string, args: any): unknown {
       return null;
     case "generate_ai_copy":
       return 0;
+    case "plan_auto_generate":
+      return {
+        plan: {
+          title: "生成一个 Java 环境配置教程",
+          steps: [
+            {
+              title: "打开 Adoptium 下载页",
+              description: "在浏览器打开官方下载页",
+              action: { type: "open_url", url: "https://adoptium.net/" },
+            },
+            { title: "等待页面加载", action: { type: "wait", ms: 1200 } },
+            {
+              title: "下载安装包",
+              description: "下载到系统下载目录（预览模拟）",
+              action: { type: "download", url: "https://example.com/jdk.msi", file: "jdk.msi" },
+            },
+          ],
+        },
+        requiresConfirmation: true,
+      };
+    case "run_auto_generate": {
+      const title = args?.plan?.title || "AI 生成教程";
+      currentDoc = makeDoc(`preview-${Date.now()}`, title);
+      persistDoc();
+      return currentDoc.id;
+    }
     case "export_project":
       return {
         dir: "~/Downloads/StepLens 文档",

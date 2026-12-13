@@ -116,6 +116,32 @@ export type Theme = "system" | "light" | "dark";
 
 export type UpdateNotice = { version: string; body: string };
 
+export type AutoActionType =
+  | "open_url"
+  | "launch_app"
+  | "wait"
+  | "type_text"
+  | "press_keys"
+  | "click_element"
+  | "set_value"
+  | "download";
+
+export type AutoAction = {
+  type: AutoActionType;
+  url?: string;
+  exe?: string;
+  name?: string;
+  value?: string;
+  file?: string;
+  ms?: number;
+  text?: string;
+  keys?: string;
+};
+
+export type AutoStep = { title: string; description?: string; action: AutoAction };
+export type AutoPlan = { title: string; steps: AutoStep[] };
+export type AutoPlanPreview = { plan: AutoPlan; requiresConfirmation: boolean };
+
 export type Settings = {
   annotationShape: AnnotationShape;
   ai: AiSettings;
@@ -138,6 +164,9 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
+  planAutoGenerate: (requirement: string) =>
+    invoke<AutoPlanPreview>("plan_auto_generate", { requirement }),
+  runAutoGenerate: (plan: AutoPlan) => invoke<string>("run_auto_generate", { plan }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   createProject: (title: string) => invoke<Document>("create_project", { title }),
   loadProject: (id: string) => invoke<Document>("load_project", { id }),

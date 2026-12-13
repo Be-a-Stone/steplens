@@ -2266,3 +2266,72 @@ svg {
 .sidebar-plugins.collapsed .plugin-name {
   display: none;
 }
+
+/* ---------------- AI 自动生成：计划确认 ---------------- */
+.auto-plan-modal {
+  width: 600px;
+}
+.auto-plan-title {
+  margin: 2px 0 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.auto-plan-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.auto-plan-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.auto-step-n {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.auto-step-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.auto-step-main b {
+  font-size: 13px;
+}
+.auto-step-main small {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.auto-risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber-border);
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 12.5px;
+  line-height: 1.5;
+}

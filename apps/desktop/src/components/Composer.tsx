@@ -11,6 +11,8 @@ type Props = {
   onAuto: (text: string) => void;
   /// 自动模式下的状态/提示文案。
   notice?: string;
+  /// 规划/启动中（禁用提交并显示加载态）。
+  busy?: boolean;
 };
 
 const MANUAL_SUGGESTIONS = ["如何导出月度报表", "新建客户并填写资料", "配置系统通知"];
@@ -21,7 +23,7 @@ const AUTO_SUGGESTIONS = [
 ];
 
 /// 对话式输入框：手动模式新建文档；自动模式仅作 UI 预览。
-export default function Composer({ mode, onCreate, onAuto, notice }: Props) {
+export default function Composer({ mode, onCreate, onAuto, notice, busy }: Props) {
   const [text, setText] = useState("");
   const auto = mode === "auto";
 
@@ -57,9 +59,9 @@ export default function Composer({ mode, onCreate, onAuto, notice }: Props) {
         <span className="composer-hint">
           {auto ? "界面预览 · 不会执行自动操控/下载" : "Enter 新建 · Shift+Enter 换行"}
         </span>
-        <button className="btn primary with-icon" onClick={submit}>
+        <button className="btn primary with-icon" onClick={submit} disabled={busy}>
           <Icon name={auto ? "sparkles" : "plus"} size={16} />
-          {auto ? "生成教程" : "新建文档"}
+          {busy ? "规划中…" : auto ? "生成教程" : "新建文档"}
         </button>
       </div>
       {auto && notice && (
