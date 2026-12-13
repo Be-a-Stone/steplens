@@ -1,0 +1,185 @@
+//! AI 自动生成：LLM 规划 + 平台执行 + 逐步成文。
+//!
+//! 设计原则：
+//! - 规划结果先通过 `AutoPlan::validate` 校验，执行前由前端要求用户确认。
+//! - 执行使用与手动录制相同的 `StepRecorder` / 截屏 / Document 存储，保证
+//!   生成结果可直接在编辑器里查看、编辑与导出。
+//! - 平台能力全部隔离在 `platform` 子模块；非 Windows 明确返回“不支持”。
+
+pub mod planner;
+
+#[cfg(target_os = "windows")]
+#[path = "windows.rs"]
+mod platform;
+#[cfg(not(target_os = "windows"))]
+#[path = "unsupported.rs"]
+mod platform;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::{AppHandle, Emitter, Manager};
+
+use steplens_core::automation::AutoPlan;
+use steplens_core::events::{RawClick, StepRecorder};
+use steplens_core::{Rect, StepKind, TargetInfo};
+
+use crate::state::AppState;
+
+/// 平台单一动作的执行结果。
+pub struct Outcome {
+    /// 若动作命中控件，返回其屏幕物理矩形，用于自动圈选。
+    pub bounds: Option<Rect>,
+    /// 若动作定位到某点，返回用于截图与标注的坐标。
+    pub point: Option<(i32, i32)>,
+}
+
+pub struct ExecError {
+    pub kind: &'static str,
+    pub message: String,
+}
+
+impl ExecError {
+    pub fn new(kind: &'static str, message: impl Into<String>) -> Self {
+        ExecError { kind, message: message.into() }
+    }
+}
+
+static AUTOMATION_RUNNING: AtomicBool = AtomicBool::new(false);
+
+pub fn platform_supported() -> bool {
+    platform::supported()
+}
+
+pub fn is_running() -> bool {
+    AUTOMATION_RUNNING.load(Ordering::SeqCst)
+}
+
+pub fn plan(requirement: &str, ai: &steplens_core::settings::AiSettings) -> Result<AutoPlan, String> {
+    planner::plan(requirement, ai)
+}
+
+/// 在后台线程执行计划；进度通过 `sl://auto-status` / `sl://step-added` 推送。
+pub fn execute_plan(app: AppHandle, project_id: String, plan: AutoPlan) {
+    AUTOMATION_RUNNING.store(true, Ordering::SeqCst);
+    thread::spawn(move || {
+        let result = run_plan(&app, &project_id, &plan);
+        AUTOMATION_RUNNING.store(false, Ordering::SeqCst);
+        if let Err(err) = result {
+            let _ = app.emit(
+                "sl://auto-status",
+                serde_json::json!({
+                    "type": "error",
+                    "kind": err.kind,
+                    "message": err.message,
+                    "projectId": project_id,
+                }),
+            );
+        }
+    });
+}
+
+fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), ExecError> {
+    let state = app.state::<AppState>();
+    let mut doc = state
+        .store
+        .load(project_id)
+        .map_err(|e| ExecError::new("storage", e.to_string()))?;
+    doc.title = plan.title.clone();
+    doc.touch();
+    state
+        .store
+        .write_document(&doc)
+        .map_err(|e| ExecError::new("storage", e.to_string()))?;
+
+    let shots_dir = state
+        .store
+        .shots_dir(project_id)
+        .map_err(|e| ExecError::new("storage", e.to_string()))?;
+    std::fs::create_dir_all(&shots_dir).map_err(|e| ExecError::new("storage", e.to_string()))?;
+
+    let mut recorder = StepRecorder::new();
+    let total = plan.steps.len();
+    let _ = app.emit(
+        "sl://auto-status",
+        serde_json::json!({ "type": "started", "total": total, "projectId": project_id }),
+    );
+
+    for (i, step) in plan.steps.iter().enumerate() {
+        let _ = app.emit(
+            "sl://auto-status",
+            serde_json::json!({
+                "type": "step",
+                "index": i + 1,
+                "total": total,
+                "title": step.title,
+                "message": step.title,
+                "projectId": project_id,
+            }),
+        );
+
+        let outcome = platform::perform(&step.action).map_err(|e| {
+            ExecError::new(
+                e.kind,
+                format!("第 {} 步「{}」执行失败：{}", i + 1, step.title, e.message),
+            )
+        })?;
+
+        let point = outcome.point;
+        let (file, frame, screen_index, scale) =
+            crate::capture::capture_for_automation(&shots_dir, point)
+                .ok_or_else(|| ExecError::new("capture", format!("第 {} 步截图失败", i + 1)))?;
+
+        let (cx, cy) = match point {
+            Some((x, y)) => (x as f64, y as f64),
+            None => (frame.x + frame.w / 2.0, frame.y + frame.h / 2.0),
+        };
+        let raw = RawClick {
+            kind: StepKind::Manual,
+            x: cx,
+            y: cy,
+            t_ms: now_ms(),
+            target: Some(TargetInfo {
+                role: String::new(),
+                name: step.title.clone(),
+                description: step.description.clone(),
+                path: String::new(),
+                bounds: outcome.bounds,
+            }),
+            shot_file: Some(file),
+            frame_bounds: frame,
+            screen_index,
+            scale_factor: scale,
+            pre_action: false,
+        };
+        if let Some(idx) = recorder.push_click(&mut doc, raw, &[]) {
+            doc.steps[idx].kind = StepKind::Manual;
+            doc.steps[idx].title = step.title.clone();
+            doc.steps[idx].description = step.description.clone();
+        }
+        doc.touch();
+        state
+            .store
+            .write_document(&doc)
+            .map_err(|e| ExecError::new("storage", e.to_string()))?;
+        let _ = app.emit("sl://step-added", serde_json::json!({ "count": doc.steps.len() }));
+
+        if !AUTOMATION_RUNNING.load(Ordering::SeqCst) {
+            break;
+        }
+    }
+
+    let _ = app.emit(
+        "sl://auto-status",
+        serde_json::json!({ "type": "done", "projectId": project_id, "total": total }),
+    );
+    Ok(())
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}

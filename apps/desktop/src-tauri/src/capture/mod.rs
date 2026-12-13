@@ -247,6 +247,16 @@ pub fn exclude_overlay_from_capture(title: &str) {
     platform::exclude_overlay_from_capture(title);
 }
 
+/// 供 AI 自动生成使用：截取指定点所在显示器的一帧。
+///
+/// 返回 `(截图文件名, 屏幕物理矩形, 屏幕序号, 缩放)`。
+pub fn capture_for_automation(
+    dir: &std::path::Path,
+    point: Option<(i32, i32)>,
+) -> Option<(String, Rect, u32, f64)> {
+    platform::capture_for_automation(dir, point)
+}
+
 /// 探测权限与后端可用性。`available` 表示采集后端本身是否就绪。
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {
     let available = platform::backend_available(app);

@@ -9,6 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::capture;
 use crate::state::AppState;
+use steplens_core::automation::AutoPlan;
 use steplens_core::export::{to_html, to_markdown};
 use steplens_core::{Annotation, AnnotationType, Document, ProjectSummary, Rect, Redaction, Settings};
 
@@ -215,6 +216,49 @@ fn uuid_like() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let n = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     format!("m-{n:x}")
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoPlanPreview {
+    pub plan: AutoPlan,
+    pub requires_confirmation: bool,
+}
+
+/// 用 LLM 把需求转为执行计划（不执行）。失败时返回明确错误。
+#[tauri::command]
+pub async fn plan_auto_generate(app: AppHandle, requirement: String) -> R<AutoPlanPreview> {
+    let ai = {
+        let st = app.state::<AppState>();
+        let s = st.settings.lock().unwrap();
+        s.ai.clone()
+    };
+    let plan = tauri::async_runtime::spawn_blocking(move || crate::automation::plan(&requirement, &ai))
+        .await
+        .map_err(|e| e.to_string())??;
+    let requires_confirmation = plan.requires_confirmation();
+    Ok(AutoPlanPreview { plan, requires_confirmation })
+}
+
+/// 用户确认后执行计划：创建文档并在后台逐步生成，返回项目 id。
+#[tauri::command]
+pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan) -> R<String> {
+    if !crate::automation::platform_supported() {
+        return Err("当前平台暂不支持 AI 自动生成（本轮仅支持 Windows）".into());
+    }
+    plan.validate()?;
+    if crate::automation::is_running() {
+        return Err("已有自动生成任务正在执行".into());
+    }
+    let title = if plan.title.trim().is_empty() {
+        "AI 生成教程".to_string()
+    } else {
+        plan.title.trim().to_string()
+    };
+    let created = state.store.create(Document::new(title)).map_err(err)?;
+    let id = created.id.clone();
+    crate::automation::execute_plan(app, id.clone(), plan);
+    Ok(id)
 }
 
 /// 启动时的版本更新提示。

@@ -646,3 +646,21 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+/// AI 自动生成用：截取指定点所在显示器的一帧（未指定点则取当前光标）。
+pub fn capture_for_automation(
+    dir: &Path,
+    point: Option<(i32, i32)>,
+) -> Option<(String, Rect, u32, f64)> {
+    let (x, y) = match point {
+        Some(p) => p,
+        None => {
+            let mut p = POINT::default();
+            unsafe {
+                let _ = GetCursorPos(&mut p);
+            }
+            (p.x, p.y)
+        }
+    };
+    capture_at(dir, x, y).map(|s| (s.file, s.frame, s.index, s.scale))
+}

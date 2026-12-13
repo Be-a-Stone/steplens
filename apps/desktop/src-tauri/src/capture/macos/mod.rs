@@ -158,3 +158,10 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
     super::run(app, project_id, child, stdin, stdout);
     Ok(())
 }
+/// AI 自动生成暂不支持 macOS。
+pub fn capture_for_automation(
+    _dir: &std::path::Path,
+    _point: Option<(i32, i32)>,
+) -> Option<(String, steplens_core::Rect, u32, f64)> {
+    None
+}

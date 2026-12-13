@@ -185,7 +185,7 @@ fn user_prompt(input: &DescribeInput, mode: AiMode) -> String {
 }
 
 /// 调用 OpenAI / DeepSeek Chat Completions 兼容端点，返回 assistant 文本内容。
-fn chat(ai: &AiSettings, system: &str, user: &str) -> Option<String> {
+pub(crate) fn chat(ai: &AiSettings, system: &str, user: &str) -> Option<String> {
     let body = serde_json::json!({
         "model": ai.model,
         "messages": [

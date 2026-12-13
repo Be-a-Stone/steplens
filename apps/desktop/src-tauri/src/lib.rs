@@ -1,4 +1,5 @@
 mod ai;
+mod automation;
 mod capture;
 mod commands;
 mod state;
@@ -77,6 +78,8 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::generate_ai_copy,
+            commands::plan_auto_generate,
+            commands::run_auto_generate,
             commands::get_update_notice,
             commands::ack_update,
             commands::list_projects,
