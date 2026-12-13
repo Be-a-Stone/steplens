@@ -6,6 +6,7 @@ import ShotCanvas from "./ShotCanvas";
 import ExportDialog from "./ExportDialog";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
+import { useModalClose } from "../useModalClose";
 
 type Props = {
   id: string;
@@ -44,6 +45,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [aiBusy, setAiBusy] = useState(false);
   const [aiDialog, setAiDialog] = useState(false);
   const [aiMode, setAiMode] = useState<"overwrite" | "refine">("overwrite");
+  const aiModal = useModalClose(() => setAiDialog(false));
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<{ dir: string } | null>(null);
@@ -258,7 +260,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
 
   // 手动触发 AI 优化：按所选模式重写/润色所有步骤；失败回退规则文案（不中断）。
   const runAi = async (mode: "overwrite" | "refine") => {
-    setAiDialog(false);
+    aiModal.close();
     setAiBusy(true);
     try {
       const n = await api.generateAiCopy(id, mode);
@@ -579,7 +581,10 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
       </div>
 
       {aiDialog && (
-        <div className="modal-back" onClick={() => setAiDialog(false)}>
+        <div
+          className={`modal-back ${aiModal.closing ? "closing" : ""}`}
+          onClick={aiModal.close}
+        >
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <span className="modal-icon">
@@ -615,7 +620,7 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
               </span>
             </label>
             <div className="modal-foot">
-              <button className="btn ghost" onClick={() => setAiDialog(false)}>
+              <button className="btn ghost" onClick={aiModal.close}>
                 取消
               </button>
               <button className="btn primary" onClick={() => runAi(aiMode)}>

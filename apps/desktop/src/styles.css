@@ -2506,3 +2506,147 @@ svg {
   border-bottom: none;
   padding-top: 8px;
 }
+
+/* ---------------- 动效：统一时长与缓动 ---------------- */
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes modal-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+}
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 弹窗出现 / 关闭 */
+.modal-back {
+  animation: fade-in var(--motion-fast) var(--ease-out);
+}
+.modal {
+  animation: modal-in var(--motion-base) var(--ease-out);
+}
+.modal-back.closing {
+  animation: fade-out var(--motion-fast) ease forwards;
+}
+.modal-back.closing .modal {
+  animation: modal-out var(--motion-fast) ease forwards;
+}
+
+/* toast 与导出提示 */
+.toast {
+  animation: toast-in var(--motion-base) var(--ease-out);
+}
+.export-notice {
+  animation: notice-in var(--motion-base) var(--ease-out);
+}
+
+/* 设置分类内容切换 */
+.settings-inline-body {
+  animation: content-in var(--motion-base) var(--ease-out);
+}
+
+/* 按钮 / 工具栏反馈 */
+.btn {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+.tool {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+.tool:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.icon-btn {
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* 卡片 hover 上浮 */
+.card {
+  transition: transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) ease, background-color var(--motion-base) ease;
+}
+
+/* 步骤项选中 / 拖拽态 */
+.step-item {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.session-item,
+.settings-nav-item {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+.settings-nav-icon {
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+/* Composer 聚焦微反馈 */
+.composer {
+  transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease,
+    transform var(--motion-base) var(--ease-out);
+}
+.composer:focus-within {
+  transform: translateY(-1px);
+}
+
+/* 主题切换：主要表面颜色过渡 */
+body {
+  transition: background-color var(--motion-base) ease, color var(--motion-base) ease;
+}
+.app-sidebar,
+.settings-nav-head,
+.settings-nav-foot,
+.home-main,
+.canvas,
+.side-head,
+.canvas-head,
+.detail,
+.settings-panel {
+  transition: background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease, color var(--motion-base) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

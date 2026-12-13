@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useModalClose } from "../useModalClose";
 
 type Props = {
   version: string;
@@ -8,6 +9,7 @@ type Props = {
 
 /// 版本更新提示：展示 CHANGELOG 中当前版本的段落（轻量 Markdown 渲染）。
 export default function UpdateDialog({ version, body, onClose }: Props) {
+  const { closing, close } = useModalClose(onClose);
   const nodes: ReactNode[] = [];
   let list: string[] = [];
 
@@ -54,12 +56,12 @@ export default function UpdateDialog({ version, body, onClose }: Props) {
   flushList();
 
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div className={`modal-back ${closing ? "closing" : ""}`} onClick={close}>
       <div className="modal update-modal" onClick={(e) => e.stopPropagation()}>
         <h3>版本更新 · v{version}</h3>
         <div className="update-body">{nodes}</div>
         <div className="modal-foot">
-          <button className="btn primary" onClick={onClose}>
+          <button className="btn primary" onClick={close}>
             知道了
           </button>
         </div>

@@ -1,4 +1,5 @@
 import { PRESET_PLUGINS, type PluginDef } from "../plugins";
+import { useModalClose } from "../useModalClose";
 import Icon from "./Icon";
 
 type Props = {
@@ -9,8 +10,9 @@ type Props = {
 
 /// 添加插件弹窗：列出预置插件示例，点击加入插件栏（本轮仅 UI 占位）。
 export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
+  const { closing, close } = useModalClose(onClose);
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div className={`modal-back ${closing ? "closing" : ""}`} onClick={close}>
       <div className="modal plugin-picker" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <span className="modal-icon">
@@ -47,7 +49,7 @@ export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
         </div>
 
         <div className="modal-foot">
-          <button className="btn ghost" onClick={onClose}>
+          <button className="btn ghost" onClick={close}>
             完成
           </button>
         </div>

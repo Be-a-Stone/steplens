@@ -18,6 +18,7 @@ import Icon from "./Icon";
 import Logo from "./Logo";
 import { relTime } from "../format";
 import type { PluginDef } from "../plugins";
+import { useModalClose } from "../useModalClose";
 
 type Props = {
   projects: ProjectSummary[];
@@ -109,6 +110,7 @@ export default function Home({
   const [autoNotice, setAutoNotice] = useState<string | undefined>(undefined);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoPlanPreview, setAutoPlanPreview] = useState<AutoPlanPreview | null>(null);
+  const autoModal = useModalClose(() => setAutoPlanPreview(null));
 
   useEffect(() => {
     let cancelled = false;
@@ -165,8 +167,8 @@ export default function Home({
     if (!autoPlanPreview) return;
     setAutoBusy(true);
     try {
+      autoModal.close();
       const id = await api.runAutoGenerate(autoPlanPreview.plan);
-      setAutoPlanPreview(null);
       setAutoNotice("已开始自动执行，文档会逐步生成；执行期间请勿操作鼠标键盘。");
       onOpen(id);
       toast("已开始自动执行…");
@@ -436,7 +438,12 @@ export default function Home({
       </div>
 
       {autoPlanPreview && (
-        <div className="modal-back" onClick={() => !autoBusy && setAutoPlanPreview(null)}>
+        <div
+          className={`modal-back ${autoModal.closing ? "closing" : ""}`}
+          onClick={() => {
+            if (!autoBusy) autoModal.close();
+          }}
+        >
           <div className="modal auto-plan-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <span className="modal-icon">
@@ -469,11 +476,7 @@ export default function Home({
             )}
 
             <div className="modal-foot">
-              <button
-                className="btn ghost"
-                onClick={() => setAutoPlanPreview(null)}
-                disabled={autoBusy}
-              >
+              <button className="btn ghost" onClick={autoModal.close} disabled={autoBusy}>
                 取消
               </button>
               <button className="btn primary" onClick={confirmAuto} disabled={autoBusy}>

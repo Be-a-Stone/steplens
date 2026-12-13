@@ -268,7 +268,9 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           </button>
         </header>
 
-        <div className="settings-inline-body">{section}</div>
+        <div className="settings-inline-body" key={category}>
+          {section}
+        </div>
 
         <footer className="modal-foot settings-foot">
           <button className="btn ghost" onClick={onClose} disabled={busy}>

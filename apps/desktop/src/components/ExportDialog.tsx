@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
+import { useModalClose } from "../useModalClose";
 
 export type ExportResult = { dir: string; html: string; markdown: string };
 
@@ -14,6 +15,7 @@ type Props = {
 type Format = "html" | "markdown" | "both";
 
 export default function ExportDialog({ id, onClose, toast, onExported }: Props) {
+  const { closing, close } = useModalClose(onClose);
   const [format, setFormat] = useState<Format>("html");
   const [busy, setBusy] = useState(false);
   const [defaultDir, setDefaultDir] = useState("");
@@ -34,7 +36,7 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
         format === "html" ? "HTML 分享页" : format === "markdown" ? "Markdown" : "HTML + Markdown";
       toast(`已导出${what}到 ${res.dir}`);
       onExported?.(res);
-      onClose();
+      close();
     } catch (e) {
       toast(`导出失败：${e}`);
     } finally {
@@ -53,7 +55,12 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
   };
 
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div
+      className={`modal-back ${closing ? "closing" : ""}`}
+      onClick={() => {
+        if (!busy) close();
+      }}
+    >
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h3>导出文档</h3>
         <p>截图会一并复制到所选文件夹的 shots/ 目录，导出结果可直接分发或上传内网。</p>
@@ -80,7 +87,7 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
           </p>
         )}
         <div className="modal-foot">
-          <button className="btn ghost" onClick={onClose} disabled={busy}>
+          <button className="btn ghost" onClick={close} disabled={busy}>
             取消
           </button>
           <button className="btn" onClick={chooseAndExport} disabled={busy}>
