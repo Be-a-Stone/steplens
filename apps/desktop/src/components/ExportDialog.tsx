@@ -3,7 +3,13 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { useModalClose } from "../useModalClose";
 
-export type ExportResult = { dir: string; html: string; markdown: string };
+export type ExportResult = {
+  dir: string;
+  html: string;
+  markdown: string;
+  docx: string;
+  pdf: string;
+};
 
 type Props = {
   id: string;
@@ -12,7 +18,15 @@ type Props = {
   onExported?: (res: ExportResult) => void;
 };
 
-type Format = "html" | "markdown" | "both";
+type Format = "html" | "markdown" | "both" | "docx" | "pdf";
+
+const formatLabel: Record<Format, string> = {
+  html: "HTML 分享页",
+  markdown: "Markdown",
+  both: "HTML + Markdown",
+  docx: "Word 文档（.docx）",
+  pdf: "PDF（.pdf）",
+};
 
 export default function ExportDialog({ id, onClose, toast, onExported }: Props) {
   const [format, setFormat] = useState<Format>("html");
@@ -32,9 +46,7 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
     setBusy(true);
     try {
       const res = await api.exportProject(id, dir, format);
-      const what =
-        format === "html" ? "HTML 分享页" : format === "markdown" ? "Markdown" : "HTML + Markdown";
-      toast(`已导出${what}到 ${res.dir}`);
+      toast(`已导出 ${formatLabel[format]} 到 ${res.dir}`);
       onExported?.(res);
       close();
     } catch (e) {
@@ -89,6 +101,14 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
           <button className={format === "both" ? "on" : ""} onClick={() => setFormat("both")}>
             <b>两者都要</b>
             同时生成 HTML 与 Markdown
+          </button>
+          <button className={format === "docx" ? "on" : ""} onClick={() => setFormat("docx")}>
+            <b>Word 文档（.docx）</b>
+            可直接在 Word / WPS 中编辑
+          </button>
+          <button className={format === "pdf" ? "on" : ""} onClick={() => setFormat("pdf")}>
+            <b>PDF（.pdf）</b>
+            版式固定，方便打印与分发
           </button>
         </div>
         {defaultDir && (

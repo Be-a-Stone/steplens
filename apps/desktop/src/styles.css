@@ -1296,11 +1296,12 @@ svg {
 
 .seg {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
 }
 .seg button {
-  flex: 1;
+  flex: 1 1 calc(50% - 4px);
   padding: 11px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;

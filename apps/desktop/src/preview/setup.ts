@@ -253,6 +253,8 @@ function handle(cmd: string, args: any): unknown {
         dir: "~/Downloads/StepLens 文档",
         html: "~/Downloads/StepLens 文档/StepLens 文档.html",
         markdown: "~/Downloads/StepLens 文档/StepLens 文档.md",
+        docx: "~/Downloads/StepLens 文档/StepLens 文档.docx",
+        pdf: "~/Downloads/StepLens 文档/StepLens 文档.pdf",
       };
 
     // ---- 插件调用 ----

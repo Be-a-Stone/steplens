@@ -10,7 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::capture;
 use crate::state::AppState;
 use steplens_core::automation::AutoPlan;
-use steplens_core::export::{to_html, to_markdown};
+use steplens_core::export::{to_docx, to_html, to_markdown, to_pdf};
 use steplens_core::{Annotation, AnnotationType, Document, ProjectSummary, Rect, Redaction, Settings};
 
 type R<T> = Result<T, String>;
@@ -450,6 +450,8 @@ pub struct ExportResult {
     pub dir: String,
     pub html: String,
     pub markdown: String,
+    pub docx: String,
+    pub pdf: String,
 }
 
 /// 导出到用户选择的目录，返回生成的文件路径。
@@ -470,26 +472,44 @@ pub fn export_project(
     let safe_title = sanitize(&doc.title);
     let html_path = base.join(format!("{safe_title}.html"));
     let md_path = base.join(format!("{safe_title}.md"));
+    let docx_path = base.join(format!("{safe_title}.docx"));
+    let pdf_path = base.join(format!("{safe_title}.pdf"));
+    // docx / pdf 需要把标注合成进截图，按文件名读取已拷贝到 shots/ 的图片。
+    let shots_dir = base.join("shots");
+    let load_shot = |file: &str| std::fs::read(shots_dir.join(file)).ok();
 
-    let mut result = ExportResult {
-        dir: base.display().to_string(),
-        html: html_path.display().to_string(),
-        markdown: md_path.display().to_string(),
-    };
+    let mut html = String::new();
+    let mut markdown = String::new();
+    let mut docx = String::new();
+    let mut pdf = String::new();
 
     if format == "html" || format == "both" {
         std::fs::write(&html_path, to_html(&doc)).map_err(err)?;
-    } else {
-        result.html = String::new();
+        html = html_path.display().to_string();
     }
     if format == "markdown" || format == "both" || format == "md" {
         std::fs::write(&md_path, to_markdown(&doc)).map_err(err)?;
-    } else {
-        result.markdown = String::new();
+        markdown = md_path.display().to_string();
+    }
+    if format == "docx" {
+        let bytes = to_docx(&doc, &load_shot).map_err(err)?;
+        std::fs::write(&docx_path, bytes).map_err(err)?;
+        docx = docx_path.display().to_string();
+    }
+    if format == "pdf" {
+        let bytes = to_pdf(&doc, &load_shot).map_err(err)?;
+        std::fs::write(&pdf_path, bytes).map_err(err)?;
+        pdf = pdf_path.display().to_string();
     }
 
     // 不自动打开文件夹：由前端在 5 秒可点击提示中按需定位。
-    Ok(result)
+    Ok(ExportResult {
+        dir: base.display().to_string(),
+        html,
+        markdown,
+        docx,
+        pdf,
+    })
 }
 
 fn sanitize(s: &str) -> String {

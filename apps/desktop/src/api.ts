@@ -193,9 +193,8 @@ export const api = {
   stopRecording: () => invoke<void>("stop_recording"),
   recordingActive: () => invoke<boolean>("recording_active"),
   exportProject: (id: string, dir: string, format: string) =>
-    invoke<{ dir: string; html: string; markdown: string }>("export_project", {
-      id,
-      dir,
-      format,
-    }),
+    invoke<{ dir: string; html: string; markdown: string; docx: string; pdf: string }>(
+      "export_project",
+      { id, dir, format },
+    ),
 };
