@@ -2,6 +2,20 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.8.0] - 2026-12-15
+
+### 新增
+- **Word（.docx）与 PDF（.pdf）导出**：与 HTML / Markdown 并列。Word 使用原生段落并内嵌截图；PDF 按页栅格化后嵌入，自动圈选、手动标注、打码与文字标注均会合成进截图。
+- **移动端工程（预览）**：新增独立的 `apps/mobile`（Capacitor 7 + React 19 + Vite），提供文档首页、编辑器、设置与导出弹层的移动端布局，数据使用本地示例存储。
+
+### 变更
+- 导出命令返回结构扩展为 `{ dir, html, markdown, docx, pdf }`；截图仍复制到 `shots/`。
+- 新增依赖：docx-rs、image、imageproc、ab_glyph（选型说明见 `core/Cargo.toml` 注释）。
+
+### 说明
+- 本次为**向后兼容的新功能**，按语义化版本归类为 **minor**（0.7.0 → 0.8.0），无破坏性变更。
+- 移动端为独立工程预览，不随桌面安装包分发；未改动桌面端与核心库的既有行为。
+
 ## [0.7.0] - 2026-12-14
 
 ### 新增
