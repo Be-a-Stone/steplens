@@ -183,6 +183,22 @@ pub struct Redaction {
     pub kind: RedactionKind,
 }
 
+/// 文字标注：位置为截图内比例坐标（左上角），size 为相对截图宽度的比例。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextAnnotation {
+    pub id: String,
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    #[serde(default = "default_text_size")]
+    pub size: f64,
+}
+
+fn default_text_size() -> f64 {
+    0.03
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
@@ -204,6 +220,9 @@ pub struct Step {
     /// 用户手画的标注，与 auto 独立存储。
     #[serde(default)]
     pub manual_annotations: Vec<Annotation>,
+    /// 用户手写的文字标注（旧文档缺失该字段时默认为空）。
+    #[serde(default)]
+    pub text_annotations: Vec<TextAnnotation>,
     /// 用户手画的脱敏遮罩。
     #[serde(default)]
     pub redactions: Vec<Redaction>,

@@ -23,6 +23,13 @@ pub fn to_markdown(doc: &Document) -> String {
         if !step.description.trim().is_empty() {
             out.push_str(&format!("{}\n\n", step.description.trim()));
         }
+        for t in &step.text_annotations {
+            let text = t.text.replace(['\r', '\n'], " ");
+            let text = text.trim();
+            if !text.is_empty() {
+                out.push_str(&format!("> 标注：{}\n\n", text));
+            }
+        }
         if let Some(shot) = &step.shot {
             out.push_str(&format!("![步骤 {n}](shots/{})\n\n", shot.file));
         }

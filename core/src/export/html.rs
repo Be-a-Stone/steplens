@@ -30,6 +30,19 @@ pub fn to_html(doc: &Document) -> String {
                     red.r.h * 100.0
                 ));
             }
+            for t in &step.text_annotations {
+                let text = t.text.trim();
+                if text.is_empty() {
+                    continue;
+                }
+                overlays.push_str(&format!(
+                    r#"<span class="textmark" style="left:{:.4}%;top:{:.4}%;font-size:{:.3}cqw">{}</span>"#,
+                    t.x * 100.0,
+                    t.y * 100.0,
+                    (t.size * 100.0).clamp(1.0, 20.0),
+                    escape_html(text)
+                ));
+            }
             layers = format!(
                 r#"<div class="shot"><img src="shots/{}" alt="步骤 {n}" loading="lazy">{overlays}</div>"#,
                 escape_html(&shot.file)
@@ -107,11 +120,12 @@ header h1{margin:0 0 12px;font-size:34px;letter-spacing:-.02em}
 .body{flex:1;min-width:0}
 .body h2{margin:2px 0 6px;font-size:19px}
 .desc{margin:0 0 14px;color:var(--muted)}
-.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;container-type:inline-size}
 .shot img{display:block;width:100%;height:auto}
 .mark{position:absolute;border:3px solid var(--accent);box-shadow:0 0 0 3px rgba(232,69,44,.18);pointer-events:none}
 .mark.manual{border-color:#2f6fed;box-shadow:0 0 0 3px rgba(47,111,237,.18)}
 .redact{position:absolute;background:#111;filter:blur(1px);opacity:.92}
+.textmark{position:absolute;max-width:70%;white-space:pre-wrap;color:#fff;background:rgba(20,24,30,.82);padding:.12em .4em;border-radius:.35em;font-size:14px;line-height:1.35;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
 @media(max-width:600px){.doc{padding:28px 16px}.step{flex-direction:column}.num{margin-bottom:4px}}
 "#;

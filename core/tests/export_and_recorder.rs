@@ -1,7 +1,7 @@
 use steplens_core::events::{RawClick, RawKey, StepRecorder};
 use steplens_core::export::{to_html, to_markdown};
 use steplens_core::{
-    AnnotationType, Document, Rect, ScreenInfo, StepKind, TargetInfo,
+    AnnotationType, Document, Rect, ScreenInfo, StepKind, TargetInfo, TextAnnotation,
 };
 
 fn screen() -> ScreenInfo {
@@ -193,6 +193,32 @@ fn exports_contain_steps_and_shots() {
     assert!(html.contains("<title>如何导出报表</title>"));
     assert!(html.contains("class=\"mark auto\""));
     assert!(html.contains("shots/shot-0.png"));
+}
+
+#[test]
+fn text_annotations_appear_in_exports() {
+    let mut doc = Document::new("文字标注");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    rec.push_click(
+        &mut doc,
+        click(250.0, 240.0, Some(Rect::new(100.0, 200.0, 300.0, 80.0)), 0),
+        &[],
+    );
+    doc.steps[0].text_annotations.push(TextAnnotation {
+        id: "t1".into(),
+        text: "注意这里".into(),
+        x: 0.1,
+        y: 0.2,
+        size: 0.03,
+    });
+
+    let html = to_html(&doc);
+    assert!(html.contains("textmark"), "HTML 应包含文字标注层");
+    assert!(html.contains("注意这里"));
+
+    let md = to_markdown(&doc);
+    assert!(md.contains("标注：注意这里"), "Markdown 应附带标注文本");
 }
 
 #[test]
