@@ -107,31 +107,37 @@ export default function AppSidebar({
           </div>
         ) : (
           projects.map((p) => (
-            <div key={p.id} className="session-item" onClick={() => onOpen(p.id)}>
-              <span className="session-avatar">
-                <Icon name="doc" size={15} />
-              </span>
-              <div className="session-main">
-                <div className="session-title" title={p.title}>
-                  {p.title}
-                </div>
-                <div className="session-meta">
-                  <span>{p.stepCount} 步</span>
-                  <span className="dot-sep">·</span>
-                  <span>{relTime(p.updatedAt)}</span>
-                  {recordingId === p.id && (
-                    <>
-                      <span className="dot-sep">·</span>
-                      <span className="rec-tag">录制中</span>
-                    </>
-                  )}
-                </div>
-              </div>
+            <div key={p.id} className="session-item">
+              <button
+                className="session-open"
+                title={p.title}
+                aria-label={`打开文档：${p.title}`}
+                onClick={() => onOpen(p.id)}
+              >
+                <span className="session-avatar">
+                  <Icon name="doc" size={15} />
+                </span>
+                <span className="session-main">
+                  <span className="session-title">{p.title}</span>
+                  <span className="session-meta">
+                    <span>{p.stepCount} 步</span>
+                    <span className="dot-sep">·</span>
+                    <span>{relTime(p.updatedAt)}</span>
+                    {recordingId === p.id && (
+                      <>
+                        <span className="dot-sep">·</span>
+                        <span className="rec-tag">录制中</span>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </button>
               {confirming === p.id ? (
-                <span className="session-confirm" onClick={(e) => e.stopPropagation()}>
+                <span className="session-confirm">
                   <button
                     className="icon-btn confirm"
                     title="确认删除"
+                    aria-label="确认删除"
                     onClick={() => {
                       onDelete(p.id);
                       onConfirmChange(null);
@@ -139,7 +145,12 @@ export default function AppSidebar({
                   >
                     <Icon name="check" size={15} />
                   </button>
-                  <button className="icon-btn" title="取消" onClick={() => onConfirmChange(null)}>
+                  <button
+                    className="icon-btn"
+                    title="取消"
+                    aria-label="取消删除"
+                    onClick={() => onConfirmChange(null)}
+                  >
                     <Icon name="close" size={15} />
                   </button>
                 </span>
@@ -147,10 +158,8 @@ export default function AppSidebar({
                 <button
                   className="icon-btn subtle session-del"
                   title="删除文档"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onConfirmChange(p.id);
-                  }}
+                  aria-label={`删除文档：${p.title}`}
+                  onClick={() => onConfirmChange(p.id)}
                 >
                   <Icon name="trash" size={14} />
                 </button>

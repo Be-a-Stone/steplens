@@ -115,16 +115,23 @@ export default function Home({
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const entries = await Promise.all(
+        projects
+          .filter((p) => p.coverShot)
+          .map(async (p) => {
+            try {
+              return [p.id, await api.readShot(p.id, p.coverShot!)] as const;
+            } catch {
+              return null;
+            }
+          }),
+      );
+      if (cancelled) return;
       const next: Record<string, string> = {};
-      for (const p of projects) {
-        if (!p.coverShot) continue;
-        try {
-          next[p.id] = await api.readShot(p.id, p.coverShot);
-        } catch {
-          /* 封面失败忽略 */
-        }
+      for (const e of entries) {
+        if (e) next[e[0]] = e[1];
       }
-      if (!cancelled) setCovers(next);
+      setCovers(next);
     })();
     return () => {
       cancelled = true;
@@ -392,7 +399,12 @@ export default function Home({
                     <article key={p.id} className="card" onClick={() => onOpen(p.id)}>
                       <div className="cover">
                         {covers[p.id] ? (
-                          <img src={covers[p.id]} alt="" />
+                          <img
+                            src={covers[p.id]}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
                         ) : (
                           <div className="cover-empty">
                             <Icon name="image" size={24} />
@@ -422,9 +434,16 @@ export default function Home({
                           </span>
                         </div>
                         <div className="card-foot">
-                          <span className="open-hint">
+                          <button
+                            className="open-hint open-link"
+                            aria-label={`打开文档：${p.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpen(p.id);
+                            }}
+                          >
                             打开 <Icon name="arrowRight" size={14} />
-                          </span>
+                          </button>
                         </div>
                       </div>
                     </article>
@@ -444,7 +463,13 @@ export default function Home({
             if (!autoBusy) autoModal.close();
           }}
         >
-          <div className="modal auto-plan-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal auto-plan-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="确认自动执行"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-head">
               <span className="modal-icon">
                 <Icon name="sparkles" size={18} />

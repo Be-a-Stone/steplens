@@ -60,9 +60,12 @@ export default function App() {
   useEffect(() => {
     refresh();
     checkPerms();
-    api.recordingActive().then((active) => {
-      if (active) toast("检测到录制仍在进行");
-    });
+    api
+      .recordingActive()
+      .then((active) => {
+        if (active) toast("检测到录制仍在进行");
+      })
+      .catch(() => {});
     // 应用持久化主题（新安装默认跟随系统）。
     api
       .getSettings()
@@ -123,16 +126,24 @@ export default function App() {
   const openProject = (id: string) => setRoute({ name: "editor", id });
 
   const create = async (title?: string) => {
-    const name = title && title.trim() ? title.trim() : "未命名文档";
-    const doc: Document = await api.createProject(name);
-    await refresh();
-    openProject(doc.id);
+    try {
+      const name = title && title.trim() ? title.trim() : "未命名文档";
+      const doc: Document = await api.createProject(name);
+      await refresh();
+      openProject(doc.id);
+    } catch (e) {
+      toast(`新建文档失败：${e}`);
+    }
   };
 
   const remove = async (id: string) => {
-    await api.deleteProject(id);
-    await refresh();
-    toast("已删除");
+    try {
+      await api.deleteProject(id);
+      await refresh();
+      toast("已删除");
+    } catch (e) {
+      toast(`删除失败：${e}`);
+    }
   };
 
   const startRec = async (id: string) => {
@@ -206,17 +217,28 @@ export default function App() {
               onDoubleClick={toggleMaximizeWindow}
             />
             <div className="window-controls">
-              <button className="win-btn" title="最小化" onClick={minimizeWindow}>
+              <button
+                className="win-btn"
+                title="最小化"
+                aria-label="最小化窗口"
+                onClick={minimizeWindow}
+              >
                 <Icon name="minus" size={15} />
               </button>
               <button
                 className="win-btn"
                 title="最大化 / 还原"
+                aria-label="最大化或还原窗口"
                 onClick={toggleMaximizeWindow}
               >
                 <Icon name="square" size={13} />
               </button>
-              <button className="win-btn close" title="关闭" onClick={closeWindow}>
+              <button
+                className="win-btn close"
+                title="关闭"
+                aria-label="关闭窗口"
+                onClick={closeWindow}
+              >
                 <Icon name="close" size={15} />
               </button>
             </div>

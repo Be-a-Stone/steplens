@@ -13,7 +13,13 @@ export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
   const { closing, close } = useModalClose(onClose);
   return (
     <div className={`modal-back ${closing ? "closing" : ""}`} onClick={close}>
-      <div className="modal plugin-picker" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal plugin-picker"
+        role="dialog"
+        aria-modal="true"
+        aria-label="添加插件"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
           <span className="modal-icon">
             <Icon name="app" size={18} />

@@ -369,6 +369,15 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                 <div
                   key={s.id}
                   draggable
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={active === s.id}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setActive(s.id);
+                    }
+                  }}
                   onDragStart={(e) => {
                     e.dataTransfer.setData("text/plain", s.id);
                     e.dataTransfer.effectAllowed = "move";
@@ -404,7 +413,13 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   <span className="step-num">{i + 1}</span>
                   <div className="thumb">
                     {s.shot && shots[s.shot.file] ? (
-                      <img src={shots[s.shot.file]} alt="" draggable={false} />
+                      <img
+                        src={shots[s.shot.file]}
+                        alt=""
+                        draggable={false}
+                        loading="lazy"
+                        decoding="async"
+                      />
                     ) : (
                       <div className="thumb-empty">
                         <Icon name="image" size={16} />
@@ -585,7 +600,13 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
           className={`modal-back ${aiModal.closing ? "closing" : ""}`}
           onClick={aiModal.close}
         >
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="AI 优化文案"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-head">
               <span className="modal-icon">
                 <Icon name="sparkles" size={18} />

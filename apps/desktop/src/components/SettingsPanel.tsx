@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Settings, type Theme } from "../api";
@@ -22,19 +22,38 @@ const THEME_OPTIONS: [Theme, string][] = [
 export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [s, setS] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(null);
     api
       .getSettings()
       .then(setS)
-      .catch((e) => toast(`读取设置失败：${e}`));
+      .catch((e) => {
+        setLoadError(String(e));
+        toast(`读取设置失败：${e}`);
+      });
   }, [toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (!s) {
     return (
       <div className="settings-page">
         <div className="settings-panel">
-          <div className="settings-loading">正在读取设置…</div>
+          {loadError ? (
+            <div className="settings-error">
+              <Icon name="warning" size={20} />
+              <p>读取设置失败：{loadError}</p>
+              <button className="btn small" onClick={load}>
+                重试
+              </button>
+            </div>
+          ) : (
+            <div className="settings-loading">正在读取设置…</div>
+          )}
         </div>
       </div>
     );

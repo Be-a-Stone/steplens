@@ -57,7 +57,13 @@ export default function UpdateDialog({ version, body, onClose }: Props) {
 
   return (
     <div className={`modal-back ${closing ? "closing" : ""}`} onClick={close}>
-      <div className="modal update-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal update-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="版本更新说明"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h3>版本更新 · v{version}</h3>
         <div className="update-body">{nodes}</div>
         <div className="modal-foot">

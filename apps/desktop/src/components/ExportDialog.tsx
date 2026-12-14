@@ -15,10 +15,10 @@ type Props = {
 type Format = "html" | "markdown" | "both";
 
 export default function ExportDialog({ id, onClose, toast, onExported }: Props) {
-  const { closing, close } = useModalClose(onClose);
   const [format, setFormat] = useState<Format>("html");
   const [busy, setBusy] = useState(false);
   const [defaultDir, setDefaultDir] = useState("");
+  const { closing, close } = useModalClose(onClose, 160, () => !busy);
 
   useEffect(() => {
     api
@@ -45,13 +45,17 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
   };
 
   const chooseAndExport = async () => {
-    const picked = await open({
-      directory: true,
-      title: "选择导出文件夹",
-      defaultPath: defaultDir || undefined,
-    });
-    if (!picked || Array.isArray(picked)) return;
-    await doExport(picked as string);
+    try {
+      const picked = await open({
+        directory: true,
+        title: "选择导出文件夹",
+        defaultPath: defaultDir || undefined,
+      });
+      if (!picked || Array.isArray(picked)) return;
+      await doExport(picked as string);
+    } catch (e) {
+      toast(`选择目录失败：${e}`);
+    }
   };
 
   return (
@@ -61,7 +65,13 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
         if (!busy) close();
       }}
     >
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="导出文档"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h3>导出文档</h3>
         <p>截图会一并复制到所选文件夹的 shots/ 目录，导出结果可直接分发或上传内网。</p>
         <div className="seg">
