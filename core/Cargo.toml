@@ -12,3 +12,16 @@ serde_json = "1"
 thiserror = "2"
 uuid = { version = "1", features = ["v7"] }
 base64 = "0.22"
+
+# 导出（docx / pdf）：
+# - docx-rs：成熟的 .docx 生成库，原生段落 + 内嵌图片；
+# - image / imageproc / ab_glyph：把截图与标注（圈选、遮罩、文字）合成为图片；
+# - PDF 采用内置极小写入器（JPEG XObject），避免为了中文字形嵌入额外 PDF/字体库依赖。
+docx-rs = "0.4.22"
+image = "0.25"
+imageproc = "0.27"
+ab_glyph = "0.2"
+
+[dev-dependencies]
+image = "0.25"
+zip = "8"

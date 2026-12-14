@@ -1,12 +1,28 @@
-//! 文档导出：Markdown 与独立 HTML 分享页。
+//! 文档导出：Markdown、独立 HTML 分享页、Word（.docx）与 PDF。
 //!
-//! 两者都只依赖文档里的相对路径，不假设存储位置。
+//! HTML / Markdown 只依赖文档里的相对路径；docx / pdf 需要读取截图原始
+//! 字节来合成标注图层，因此接收一个按文件名加载截图的回调，核心层仍不
+//! 假设存储位置。
 
+mod docx;
 mod html;
 mod markdown;
+mod pdf;
+mod render;
 
+pub use docx::to_docx;
 pub use html::to_html;
 pub use markdown::to_markdown;
+pub use pdf::to_pdf;
+
+/// docx / pdf 导出过程中的错误。
+#[derive(Debug, thiserror::Error)]
+pub enum ExportError {
+    #[error("生成 Word 文档失败：{0}")]
+    Docx(String),
+    #[error("生成 PDF 失败：{0}")]
+    Pdf(String),
+}
 
 use crate::domain::Document;
 
