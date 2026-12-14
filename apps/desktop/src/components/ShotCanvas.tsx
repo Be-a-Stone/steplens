@@ -1,13 +1,15 @@
 import { useCallback, useRef, useState } from "react";
 import type { Rect, Step } from "../api";
 
-type Tool = "select" | "annotate" | "redact";
+type Tool = "select" | "annotate" | "redact" | "text";
 
 type Props = {
   step: Step;
   src: string | null;
   tool: Tool;
   onSubmit: (rect: Rect, ellipse: boolean) => void;
+  onPlaceText: (x: number, y: number) => void;
+  onMoveText: (id: string, x: number, y: number) => void;
 };
 
 type Draft = { x: number; y: number; w: number; h: number };
@@ -16,10 +18,24 @@ function pct(r: Rect, key: "x" | "y" | "w" | "h") {
   return `${r[key] * 100}%`;
 }
 
-export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
+export default function ShotCanvas({
+  step,
+  src,
+  tool,
+  onSubmit,
+  onPlaceText,
+  onMoveText,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const startPt = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
 
   const frac = (clientX: number, clientY: number) => {
     const el = wrapRef.current!;
@@ -31,7 +47,13 @@ export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
   };
 
   const onDown = (e: React.PointerEvent) => {
-    if (tool === "select" || !src) return;
+    if (!src) return;
+    if (tool === "text") {
+      const p = frac(e.clientX, e.clientY);
+      onPlaceText(p.x, p.y);
+      return;
+    }
+    if (tool === "select") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = frac(e.clientX, e.clientY);
     startPt.current = p;
@@ -62,6 +84,8 @@ export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
     return <div className="no-shot">该步骤没有截图（例如快捷键操作未截帧）</div>;
   }
 
+  const clampUnit = (v: number) => Math.min(0.98, Math.max(0, v));
+
   return (
     <div
       ref={wrapRef}
@@ -72,6 +96,7 @@ export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
     >
       <img src={src} alt="" draggable={false} />
 
+      <div className="shot-layer">
       {step.annotation && (
         <div
           className="ov auto"
@@ -112,6 +137,47 @@ export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
         />
       ))}
 
+      {(step.textAnnotations ?? []).map((t) => (
+        <div
+          key={t.id}
+          className={`ov-text ${tool === "select" ? "draggable" : ""}`}
+          style={{
+            left: `${t.x * 100}%`,
+            top: `${t.y * 100}%`,
+            fontSize: `${(t.size || 0.03) * 100}cqw`,
+            pointerEvents: tool === "select" ? "auto" : "none",
+          }}
+          onPointerDown={(e) => {
+            if (tool !== "select") return;
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            dragRef.current = {
+              id: t.id,
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: t.x,
+              origY: t.y,
+            };
+          }}
+          onPointerMove={(e) => {
+            const d = dragRef.current;
+            if (!d || d.id !== t.id) return;
+            const b = wrapRef.current!.getBoundingClientRect();
+            const dx = (e.clientX - d.startX) / b.width;
+            const dy = (e.clientY - d.startY) / b.height;
+            onMoveText(t.id, clampUnit(d.origX + dx), clampUnit(d.origY + dy));
+          }}
+          onPointerUp={() => {
+            dragRef.current = null;
+          }}
+          onPointerCancel={() => {
+            dragRef.current = null;
+          }}
+        >
+          {t.text}
+        </div>
+      ))}
+
       {draft && (
         <div
           className="ov-draw"
@@ -123,6 +189,7 @@ export default function ShotCanvas({ step, src, tool, onSubmit }: Props) {
           }}
         />
       )}
+      </div>
     </div>
   );
 }

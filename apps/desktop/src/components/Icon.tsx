@@ -29,6 +29,7 @@ export type IconName =
   | "close"
   | "minus"
   | "square"
+  | "text"
   | "folder"
   | "keyboard"
   | "scroll";
@@ -169,6 +170,8 @@ function paths(name: IconName): ReactNode {
       return <path d="M5 12h14" />;
     case "square":
       return <rect x="4.5" y="4.5" width="15" height="15" rx="2" />;
+    case "text":
+      return <path d="M4 6h16M12 6v12M8 18h8" />;
     case "folder":
       return (
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

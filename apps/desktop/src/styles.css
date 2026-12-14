@@ -1183,6 +1183,12 @@ svg {
   height: auto;
   user-select: none;
 }
+.shot-layer {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
 .ov {
   position: absolute;
   box-sizing: border-box;
@@ -1205,6 +1211,26 @@ svg {
   border: 1.5px dashed var(--accent);
   background: var(--accent-soft);
   pointer-events: none;
+}
+.ov-text {
+  position: absolute;
+  max-width: 70%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(121, 15, 15, 0.82);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.ov-text.draggable {
+  cursor: grab;
+}
+.ov-text.draggable:active {
+  cursor: grabbing;
 }
 
 /* ---------------- 弹窗通用 ---------------- */
@@ -2763,4 +2789,104 @@ select:focus-visible {
   max-width: 420px;
   color: var(--sub);
   word-break: break-all;
+}
+
+/* ---------------- 编辑器：自动圈选大小调节 ---------------- */
+.annotation-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.annotation-control label {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.annotation-control input[type="range"] {
+  flex: 1;
+  min-width: 160px;
+  accent-color: var(--accent);
+}
+.annotation-value {
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.annotation-note {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+/* ---------------- 编辑器：文字标注列表 ---------------- */
+.text-annotations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.text-annotations-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.text-annotations-head label {
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.text-annotations-head span {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.text-annotation-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.text-annotation-icon {
+  display: inline-flex;
+  color: var(--faint);
+}
+.text-annotation-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+.text-annotation-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.text-dialog-input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13.5px;
+  outline: none;
+  user-select: text;
+}
+.text-dialog-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }

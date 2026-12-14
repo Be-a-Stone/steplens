@@ -58,6 +58,7 @@ function makeStep(
       ? { id: `ann-${id}`, kind: "ellipse", r: rect(0.4, 0.09, 0.09, 0.05), confidence: 1 }
       : null,
     manualAnnotations: [],
+    textAnnotations: [],
     redactions: [],
     note: "",
     hidden: false,

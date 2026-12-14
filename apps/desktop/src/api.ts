@@ -17,6 +17,14 @@ export type Redaction = {
   kind: "blur" | "fill";
 };
 
+export type TextAnnotation = {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+};
+
 export type TargetInfo = {
   role: string;
   name: string;
@@ -53,6 +61,7 @@ export type Step = {
   target: TargetInfo | null;
   annotation: Annotation | null;
   manualAnnotations: Annotation[];
+  textAnnotations: TextAnnotation[];
   redactions: Redaction[];
   note: string;
   hidden: boolean;

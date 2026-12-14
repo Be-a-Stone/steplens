@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, type Document, type Rect, type Step } from "../api";
+import { api, type Document, type Rect, type Step, type TextAnnotation } from "../api";
 import ShotCanvas from "./ShotCanvas";
 import ExportDialog from "./ExportDialog";
 import Icon, { type IconName } from "./Icon";
@@ -17,7 +17,7 @@ type Props = {
   toast: (t: string) => void;
 };
 
-type Tool = "select" | "annotate" | "redact";
+type Tool = "select" | "annotate" | "redact" | "text";
 
 const kindLabel: Record<string, string> = {
   click: "点击",
@@ -46,6 +46,9 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
   const [aiDialog, setAiDialog] = useState(false);
   const [aiMode, setAiMode] = useState<"overwrite" | "refine">("overwrite");
   const aiModal = useModalClose(() => setAiDialog(false));
+  const [textDialog, setTextDialog] = useState<{ x: number; y: number } | null>(null);
+  const [textDraft, setTextDraft] = useState("");
+  const textModal = useModalClose(() => setTextDialog(null));
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<{ dir: string } | null>(null);
@@ -223,6 +226,46 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
     } catch (e) {
       toast(`清空失败：${e}`);
     }
+  };
+
+  // 文字标注的增删改：统一走 updateStep → 防抖保存。
+  const editTexts = (updater: (list: TextAnnotation[]) => TextAnnotation[]) => {
+    if (!doc || !active) return;
+    const step = doc.steps.find((s) => s.id === active);
+    if (!step) return;
+    updateStep(step.id, { textAnnotations: updater(step.textAnnotations ?? []) });
+  };
+
+  const placeText = (x: number, y: number) => {
+    setTextDraft("");
+    setTextDialog({ x, y });
+  };
+
+  const confirmText = () => {
+    const text = textDraft.trim();
+    if (!text) {
+      toast("请输入文字内容");
+      return;
+    }
+    const pos = textDialog ?? { x: 0.5, y: 0.5 };
+    editTexts((list) => [
+      ...list,
+      { id: `t-${Date.now()}`, text, x: pos.x, y: pos.y, size: 0.03 },
+    ]);
+    textModal.close();
+    setTool("select");
+  };
+
+  const moveText = (tid: string, x: number, y: number) => {
+    editTexts((list) => list.map((t) => (t.id === tid ? { ...t, x, y } : t)));
+  };
+
+  const changeText = (tid: string, text: string) => {
+    editTexts((list) => list.map((t) => (t.id === tid ? { ...t, text } : t)));
+  };
+
+  const removeText = (tid: string) => {
+    editTexts((list) => list.filter((t) => t.id !== tid));
   };
 
   const start = async () => {
@@ -488,6 +531,15 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                     <Icon name="blur" size={15} />
                     打码
                   </button>
+                  <button
+                    className={`tool ${tool === "text" ? "on" : ""}`}
+                    title="添加文字标注"
+                    onClick={() => setTool("text")}
+                    disabled={!activeStep.shot}
+                  >
+                    <Icon name="text" size={15} />
+                    文字
+                  </button>
                 </div>
 
                 <div className="tool-group">
@@ -541,6 +593,8 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   src={activeStep.shot ? shots[activeStep.shot.file] ?? null : null}
                   tool={tool}
                   onSubmit={onDraw}
+                  onPlaceText={placeText}
+                  onMoveText={moveText}
                 />
               </div>
             ) : (
@@ -574,6 +628,76 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   />
                 </div>
               </div>
+
+              {activeStep.annotation && activeStep.shot && (() => {
+                const ann = activeStep.annotation!;
+                const r = ann.r;
+                const frame = activeStep.shot!.frameBounds;
+                const diameter = Math.min(0.4, Math.max(0.01, r.w));
+                const resize = (value: number) => {
+                  const w = Math.min(0.4, Math.max(0.01, value));
+                  const h = frame.w > 0 ? (w * frame.w) / frame.h : w;
+                  const cx = r.x + r.w / 2;
+                  const cy = r.y + r.h / 2;
+                  updateStep(activeStep.id, {
+                    annotation: {
+                      ...ann,
+                      r: { x: cx - w / 2, y: cy - h / 2, w, h },
+                    },
+                  });
+                };
+                return (
+                  <div className="annotation-control">
+                    <label htmlFor="annotation-size">自动圈选大小</label>
+                    <input
+                      id="annotation-size"
+                      type="range"
+                      min={0.01}
+                      max={0.4}
+                      step={0.005}
+                      value={diameter}
+                      onChange={(e) => resize(Number(e.target.value))}
+                      onPointerUp={flushSave}
+                      onKeyUp={flushSave}
+                    />
+                    <span className="annotation-value">{(diameter * 100).toFixed(1)}%</span>
+                    <span className="annotation-note">按截图宽度百分比；调整自动保存</span>
+                  </div>
+                );
+              })()}
+
+              {(activeStep.textAnnotations?.length ?? 0) > 0 && (
+                <div className="text-annotations">
+                  <div className="text-annotations-head">
+                    <label>文字标注</label>
+                    <span>选择「选择」工具后可在画布上拖动文字</span>
+                  </div>
+                  {(activeStep.textAnnotations ?? []).map((t) => (
+                    <div className="text-annotation-row" key={t.id}>
+                      <span className="text-annotation-icon">
+                        <Icon name="text" size={13} />
+                      </span>
+                      <input
+                        type="text"
+                        value={t.text}
+                        onChange={(e) => changeText(t.id, e.target.value)}
+                        onBlur={flushSave}
+                        aria-label="文字标注内容"
+                      />
+                      <button
+                        type="button"
+                        className="icon-btn subtle"
+                        title="删除文字标注"
+                        aria-label="删除文字标注"
+                        onClick={() => removeText(t.id)}
+                      >
+                        <Icon name="trash" size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="detail-meta">
                 {activeStep.target?.path && (
                   <span className="path-chip" title={activeStep.target.path}>
@@ -646,6 +770,54 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
               </button>
               <button className="btn primary" onClick={() => runAi(aiMode)}>
                 开始优化
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {textDialog && (
+        <div
+          className={`modal-back ${textModal.closing ? "closing" : ""}`}
+          onClick={textModal.close}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="添加文字标注"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <span className="modal-icon">
+                <Icon name="text" size={18} />
+              </span>
+              <div>
+                <h3>添加文字标注</h3>
+                <p>输入要显示在截图上的文字，添加后可拖动调整位置。</p>
+              </div>
+            </div>
+            <input
+              className="text-dialog-input"
+              type="text"
+              value={textDraft}
+              onChange={(e) => setTextDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  confirmText();
+                }
+              }}
+              autoFocus
+              placeholder="例如：注意这里"
+              aria-label="文字标注内容"
+            />
+            <div className="modal-foot">
+              <button className="btn ghost" onClick={textModal.close}>
+                取消
+              </button>
+              <button className="btn primary" onClick={confirmText}>
+                添加
               </button>
             </div>
           </div>
