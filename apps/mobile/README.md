@@ -45,3 +45,18 @@ npx cap open android   # 需要 Android Studio / JDK
 ```
 
 原生打包需要本机安装 Android Studio（Android）或 Xcode（iOS）；纯 Web 构建与页面验证不需要。
+
+## 发版归档
+
+产物统一归档到 `~/Desktop/result/<版本号>/`：
+
+```bash
+# Windows（安装包 + 便携版）
+cd apps/desktop && npm run package:win
+
+# Android APK（需 JDK + Android SDK）
+cd apps/mobile && npm run apk:android
+```
+
+Android 脚本会依次执行 `npm run build` → `cap add/sync android` → `./gradlew assembleRelease`（release 未签名时回退到 debug APK），并复制为
+`~/Desktop/result/<版本号>/StepLens_<版本号>_android.apk`。若缺少 JDK / Android SDK，会明确报告缺口且不生成 APK。
