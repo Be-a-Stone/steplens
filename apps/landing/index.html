@@ -25,6 +25,7 @@
   <body>
     <div class="bg-layer" aria-hidden="true"></div>
     <div class="page">
+      <div class="page-content">
       <nav class="nav">
         <a class="brand" href="#top" aria-label="StepLens 首页">
           <img src="assets/icon.png" alt="" width="30" height="30" />
@@ -534,6 +535,8 @@
         </section>
       </main>
 
+      </div>
+
       <footer class="footer" id="footer">
         <div class="footer-inner">
           <div class="footer-top">
@@ -635,5 +638,11 @@
         </div>
       </footer>
     </div>
+    <noscript>
+      <style>
+        .footer { position: static !important; }
+        .page-content { margin-bottom: 0 !important; }
+      </style>
+    </noscript>
   </body>
 </html>

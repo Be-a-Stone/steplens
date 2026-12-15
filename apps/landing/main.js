@@ -30,6 +30,26 @@
     window.addEventListener("scroll", updateNav, { passive: true });
   }
 
+  /* ---------------- 页脚滚动揭示：同步页脚高度 ---------------- */
+  const footerEl = document.querySelector(".footer");
+  if (footerEl) {
+    const syncFooterHeight = () => {
+      const h = Math.ceil(footerEl.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--footer-h", `${h}px`);
+    };
+    syncFooterHeight();
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(syncFooterHeight);
+      ro.observe(footerEl);
+    } else {
+      window.addEventListener("resize", syncFooterHeight, { passive: true });
+    }
+    window.addEventListener("load", syncFooterHeight);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncFooterHeight).catch(() => {});
+    }
+  }
+
   /* ---------------- 平台识别与 Hero 下载下拉 ---------------- */
   function detectPlatform() {
     const navInfo = window.navigator || {};
