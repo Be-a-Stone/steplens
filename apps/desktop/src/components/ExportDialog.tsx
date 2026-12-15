@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../api";
+import { api, type ExportFormat } from "../api";
 import { useModalClose } from "../useModalClose";
 
 export type ExportResult = {
@@ -18,9 +18,7 @@ type Props = {
   onExported?: (res: ExportResult) => void;
 };
 
-type Format = "html" | "markdown" | "both" | "docx" | "pdf";
-
-const formatLabel: Record<Format, string> = {
+const formatLabel: Record<ExportFormat, string> = {
   html: "HTML 分享页",
   markdown: "Markdown",
   both: "HTML + Markdown",
@@ -29,7 +27,7 @@ const formatLabel: Record<Format, string> = {
 };
 
 export default function ExportDialog({ id, onClose, toast, onExported }: Props) {
-  const [format, setFormat] = useState<Format>("html");
+  const [format, setFormat] = useState<ExportFormat>("html");
   const [busy, setBusy] = useState(false);
   const [defaultDir, setDefaultDir] = useState("");
   const { closing, close } = useModalClose(onClose, 160, () => !busy);
@@ -37,7 +35,10 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
   useEffect(() => {
     api
       .getSettings()
-      .then((s) => setDefaultDir(s.exportDir))
+      .then((s) => {
+        setDefaultDir(s.exportDir);
+        if (s.exportFormat in formatLabel) setFormat(s.exportFormat);
+      })
       .catch(() => {});
   }, []);
 
@@ -113,7 +114,7 @@ export default function ExportDialog({ id, onClose, toast, onExported }: Props) 
         </div>
         {defaultDir && (
           <p className="export-default-hint">
-            默认导出目录：<code>{defaultDir}</code>
+            导出位置：<code>{defaultDir}</code>
           </p>
         )}
         <div className="modal-foot">

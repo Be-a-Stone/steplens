@@ -107,6 +107,7 @@ const defaultSettings: Settings = {
   hotkeys: { start: "Ctrl+Shift+F9", stop: "Ctrl+Shift+F10" },
   theme: "light",
   exportDir: "~/Downloads",
+  exportFormat: "html",
 };
 
 let settings: Settings = structuredClone(defaultSettings);

@@ -123,6 +123,8 @@ export type HotkeySettings = { start: string; stop: string };
 
 export type Theme = "system" | "light" | "dark";
 
+export type ExportFormat = "html" | "markdown" | "both" | "docx" | "pdf";
+
 export type UpdateNotice = { version: string; body: string };
 
 export type AutoActionType =
@@ -157,6 +159,7 @@ export type Settings = {
   hotkeys: HotkeySettings;
   theme: Theme;
   exportDir: string;
+  exportFormat: ExportFormat;
 };
 
 export const api = {
@@ -171,6 +174,8 @@ export const api = {
   ackUpdate: (version: string) => invoke<void>("ack_update", { version }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  setHotkeysSuspended: (suspended: boolean) =>
+    invoke<void>("set_hotkeys_suspended", { suspended }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
   planAutoGenerate: (requirement: string) =>

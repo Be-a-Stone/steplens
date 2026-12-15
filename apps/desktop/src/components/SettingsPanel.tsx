@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type Settings, type Theme } from "../api";
+import { api, type ExportFormat, type Settings, type Theme } from "../api";
 import { applyTheme } from "../theme";
+import HotkeyRecorder from "./HotkeyRecorder";
 import Icon from "./Icon";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
 
@@ -16,6 +17,14 @@ const THEME_OPTIONS: [Theme, string][] = [
   ["system", "跟随系统"],
   ["light", "浅色"],
   ["dark", "深色"],
+];
+
+const EXPORT_FORMAT_OPTIONS: [ExportFormat, string][] = [
+  ["html", "HTML 分享页"],
+  ["markdown", "Markdown"],
+  ["both", "HTML + Markdown"],
+  ["docx", "Word 文档（.docx）"],
+  ["pdf", "PDF（.pdf）"],
 ];
 
 /// 设置详情：只显示当前分类；同一组件内维护整份 Settings，切换分类保留未保存输入。
@@ -71,6 +80,12 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   };
 
   const save = async () => {
+    const start = s.hotkeys.start.trim();
+    const stop = s.hotkeys.stop.trim();
+    if (start && stop && start.toLowerCase() === stop.toLowerCase()) {
+      toast("开始与结束录制的快捷键不能相同");
+      return;
+    }
     setBusy(true);
     try {
       await api.saveSettings(s);
@@ -117,31 +132,47 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
         <section className="settings-sec">
           <div className="settings-sec-head">
             <Icon name="export" size={15} />
-            <h4>默认导出目录</h4>
+            <h4>导出设置</h4>
           </div>
-          <div className="settings-row">
-            <input
-              type="text"
-              value={s.exportDir}
-              placeholder="系统下载文件夹"
-              onChange={(e) => setS({ ...s, exportDir: e.target.value })}
-            />
-            <button
-              className="btn small with-icon"
-              onClick={async () => {
-                const dir = await open({
-                  directory: true,
-                  title: "选择默认导出目录",
-                  defaultPath: s.exportDir || undefined,
-                });
-                if (dir && !Array.isArray(dir)) setS({ ...s, exportDir: dir as string });
-              }}
+          <div className="settings-grid">
+            <label>导出位置</label>
+            <div className="settings-row">
+              <input
+                type="text"
+                value={s.exportDir}
+                placeholder="系统下载文件夹"
+                onChange={(e) => setS({ ...s, exportDir: e.target.value })}
+              />
+              <button
+                className="btn small with-icon"
+                onClick={async () => {
+                  const dir = await open({
+                    directory: true,
+                    title: "选择默认导出位置",
+                    defaultPath: s.exportDir || undefined,
+                  });
+                  if (dir && !Array.isArray(dir)) setS({ ...s, exportDir: dir as string });
+                }}
+              >
+                <Icon name="folder" size={14} />
+                选择
+              </button>
+            </div>
+            <label>默认保存格式</label>
+            <select
+              value={s.exportFormat}
+              onChange={(e) => setS({ ...s, exportFormat: e.target.value as ExportFormat })}
             >
-              <Icon name="folder" size={14} />
-              选择
-            </button>
+              {EXPORT_FORMAT_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
-          <p className="settings-hint">导出时默认使用该目录，仍可在导出对话框改选其它文件夹。</p>
+          <p className="settings-hint">
+            导出时默认使用该位置与格式，仍可在导出对话框改选其它文件夹或格式。
+          </p>
         </section>
       );
       break;
@@ -214,32 +245,27 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               onChange={(e) => setAi({ model: e.target.value })}
             />
           </div>
-        </section>
-      );
-      break;
-
-    case "prompts":
-      section = (
-        <section className="settings-sec">
-          <div className="settings-sec-head">
-            <Icon name="doc" size={15} />
-            <h4>提示词模板</h4>
+          <div className="settings-subsec">
+            <div className="settings-sec-head">
+              <Icon name="doc" size={15} />
+              <h4>提示词模板</h4>
+            </div>
+            <select value={s.ai.promptId} onChange={(e) => setAi({ promptId: e.target.value })}>
+              {s.ai.prompts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <textarea
+              className="settings-prompt"
+              value={selected?.body ?? ""}
+              onChange={(e) => setPromptBody(e.target.value)}
+            />
+            <p className="settings-hint">
+              所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。
+            </p>
           </div>
-          <select value={s.ai.promptId} onChange={(e) => setAi({ promptId: e.target.value })}>
-            {s.ai.prompts.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <textarea
-            className="settings-prompt"
-            value={selected?.body ?? ""}
-            onChange={(e) => setPromptBody(e.target.value)}
-          />
-          <p className="settings-hint">
-            所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。
-          </p>
         </section>
       );
       break;
@@ -253,21 +279,22 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           </div>
           <div className="settings-grid">
             <label>开始录制</label>
-            <input
-              type="text"
+            <HotkeyRecorder
               value={s.hotkeys.start}
-              onChange={(e) => setHk({ start: e.target.value })}
-              placeholder="Ctrl+Shift+F9"
+              onChange={(start) => setHk({ start })}
+              ariaLabel="录制开始录制的快捷键"
             />
             <label>结束录制</label>
-            <input
-              type="text"
+            <HotkeyRecorder
               value={s.hotkeys.stop}
-              onChange={(e) => setHk({ stop: e.target.value })}
-              placeholder="Ctrl+Shift+F10"
+              onChange={(stop) => setHk({ stop })}
+              ariaLabel="录制结束录制的快捷键"
             />
           </div>
-          <p className="settings-hint">示例：Ctrl+Shift+F9 / Alt+F10。保存后立即生效。</p>
+          <p className="settings-hint">
+            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含 Ctrl / Alt / Shift /
+            Win 中的至少一个修饰键或为功能键。保存后立即生效。
+          </p>
         </section>
       );
       break;

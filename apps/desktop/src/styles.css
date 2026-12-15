@@ -2503,6 +2503,7 @@ select:focus-visible {
   font-size: 12.5px;
 }
 .settings-grid input,
+.settings-grid select,
 .settings-row input {
   width: 100%;
   min-width: 0;
@@ -2516,6 +2517,7 @@ select:focus-visible {
     box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease;
 }
 .settings-grid input:focus,
+.settings-grid select:focus,
 .settings-row input:focus {
   outline: none;
   border-color: var(--accent);
@@ -2539,7 +2541,8 @@ select:focus-visible {
 .settings-check input {
   accent-color: var(--accent);
 }
-.settings-sec > select {
+.settings-sec > select,
+.settings-subsec > select {
   min-width: 200px;
   max-width: 100%;
   padding: 9px 11px;
@@ -2548,6 +2551,45 @@ select:focus-visible {
   background: var(--surface-2);
   color: var(--ink);
   font-size: 13px;
+}
+.settings-subsec {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+.hotkey-field {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.hotkey-field:hover {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.hotkey-field.empty {
+  color: var(--faint);
+}
+.hotkey-field.listening {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  animation: hotkey-pulse 1.4s ease-in-out infinite;
+}
+@keyframes hotkey-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
 }
 .settings-prompt {
   width: 100%;
