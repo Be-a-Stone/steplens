@@ -1861,3 +1861,39 @@ html[data-theme="dark"] .di-tag {
 .dl.light svg.dl-os-icon {
   color: var(--ink) !important;
 }
+
+/* 页脚备案信息 */
+.foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.foot-sep {
+  opacity: 0.45;
+}
+.icp-link {
+  color: inherit;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.4);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.icp-link:hover {
+  color: #fff;
+  text-decoration-color: #fff;
+}
+html[data-theme="dark"] .icp-link {
+  color: rgba(239, 245, 246, 0.92);
+  text-decoration-color: rgba(239, 245, 246, 0.4);
+}
+html[data-theme="dark"] .icp-link:hover {
+  color: #fff;
+  text-decoration-color: #fff;
+}
+@media (max-width: 640px) {
+  .foot-left {
+    justify-content: center;
+  }
+}
