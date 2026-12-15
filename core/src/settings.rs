@@ -50,6 +50,35 @@ impl AnnotationShape {
     }
 }
 
+/// 导出默认保存格式，与导出对话框的格式选项一致。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    #[default]
+    Html,
+    Markdown,
+    Both,
+    Docx,
+    Pdf,
+}
+
+impl<'de> Deserialize<'de> for ExportFormat {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        // 未知值回退为默认的 HTML，避免整份设置读取失败。
+        let raw = String::deserialize(deserializer)?;
+        Ok(match raw.as_str() {
+            "markdown" => ExportFormat::Markdown,
+            "both" => ExportFormat::Both,
+            "docx" => ExportFormat::Docx,
+            "pdf" => ExportFormat::Pdf,
+            _ => ExportFormat::Html,
+        })
+    }
+}
+
 /// 一条可复用的系统提示词模板。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -149,6 +178,8 @@ pub struct Settings {
     pub theme: Theme,
     /// 默认导出目录；空串表示由平台解析为系统「下载」文件夹。
     pub export_dir: String,
+    /// 默认保存格式；旧 settings.json 缺失该字段时按默认（HTML）补齐。
+    pub export_format: ExportFormat,
     /// 上次已读的版本号；为空或与当前版本不同则启动时弹更新提示。
     pub last_seen_version: String,
 }
@@ -161,6 +192,7 @@ impl Default for Settings {
             hotkeys: HotkeySettings::default(),
             theme: Theme::Light,
             export_dir: String::new(),
+            export_format: ExportFormat::Html,
             last_seen_version: String::new(),
         }
     }
@@ -209,8 +241,30 @@ mod tests {
         assert_eq!(s.ai.endpoint, "x");
         // 旧配置缺失 export_dir：默认空串（由桌面端解析为系统下载目录）。
         assert!(s.export_dir.is_empty());
+        // 旧配置缺失 export_format：默认 HTML。
+        assert_eq!(s.export_format, ExportFormat::Html);
         // 旧配置缺失 last_seen_version：默认空串。
         assert!(s.last_seen_version.is_empty());
+    }
+
+    #[test]
+    fn export_format_roundtrips_and_unknown_falls_back_to_html() {
+        for (format, raw) in [
+            (ExportFormat::Html, "html"),
+            (ExportFormat::Markdown, "markdown"),
+            (ExportFormat::Both, "both"),
+            (ExportFormat::Docx, "docx"),
+            (ExportFormat::Pdf, "pdf"),
+        ] {
+            let s = Settings { export_format: format, ..Settings::default() };
+            let json = serde_json::to_string(&s).unwrap();
+            assert!(json.contains(&format!("\"exportFormat\":\"{raw}\"")));
+            let back: Settings = serde_json::from_str(&json).unwrap();
+            assert_eq!(back.export_format, format);
+        }
+
+        let invalid: Settings = serde_json::from_str(r#"{"exportFormat":"bmp"}"#).unwrap();
+        assert_eq!(invalid.export_format, ExportFormat::Html);
     }
 
     #[test]
