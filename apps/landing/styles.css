@@ -428,9 +428,23 @@ a {
   display: flex;
   align-items: center;
   gap: 9px;
+  width: 100%;
   padding: 7px;
   border: 1px solid transparent;
   border-radius: 11px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.mock-step:hover {
+  background: rgba(27, 117, 104, 0.06);
+}
+.mock-step:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
 .mock-step.active {
   background: var(--brand-soft);
@@ -469,6 +483,8 @@ a {
 }
 .mock-step-text {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .mock-step-text b {
   display: block;
@@ -541,6 +557,12 @@ a {
   color: var(--brand);
   font-size: 10px;
   font-weight: 700;
+}
+.mock-step-title {
+  font-style: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mock-tools {
   display: flex;
@@ -727,6 +749,47 @@ a {
   font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
+}
+/* 演示窗口：不同步骤的标注位置与显隐 */
+.mock-shot[data-step="2"] .ov-auto {
+  left: 39%;
+  top: 32%;
+  width: 20%;
+  height: 23%;
+}
+.mock-shot[data-step="2"] .ov-manual,
+.mock-shot[data-step="2"] .ov-redact {
+  display: none;
+}
+.mock-shot[data-step="2"] .ov-text {
+  left: 44%;
+  bottom: 10%;
+}
+.mock-shot[data-step="3"] .ov-auto,
+.mock-shot[data-step="3"] .ov-manual,
+.mock-shot[data-step="3"] .ov-redact {
+  display: none;
+}
+.mock-shot[data-step="3"] .ov-text {
+  left: 41%;
+  bottom: 20%;
+}
+.mock-shot[data-step="4"] .ov-auto,
+.mock-shot[data-step="4"] .ov-manual,
+.mock-shot[data-step="4"] .ov-redact {
+  display: none;
+}
+.mock-shot[data-step="4"] .ov-text {
+  left: 42%;
+  bottom: 30%;
+}
+.stage-hint {
+  margin: 14px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(8, 40, 60, 0.4);
 }
 .mock-controls {
   display: grid;
@@ -983,6 +1046,14 @@ a {
   color: var(--ink-2);
   font-size: 13px;
   line-height: 1.68;
+}
+.voice code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(27, 117, 104, 0.08);
+  color: var(--brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
 }
 .v-chip-row {
   display: flex;
