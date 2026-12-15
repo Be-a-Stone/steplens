@@ -6,6 +6,8 @@ type Props = {
   settings: Settings;
   onSave: (settings: Settings) => void;
   toast: (t: string) => void;
+  onOpenPermissions: () => void;
+  onReplayOnboarding: () => void;
 };
 
 type CategoryId = "appearance" | "export" | "annotation" | "ai" | "prompts" | "hotkeys";
@@ -19,7 +21,13 @@ const categories: { id: CategoryId; label: string; desc: string; icon: IconName 
   { id: "hotkeys", label: "全局快捷键", desc: "开始 / 结束录制的快捷键", icon: "keyboard" },
 ];
 
-export default function SettingsScreen({ settings, onSave, toast }: Props) {
+export default function SettingsScreen({
+  settings,
+  onSave,
+  toast,
+  onOpenPermissions,
+  onReplayOnboarding,
+}: Props) {
   const [category, setCategory] = useState<CategoryId | null>(null);
   const patch = (next: Partial<Settings>) => onSave({ ...settings, ...next });
 
@@ -42,6 +50,26 @@ export default function SettingsScreen({ settings, onSave, toast }: Props) {
       <div className="settings-body">
         {category === null ? (
           <div className="settings-list">
+            <button className="settings-item" onClick={onOpenPermissions}>
+              <span className="settings-icon perm-icon">
+                <Icon name="shield" size={17} />
+              </span>
+              <span className="settings-main">
+                <b>权限设置</b>
+                <small>无障碍服务、Shizuku、Root、悬浮窗</small>
+              </span>
+              <Icon name="chevronRight" size={16} />
+            </button>
+            <button className="settings-item" onClick={onReplayOnboarding}>
+              <span className="settings-icon guide-icon">
+                <Icon name="guide" size={17} />
+              </span>
+              <span className="settings-main">
+                <b>启动引导</b>
+                <small>重新查看首次启动的权限引导</small>
+              </span>
+              <Icon name="chevronRight" size={16} />
+            </button>
             {categories.map((c) => (
               <button key={c.id} className="settings-item" onClick={() => setCategory(c.id)}>
                 <span className="settings-icon">

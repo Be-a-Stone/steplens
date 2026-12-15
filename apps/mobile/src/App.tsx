@@ -4,13 +4,32 @@ import { applyTheme } from "./theme";
 import HomeScreen from "./components/HomeScreen";
 import EditorScreen from "./components/EditorScreen";
 import SettingsScreen from "./components/SettingsScreen";
+import PermissionsScreen from "./components/PermissionsScreen";
+import OnboardingScreen from "./components/OnboardingScreen";
 import Icon from "./components/Icon";
 
-type Route = { name: "home" } | { name: "settings" } | { name: "editor"; id: string };
+type Route =
+  | { name: "home" }
+  | { name: "settings" }
+  | { name: "editor"; id: string }
+  | { name: "permissions" }
+  | { name: "onboarding" };
+
 type Toast = { id: number; text: string };
 
+export const ONBOARDED_KEY = "steplens.mobile.onboarded.v1";
+
+function firstOrHome(): Route {
+  try {
+    if (localStorage.getItem(ONBOARDED_KEY) !== "1") return { name: "onboarding" };
+  } catch {
+    /* 隐私模式等无法读取时按已引导处理 */
+  }
+  return { name: "home" };
+}
+
 export default function App() {
-  const [route, setRoute] = useState<Route>({ name: "home" });
+  const [route, setRoute] = useState<Route>(firstOrHome);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -70,6 +89,16 @@ export default function App() {
     }
   };
 
+  const finishOnboarding = (completed: boolean) => {
+    try {
+      localStorage.setItem(ONBOARDED_KEY, "1");
+    } catch {
+      /* 忽略存储失败 */
+    }
+    setRoute({ name: "home" });
+    if (completed) toast("权限引导已完成，可在「设置 → 权限设置」中随时修改");
+  };
+
   if (!settings) {
     return (
       <div className="mobile-app boot-screen">
@@ -78,10 +107,10 @@ export default function App() {
     );
   }
 
-  const inEditor = route.name === "editor";
+  const immersive = route.name === "editor" || route.name === "onboarding";
 
   return (
-    <div className={`mobile-app ${inEditor ? "in-editor" : ""}`}>
+    <div className={`mobile-app ${immersive ? "in-editor" : ""}`}>
       {route.name === "editor" ? (
         <EditorScreen
           id={route.id}
@@ -91,8 +120,18 @@ export default function App() {
             refresh();
           }}
         />
+      ) : route.name === "onboarding" ? (
+        <OnboardingScreen onDone={finishOnboarding} toast={toast} />
+      ) : route.name === "permissions" ? (
+        <PermissionsScreen onBack={() => setRoute({ name: "settings" })} toast={toast} />
       ) : route.name === "settings" ? (
-        <SettingsScreen settings={settings} onSave={saveSettings} toast={toast} />
+        <SettingsScreen
+          settings={settings}
+          onSave={saveSettings}
+          toast={toast}
+          onOpenPermissions={() => setRoute({ name: "permissions" })}
+          onReplayOnboarding={() => setRoute({ name: "onboarding" })}
+        />
       ) : (
         <HomeScreen
           projects={projects}
@@ -104,7 +143,7 @@ export default function App() {
         />
       )}
 
-      {!inEditor && (
+      {!immersive && (
         <nav className="tabbar" role="tablist" aria-label="主导航">
           <button
             role="tab"
@@ -117,8 +156,8 @@ export default function App() {
           </button>
           <button
             role="tab"
-            aria-selected={route.name === "settings"}
-            className={route.name === "settings" ? "on" : ""}
+            aria-selected={route.name === "settings" || route.name === "permissions"}
+            className={route.name === "settings" || route.name === "permissions" ? "on" : ""}
             onClick={() => setRoute({ name: "settings" })}
           >
             <Icon name="settings" size={20} />

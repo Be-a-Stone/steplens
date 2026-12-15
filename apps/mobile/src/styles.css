@@ -1270,3 +1270,318 @@ svg {
     transition-duration: 1ms !important;
   }
 }
+
+/* ---------------- 权限设置 / 启动引导 ---------------- */
+.settings-icon.perm-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-icon.guide-icon {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.perm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.perm-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber-border);
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.perm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.perm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.perm-card.granted {
+  border-color: var(--green-border);
+}
+.perm-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.perm-card-icon {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  color: var(--sub);
+}
+.perm-card.granted .perm-card-icon {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.perm-card.denied .perm-card-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.perm-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.perm-card-title b {
+  font-size: 14.5px;
+}
+.perm-card-title small {
+  color: var(--faint);
+  font-size: 11px;
+}
+.perm-state-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.perm-state-pill.granted {
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+.perm-state-pill.denied {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid var(--amber-border);
+}
+.perm-state-pill.unavailable {
+  background: var(--surface-3);
+  color: var(--faint);
+  border: 1px solid var(--line);
+}
+.perm-card-desc {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.perm-reason {
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.perm-reason svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+  color: var(--faint);
+}
+.perm-card.granted .perm-reason svg {
+  color: var(--green);
+}
+.perm-card.denied .perm-reason svg {
+  color: var(--amber);
+}
+.perm-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.perm-steps li::marker {
+  color: var(--faint);
+  font-weight: 600;
+}
+.perm-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+.perm-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 启动引导 */
+.onboarding-screen {
+  overflow: hidden;
+}
+.onboarding-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.onboarding-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px 12px;
+}
+.onboarding-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.onboarding-progress .pip {
+  width: 22px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+.onboarding-progress .pip.on {
+  background: var(--accent);
+  width: 34px;
+}
+.onboarding-progress .pip.done {
+  background: var(--accent-ring);
+}
+.onboarding-count {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.onboarding-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.onboarding-card h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.onboarding-desc {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.onboarding-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.onboarding-status b {
+  font-size: 12.5px;
+}
+.onboarding-status span {
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.onboarding-status.granted {
+  border-color: var(--green-border);
+  background: var(--green-soft);
+}
+.onboarding-status.granted b {
+  color: var(--green);
+}
+.onboarding-status.denied {
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+}
+.onboarding-status.denied b {
+  color: var(--amber);
+}
+.onboarding-status.unavailable b {
+  color: var(--faint);
+}
+.onboarding-grant {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.onboarding-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.onboarding-unavailable {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.onboarding-unavailable svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+.onboarding-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
