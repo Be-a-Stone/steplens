@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">StepLens</string>
+    <string name="title_activity_main">StepLens</string>
+    <string name="package_name">com.steplens.mobile</string>
+    <string name="custom_url_scheme">com.steplens.mobile</string>
+    <string name="accessibility_service_label">StepLens 操作采集</string>
+    <string name="accessibility_service_description">用于读取界面控件，辅助生成分步文档的自动圈选与步骤说明。</string>
+</resources>
