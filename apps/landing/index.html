@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StepLens — 把每一次操作，变成清晰的分步文档</title>
+    <meta
+      name="description"
+      content="StepLens 在你正常操作软件时自动记录点击、圈选控件并生成说明文字，一键导出 HTML、Markdown、Word 与 PDF 分步文档。桌面端与 Android 预览版已发布。"
+    />
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <header class="nav" id="top">
+      <div class="nav-inner">
+        <a class="brand" href="#top" aria-label="StepLens 首页">
+          <img src="assets/logo-light.png" alt="StepLens" height="30" />
+        </a>
+        <nav class="nav-links" id="navLinks" aria-label="主导航">
+          <a href="#features">功能特性</a>
+          <a href="#workflow">工作流程</a>
+          <a href="#formats">导出格式</a>
+          <a href="#download">下载</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-ghost btn-sm" href="https://github.com/Be-a-Stone/steplens" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+          <a class="btn btn-dark btn-sm" href="#download">
+            下载预览版
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <button class="nav-toggle" id="navToggle" aria-label="展开导航" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="container hero-inner">
+          <a class="release-pill" href="#download">
+            <span class="dot"></span>
+            1.0.0-preview.2 预览版已发布
+            <span class="arrow">→</span>
+          </a>
+          <h1>
+            把每一次操作，<br />
+            变成清晰的<em>分步文档</em>。
+          </h1>
+          <p class="hero-sub">
+            StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件，生成对应的说明文字。
+            录制结束，就是一份可以直接分发、分步阅读的操作手册。
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-dark btn-lg" href="#download">
+              下载 StepLens
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" /></svg>
+            </a>
+            <a class="btn btn-light btn-lg" href="#workflow">
+              看看怎么工作
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+          </div>
+          <div class="hero-platforms">
+            <span>Windows</span><i></i>
+            <span>macOS</span><i></i>
+            <span>Android</span><i></i>
+            <span>本地优先</span>
+          </div>
+
+          <!-- Product stage -->
+          <div class="stage">
+            <div class="stage-glow" aria-hidden="true"></div>
+
+            <div class="browser">
+              <div class="browser-bar">
+                <div class="traffic">
+                  <i></i><i></i><i></i>
+                </div>
+                <div class="url">stepslens / 如何导出月度报表</div>
+                <div class="browser-tag">1.0.0-preview.2</div>
+              </div>
+              <div class="editor-mock">
+                <aside class="mock-side">
+                  <div class="mock-side-head">
+                    <div class="mock-doc-title">如何导出月度报表</div>
+                    <div class="mock-chips"><span>4 步</span><span>Numbers</span></div>
+                  </div>
+                  <div class="mock-steps">
+                    <div class="mock-step active">
+                      <div class="mock-thumb"><span class="t1"></span></div>
+                      <div class="mock-step-text">
+                        <b>1 &nbsp;点击「导出」</b>
+                        <span>在右上角工具栏找到导出按钮。</span>
+                      </div>
+                    </div>
+                    <div class="mock-step">
+                      <div class="mock-thumb"><span class="t2"></span></div>
+                      <div class="mock-step-text">
+                        <b>2 &nbsp;选择报表周期</b>
+                        <span>在弹窗中选择本月报表。</span>
+                      </div>
+                    </div>
+                    <div class="mock-step">
+                      <div class="mock-thumb"><span class="t3"></span></div>
+                      <div class="mock-step-text">
+                        <b>3 &nbsp;按下 Ctrl+S</b>
+                        <span>使用快捷键保存当前文档。</span>
+                      </div>
+                    </div>
+                    <div class="mock-step">
+                      <div class="mock-thumb"><span class="t4"></span></div>
+                      <div class="mock-step-text">
+                        <b>4 &nbsp;滚动页面</b>
+                        <span>向下滚动查看其余内容。</span>
+                      </div>
+                    </div>
+                  </div>
+                </aside>
+
+                <div class="mock-main">
+                  <div class="mock-toolbar">
+                    <div class="mock-heading"><span>步骤 1</span>点击「导出」</div>
+                    <div class="mock-tools">
+                      <span class="on">
+                        <svg viewBox="0 0 24 24"><path d="M4 3.5 11.5 21l2.3-6.2L20 12.5z" /></svg>
+                      </span>
+                      <span>框选</span>
+                      <span>打码</span>
+                      <span>文字</span>
+                      <span class="primary">导出</span>
+                    </div>
+                  </div>
+                  <div class="mock-canvas">
+                    <div class="mock-shot">
+                      <div class="shot-body">
+                        <div class="shot-toolbar-line">
+                          <span class="shot-logo"></span>
+                          <span class="shot-pill"></span>
+                          <div class="shot-buttons">
+                            <span></span>
+                            <span class="focus"></span>
+                          </div>
+                        </div>
+                        <div class="shot-line w60"></div>
+                        <div class="shot-line w42"></div>
+                        <div class="shot-panel">
+                          <div class="shot-bars">
+                            <span style="height: 48%"></span>
+                            <span style="height: 66%"></span>
+                            <span style="height: 54%"></span>
+                            <span style="height: 82%"></span>
+                            <span style="height: 62%"></span>
+                            <span style="height: 90%"></span>
+                            <span style="height: 70%"></span>
+                          </div>
+                          <span class="shot-center-label">月度报表</span>
+                        </div>
+                        <div class="ov-auto"></div>
+                        <div class="ov-manual"></div>
+                        <div class="ov-redact"></div>
+                        <div class="ov-text">注意这里</div>
+                      </div>
+                    </div>
+                    <div class="mock-controls">
+                      <div class="mock-field">
+                        <label>步骤标题</label>
+                        <div class="mock-input">点击「导出」</div>
+                      </div>
+                      <div class="mock-field">
+                        <label>说明文字</label>
+                        <div class="mock-input tall">在右上角工具栏找到导出按钮。</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating phone -->
+            <div class="phone" aria-hidden="true">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="phone-head">
+                  <span class="phone-mark"></span>
+                  <div>
+                    <b>StepLens</b>
+                    <small>分步文档助手</small>
+                  </div>
+                  <span class="phone-badge">预览版</span>
+                </div>
+                <div class="phone-title">录制你的操作，<br />自动成文</div>
+                <div class="phone-sub">边操作边截图，自动圈选并生成步骤。</div>
+                <div class="phone-card">
+                  <div class="phone-card-line">
+                    <span class="phone-icon"></span>
+                    <div>
+                      <b>手动录制</b>
+                      <small>自己操作，边录边截图</small>
+                    </div>
+                  </div>
+                  <div class="phone-progress"><i></i></div>
+                </div>
+                <div class="phone-doc">
+                  <span class="phone-doc-cover"></span>
+                  <div>
+                    <b>如何导出月度报表</b>
+                    <small>4 步 · Numbers · 刚刚</small>
+                  </div>
+                  <span class="phone-arrow">→</span>
+                </div>
+                <div class="phone-tabbar">
+                  <span class="on">文档</span>
+                  <span>设置</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Metrics -->
+      <section class="metrics">
+        <div class="container">
+          <div class="metrics-card reveal">
+            <div class="metric">
+              <b>4 种</b>
+              <span>导出格式 · HTML / Markdown / Word / PDF</span>
+            </div>
+            <div class="metric">
+              <b>100%</b>
+              <span>本地优先 · 文档与截图留在本机</span>
+            </div>
+            <div class="metric">
+              <b>3 端</b>
+              <span>Windows · macOS · Android 预览</span>
+            </div>
+            <div class="metric">
+              <b>0 云端</b>
+              <span>默认无需联网，AI 文案可选</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="eyebrow">为什么是 StepLens</span>
+            <h2>好文档，不该从截图开始拼。</h2>
+            <p>
+              从操作到成文，中间那些重复又琐碎的事——圈出控件、写说明、截图对齐、排版导出——交给 StepLens。
+            </p>
+          </div>
+
+          <div class="bento">
+            <article class="bento-card span-7 reveal">
+              <div class="card-copy">
+                <span class="tag">自动圈选</span>
+                <h3>点到哪里，就圈到哪里。</h3>
+                <p>位置来自系统无障碍树 / UI Automation 的控件外框，而不是靠猜坐标；圆心精准落在控件上。</p>
+              </div>
+              <div class="mini-canvas auto-demo" aria-hidden="true">
+                <div class="mini-window">
+                  <div class="mini-topbar">
+                    <span></span><span class="pill"></span>
+                    <div class="mini-btns"><i></i><i class="hit"></i></div>
+                  </div>
+                  <div class="mini-line w70"></div>
+                  <div class="mini-line w50"></div>
+                  <div class="mini-panel"><span>报表预览</span></div>
+                  <div class="ring"></div>
+                  <div class="cursor-dot"></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="bento-card span-5 reveal">
+              <div class="card-copy">
+                <span class="tag">标注 · 打码 · 文字</span>
+                <h3>该强调的强调，该隐藏的隐藏。</h3>
+                <p>手动框选、打码遮罩、可拖动文字标注，编辑后自动保存，导出时一并合成进截图。</p>
+              </div>
+              <div class="chips-flow" aria-hidden="true">
+                <span class="chip-tool"><i class="ic teal"></i>框选标注</span>
+                <span class="chip-tool"><i class="ic ink"></i>打码遮挡</span>
+                <span class="chip-tool"><i class="ic blue"></i>文字标注</span>
+                <div class="demo-ov">
+                  <div class="demo-rect"></div>
+                  <div class="demo-redact"></div>
+                  <div class="demo-label">注意这里</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="bento-card span-4 reveal">
+              <div class="card-copy">
+                <span class="tag">多格式导出</span>
+                <h3>一份内容，四种交付。</h3>
+                <p>网页、Markdown、Word、PDF 任选，步骤编号、说明与叠加标注保持一致。</p>
+              </div>
+              <div class="file-stack" aria-hidden="true">
+                <div class="file-row"><span class="file-ic html">HTML</span><b>分享页</b><small>单文件网页</small></div>
+                <div class="file-row"><span class="file-ic md">MD</span><b>Markdown</b><small>便于二次编辑</small></div>
+                <div class="file-row"><span class="file-ic docx">DOCX</span><b>Word</b><small>原生段落与图片</small></div>
+                <div class="file-row"><span class="file-ic pdf">PDF</span><b>PDF</b><small>版式固定，适合打印</small></div>
+              </div>
+            </article>
+
+            <article class="bento-card span-4 reveal">
+              <div class="card-copy">
+                <span class="tag">AI 文案</span>
+                <h3>标题与说明，也可以交给 AI。</h3>
+                <p>支持可配置的 OpenAI 兼容接口（默认 DeepSeek），可整篇优化或保留原意润色，失败自动回退规则文案。</p>
+              </div>
+              <div class="ai-demo" aria-hidden="true">
+                <div class="ai-bubble user">点击右上角的导出按钮</div>
+                <div class="ai-bubble bot">
+                  <span class="ai-spark">✦</span>
+                  <div>
+                    <b>标题：点击「导出」</b>
+                    <small>说明：在右上角工具栏找到导出按钮，点击后选择报表周期。</small>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="bento-card span-4 reveal">
+              <div class="card-copy">
+                <span class="tag">桌面 + 移动</span>
+                <h3>录完在电脑，查看在手机。</h3>
+                <p>桌面端负责录制与编辑，Android 预览版提供浏览、编辑、导出演示，以及无障碍 / Shizuku / Root / 悬浮窗权限引导。</p>
+              </div>
+              <div class="mini-mobile" aria-hidden="true">
+                <div class="mm-row"><span class="mm-dot ok"></span><b>无障碍服务</b><em>已开启</em></div>
+                <div class="mm-row"><span class="mm-dot"></span><b>Shizuku 权限</b><em>未开启</em></div>
+                <div class="mm-row"><span class="mm-dot muted"></span><b>Root 权限</b><em>不可用</em></div>
+                <div class="mm-row"><span class="mm-dot ok"></span><b>悬浮窗</b><em>已开启</em></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workflow -->
+      <section class="section workflow" id="workflow">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="eyebrow">三步完成</span>
+            <h2>录制、编辑、导出。就这么简单。</h2>
+            <p>录制时主窗口安静收起，只保留一个置顶悬浮窗；停止后自动进入编辑器，改完即可导出。</p>
+          </div>
+          <div class="flow-grid">
+            <article class="flow-card reveal">
+              <div class="flow-num">01</div>
+              <div class="flow-ic">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <h3>开始录制，正常操作</h3>
+              <p>点击、双击、右键、快捷键与滚动都会被记录并截图；连续滚动自动合并，不会刷屏。</p>
+              <div class="flow-visual rec-visual" aria-hidden="true">
+                <span class="rec-dot"></span>
+                <span class="rec-rec">REC</span>
+                <div class="rec-lines"><i></i><i></i><i></i></div>
+                <span class="rec-stop">停止录制</span>
+              </div>
+            </article>
+
+            <article class="flow-card reveal">
+              <div class="flow-num">02</div>
+              <div class="flow-ic">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z" />
+                  <path d="m14 5 5 5" />
+                </svg>
+              </div>
+              <h3>在编辑器里打磨细节</h3>
+              <p>改写标题与说明、拖拽排序、调整自动圈选大小、添加文字或打码，每一步都有实时预览。</p>
+              <div class="flow-visual edit-visual" aria-hidden="true">
+                <div class="ev-row"><span>步骤标题</span><i>点击「导出」</i></div>
+                <div class="ev-row"><span>说明文字</span><i>在右上角工具栏找到导出按钮。</i></div>
+                <div class="ev-tools"><b class="on">框选</b><b>打码</b><b>文字</b><b class="ai">✦ AI 优化</b></div>
+              </div>
+            </article>
+
+            <article class="flow-card reveal">
+              <div class="flow-num">03</div>
+              <div class="flow-ic">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />
+                </svg>
+              </div>
+              <h3>一键导出，直接分发</h3>
+              <p>选好格式与目录，截图自动复制到 shots/，生成可直接发送、上传内网或打印的成品。</p>
+              <div class="flow-visual export-visual" aria-hidden="true">
+                <span class="exp-file html">HTML</span>
+                <span class="exp-file md">MD</span>
+                <span class="exp-file docx">DOCX</span>
+                <span class="exp-file pdf">PDF</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Formats / Product note -->
+      <section class="section formats" id="formats">
+        <div class="container">
+          <div class="formats-panel reveal">
+            <div class="formats-copy">
+              <span class="eyebrow">导出与兼容</span>
+              <h2>内容始终一致，形式随场景而变。</h2>
+              <p>
+                同一份步骤、说明与标注，既可以生成一张网页发给同事，也可以变成可编辑的 Word 稿件，
+                或者一页页排好的 PDF 手册。Android 端同样拥有这套文档模型与权限引导。
+              </p>
+              <div class="format-pills">
+                <span>HTML 分享页</span>
+                <span>Markdown</span>
+                <span>Word .docx</span>
+                <span>PDF .pdf</span>
+                <span>Android 预览版</span>
+              </div>
+            </div>
+            <div class="formats-cards" aria-hidden="true">
+              <div class="fmt-card">
+                <div class="fmt-head">
+                  <span class="file-ic html">HTML</span><b>如何导出月度报表.html</b>
+                </div>
+                <div class="fmt-preview web">
+                  <i class="num">1</i>
+                  <div>
+                    <b>点击「导出」</b>
+                    <span></span><span class="short"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="fmt-card offset">
+                <div class="fmt-head">
+                  <span class="file-ic docx">DOCX</span><b>如何导出月度报表.docx</b>
+                </div>
+                <div class="fmt-preview doc">
+                  <b>1. 点击「导出」</b>
+                  <i></i><i></i>
+                  <div class="doc-img"></div>
+                </div>
+              </div>
+              <div class="fmt-card">
+                <div class="fmt-head">
+                  <span class="file-ic pdf">PDF</span><b>如何导出月度报表.pdf</b>
+                </div>
+                <div class="fmt-preview pdf">
+                  <div class="pdf-page">
+                    <span>StepLens</span>
+                    <i></i><i></i>
+                    <div class="doc-img"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section class="section download" id="download">
+        <div class="container">
+          <div class="download-panel reveal">
+            <div class="dl-glow" aria-hidden="true"></div>
+            <div class="dl-head">
+              <div>
+                <span class="eyebrow light">下载 StepLens</span>
+                <h2>现在，就把操作变成文档。</h2>
+                <p>当前版本 <b>1.0.0-preview.2</b> · 预览版。0.1.0–0.9.0 为测试版；桌面端与 Android 预览版同步发布。</p>
+              </div>
+              <a class="btn btn-white btn-lg" href="https://github.com/Be-a-Stone/steplens" target="_blank" rel="noreferrer">
+                在 GitHub 查看源码
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+              </a>
+            </div>
+
+            <div class="dl-grid">
+              <a
+                class="dl-card"
+                href="https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.2/StepLens_1.0.0-preview.2_x64-setup.exe"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span class="dl-os win">WIN</span>
+                <div class="dl-info">
+                  <b>Windows 安装包</b>
+                  <code>StepLens_1.0.0-preview.2_x64-setup.exe</code>
+                  <small>NSIS 安装包 · Windows 10/11 x64</small>
+                </div>
+                <span class="dl-arrow">→</span>
+              </a>
+              <a
+                class="dl-card"
+                href="https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.2/StepLens_1.0.0-preview.2_x64-portable.exe"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span class="dl-os win">WIN</span>
+                <div class="dl-info">
+                  <b>Windows 便携版</b>
+                  <code>StepLens_1.0.0-preview.2_x64-portable.exe</code>
+                  <small>免安装 · 单文件直接运行</small>
+                </div>
+                <span class="dl-arrow">→</span>
+              </a>
+              <a
+                class="dl-card"
+                href="https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.2/StepLens_1.0.0-preview.2_android.apk"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span class="dl-os android">APK</span>
+                <div class="dl-info">
+                  <b>Android 预览版</b>
+                  <code>StepLens_1.0.0-preview.2_android.apk</code>
+                  <small>release 签名 APK · 含权限设置与启动引导</small>
+                </div>
+                <span class="dl-arrow">→</span>
+              </a>
+            </div>
+
+            <div class="dl-foot">
+              <span>macOS 端请从源码构建（<code>cargo</code> + <code>npm run tauri build</code>）</span>
+              <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.2" target="_blank" rel="noreferrer">
+                查看完整 Release 说明 →
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="assets/logo-light.png" alt="StepLens" height="28" />
+          <p>在真实操作中，自动产出图文并茂的分步文档。</p>
+        </div>
+        <div class="footer-cols">
+          <div>
+            <b>产品</b>
+            <a href="#features">功能特性</a>
+            <a href="#workflow">工作流程</a>
+            <a href="#formats">导出格式</a>
+            <a href="#download">下载</a>
+          </div>
+          <div>
+            <b>资源</b>
+            <a href="https://github.com/Be-a-Stone/steplens" target="_blank" rel="noreferrer">GitHub 仓库</a>
+            <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.2" target="_blank" rel="noreferrer">Release 说明</a>
+            <a href="https://github.com/Be-a-Stone/steplens/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">更新日志</a>
+          </div>
+        </div>
+      </div>
+      <div class="container footer-base">
+        <span>© 2026 StepLens · 1.0.0-preview.2 预览版</span>
+        <span>0.1.0 – 0.9.0 为测试版 · 本地优先</span>
+      </div>
+    </footer>
+  </body>
+</html>
