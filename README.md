@@ -1,6 +1,11 @@
 <div align="center">
 
-<img src="assets/brand/stepslens-logo-horizontal-trim.png" alt="StepLens · easy" width="340" />
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/stepslens-logo-horizontal-dark.png">
+    <img src="assets/brand/stepslens-logo-horizontal-light.png" alt="StepLens · easy" height="96">
+  </picture>
+</p>
 
 **在真实操作中，自动产出图文并茂的分步文档。**
 
