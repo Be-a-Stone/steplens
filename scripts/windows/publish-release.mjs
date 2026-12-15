@@ -95,5 +95,9 @@ async function upload(uploadUrl, file, name) {
   if (fs.existsSync(portable)) {
     await upload(uploadUrl, portable, `StepLens_${version}_x64-portable.exe`);
   }
+  const apk = path.join(path.dirname(setup), `StepLens_${version}_android.apk`);
+  if (fs.existsSync(apk)) {
+    await upload(uploadUrl, apk, path.basename(apk));
+  }
   console.log(`[release] 完成：https://github.com/${REPO}/releases/tag/${tag}`);
 })();

@@ -37,8 +37,11 @@ fi
 # 1) 优先 gh
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   PORTABLE="$ROOT/target/release/steplens-desktop.exe"
+  OUT_DIR="$(dirname "$SETUP")"
+  APK="$OUT_DIR/StepLens_${VERSION}_android.apk"
   ASSETS=("$SETUP")
   [ -f "$PORTABLE" ] && ASSETS+=("$PORTABLE")
+  [ -f "$APK" ] && ASSETS+=("$APK")
   if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
     echo "[release] 已存在 $TAG，覆盖上传资产。"
     gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
