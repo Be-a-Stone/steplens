@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildReleaseNotes } from "./release-notes.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "../..");
@@ -28,19 +29,8 @@ const headers = {
   "User-Agent": "steplens-release",
 };
 
-function notes() {
-  try {
-    const md = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
-    const esc = version.replace(/\./g, "\\.");
-    const m = md.match(new RegExp(`## \\[${esc}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\[|$)`));
-    if (m && m[1].trim()) return m[1].trim();
-  } catch {
-    /* 忽略 */
-  }
-  return `StepLens ${tag}`;
-}
-
 async function createOrGet() {
+  const body = buildReleaseNotes(version, REPO);
   const r = await fetch(`${API}/repos/${REPO}/releases`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
@@ -48,7 +38,7 @@ async function createOrGet() {
       tag_name: tag,
       target_commitish: target,
       name: `StepLens ${tag}`,
-      body: notes(),
+      body,
       draft: false,
       prerelease: false,
     }),
@@ -60,8 +50,19 @@ async function createOrGet() {
   if (r.status === 422) {
     const g = await fetch(`${API}/repos/${REPO}/releases/tags/${tag}`, { headers });
     if (g.status === 200) {
-      console.log(`[release] ${tag} 已存在，复用`);
-      return (await g.json()).upload_url;
+      const rel = await g.json();
+      // 已存在时同步更新正文与标题（保留更新内容与 Download 清单）。
+      const p = await fetch(`${API}/repos/${REPO}/releases/${rel.id}`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: `StepLens ${tag}`, body }),
+      });
+      if (p.status === 200) {
+        console.log(`[release] ${tag} 已存在，更新说明`);
+      } else {
+        console.error(`[release] ${tag} 已存在，但更新说明失败 ${p.status}: ${await p.text()}`);
+      }
+      return p.status === 200 ? (await p.json()).upload_url : rel.upload_url;
     }
   }
   console.error(`[release] 创建 ${tag} 失败 ${r.status}: ${await r.text()}`);

@@ -25,11 +25,16 @@ fi
 
 tmp_notes="$(mktemp)"
 trap 'rm -f "$tmp_notes"' EXIT
-awk -v v="$VERSION" '
-  $0 ~ "^## \\["v"\\]" { f = 1 }
-  f && /^## \[/ && $0 !~ "^## \\["v"\\]" { exit }
-  f { print }
-' "$ROOT/CHANGELOG.md" > "$tmp_notes"
+if command -v node >/dev/null 2>&1 && [ -f "$ROOT/scripts/windows/release-notes.mjs" ]; then
+  STEPLENS_REPO="$REPO" node "$ROOT/scripts/windows/release-notes.mjs" "$VERSION" > "$tmp_notes" || true
+fi
+if [ ! -s "$tmp_notes" ]; then
+  awk -v v="$VERSION" '
+    $0 ~ "^## \\["v"\\]" { f = 1 }
+    f && /^## \[/ && $0 !~ "^## \\["v"\\]" { exit }
+    f { print }
+  ' "$ROOT/CHANGELOG.md" > "$tmp_notes"
+fi
 if [ ! -s "$tmp_notes" ]; then
   printf 'StepLens %s\n\n详见仓库 CHANGELOG.md。\n' "$TAG" > "$tmp_notes"
 fi
@@ -43,7 +48,8 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   [ -f "$PORTABLE" ] && ASSETS+=("$PORTABLE")
   [ -f "$APK" ] && ASSETS+=("$APK")
   if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-    echo "[release] 已存在 $TAG，覆盖上传资产。"
+    echo "[release] 已存在 $TAG，更新说明并覆盖上传资产。"
+    gh release edit "$TAG" --repo "$REPO" --title "StepLens ${TAG}" --notes-file "$tmp_notes" >/dev/null || true
     gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
   else
     echo "[release] 通过 gh 创建 $TAG。"
