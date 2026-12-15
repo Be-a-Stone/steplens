@@ -109,7 +109,29 @@ const defaultSettings: Settings = {
   exportDir: "~/Downloads",
 };
 
-let settings: Settings = structuredClone(defaultSettings);
+const SETTINGS_STORAGE_KEY = "steplens.preview.settings";
+
+function loadPreviewSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<Settings>;
+      if (s && typeof s.theme === "string") {
+        return {
+          ...structuredClone(defaultSettings),
+          ...s,
+          ai: { ...structuredClone(defaultSettings.ai), ...(s.ai ?? {}) },
+          hotkeys: { ...defaultSettings.hotkeys, ...(s.hotkeys ?? {}) },
+        };
+      }
+    }
+  } catch {
+    /* 忽略损坏数据 */
+  }
+  return structuredClone(defaultSettings);
+}
+
+let settings: Settings = loadPreviewSettings();
 
 const DOC_STORAGE_KEY = "steplens.preview.doc";
 
@@ -147,6 +169,11 @@ function handle(cmd: string, args: any): unknown {
       return structuredClone(settings);
     case "save_settings":
       settings = structuredClone(args.settings);
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      } catch {
+        /* 忽略存储失败 */
+      }
       return null;
     case "get_update_notice":
       return null;

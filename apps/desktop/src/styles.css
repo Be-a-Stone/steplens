@@ -2972,3 +2972,206 @@ select:focus-visible {
     grid-row: auto;
   }
 }
+
+/* ---------------- Forge（工坊）主题：浅纸导航 + 深色工作区 ---------------- */
+[data-theme="forge"] {
+  --bg: #202421;
+  --surface: #272c28;
+  --surface-2: #2b312c;
+  --surface-3: #343b35;
+  --sidebar-bg: #202421;
+  --detail-bg: #222824;
+  --hover: #2f372f;
+  --selected: #2b3a2d;
+  --accent-wash: rgba(185, 217, 149, 0.045);
+
+  --ink: #e7ede1;
+  --sub: #b6c0af;
+  --faint: #9aa694;
+  --line: #3a3f38;
+  --line-strong: #4c564c;
+
+  --accent: #b9d995;
+  --accent-2: #cbe4ad;
+  --accent-hover: #cbe4ad;
+  --accent-fill: #b9d995;
+  --accent-fill-hover: #c8e3a8;
+  --accent-ink: #1d2918;
+  --accent-soft: rgba(185, 217, 149, 0.12);
+  --accent-ring: rgba(185, 217, 149, 0.4);
+
+  --green: #b9d995;
+  --green-soft: rgba(185, 217, 149, 0.12);
+  --green-border: rgba(185, 217, 149, 0.34);
+  --amber: #e3b86c;
+  --amber-soft: rgba(227, 184, 108, 0.12);
+  --amber-border: rgba(227, 184, 108, 0.32);
+  --red: #db9d95;
+  --red-soft: rgba(219, 157, 149, 0.12);
+  --blue: #93b8d6;
+  --blue-soft: rgba(147, 184, 214, 0.14);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.16);
+  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.32), 0 6px 16px rgba(0, 0, 0, 0.22);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 18px 56px rgba(0, 0, 0, 0.55);
+
+  /* Forge 使用紧凑的无衬线粗标题，替代纸面主题的宋体标题 */
+  --serif: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: dark;
+}
+
+/* 浅色纸面导航：呼应参考页的顶栏 / 侧轨 / 对话栏 */
+[data-theme="forge"] .titlebar.win,
+[data-theme="forge"] .app-sidebar,
+[data-theme="forge"] .editor .sidebar,
+[data-theme="forge"] .work-topbar {
+  --ink: #242720;
+  --sub: #4a5045;
+  --faint: #5f6657;
+  --line: #d8dbd0;
+  --line-strong: #bcc2b2;
+  --hover: #e3e6da;
+  --selected: #dfe3d5;
+  --surface: #fbfbf7;
+  --surface-2: #f3f4ed;
+  --surface-3: #e2e6d9;
+  --accent: #aa4124;
+  --accent-2: #bd4c2d;
+  --accent-hover: #8f341c;
+  --accent-fill: #323d2b;
+  --accent-fill-hover: #3f4d36;
+  --accent-ink: #f5f7ef;
+  --accent-soft: rgba(77, 113, 59, 0.12);
+  --accent-ring: rgba(77, 113, 59, 0.34);
+  --green: #4d713b;
+  --green-soft: #e6eedf;
+  --green-border: #c6d6b8;
+  --amber: #775a23;
+  --amber-soft: #f3ead4;
+  --amber-border: #ddcba3;
+  --red: #9c3a2b;
+  --red-soft: #f7e5e0;
+  --blue: #3c6382;
+  --blue-soft: #e4edf3;
+  --shadow-card: 0 1px 2px rgba(36, 42, 30, 0.05), 0 2px 4px rgba(54, 70, 38, 0.03);
+  --shadow-hover: 0 2px 3px rgba(36, 42, 30, 0.07), 0 4px 10px rgba(54, 70, 38, 0.06);
+  color-scheme: light;
+  transition: background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease, color var(--motion-base) ease;
+}
+[data-theme="forge"] .titlebar {
+  background: #eeefe7;
+  border-bottom: 1px solid #d8dbd0;
+}
+[data-theme="forge"] .titlebar .brand {
+  color: #3a4036;
+}
+[data-theme="forge"] .titlebar.win {
+  background: #fbfbf7;
+  border-bottom-color: #d8dbd0;
+}
+[data-theme="forge"] .app-sidebar,
+[data-theme="forge"] .editor .sidebar {
+  background: #eeefe7;
+  border-right-color: #d8dbd0;
+}
+[data-theme="forge"] .work-topbar {
+  background: #fbfbf7;
+  border-bottom-color: #d8dbd0;
+}
+[data-theme="forge"] .topbar-date {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.2px;
+}
+[data-theme="forge"] .app-sidebar .perm-status.ok {
+  color: #4d713b;
+}
+
+/* 品牌字标与焦点：呼应参考页的粗体字标与橙色焦点环 */
+[data-theme="forge"] .sidebar-brand-copy .name,
+[data-theme="forge"] .titlebar.win .brand {
+  font-family: "Arial Black", "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+}
+[data-theme="forge"] button:focus-visible,
+[data-theme="forge"] [role="button"]:focus-visible,
+[data-theme="forge"] a:focus-visible,
+[data-theme="forge"] .open-link:focus-visible,
+[data-theme="forge"] select:focus-visible {
+  outline-color: #e58a66;
+}
+[data-theme="forge"] ::selection {
+  background: rgba(215, 91, 56, 0.32);
+  color: inherit;
+}
+[data-theme="forge"] .sidebar-resizer::before {
+  background: #cfd4c6;
+}
+[data-theme="forge"] .sidebar-resizer:hover::before,
+[data-theme="forge"] .sidebar-resizer:active::before {
+  background: #d75b38;
+}
+
+/* 深色工作区细节：呼应参考页的代码 / 终端面板 */
+[data-theme="forge"] .hero h1,
+[data-theme="forge"] .section-head h2,
+[data-theme="forge"] .card-title,
+[data-theme="forge"] .modal h3,
+[data-theme="forge"] .update-body h3,
+[data-theme="forge"] .auto-plan-title,
+[data-theme="forge"] .settings-head h3,
+[data-theme="forge"] .settings-nav-title {
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+[data-theme="forge"] .composer {
+  border-color: #3f493d;
+  border-radius: 9px;
+  background: #242924;
+  box-shadow: 0 2px 3px rgba(20, 26, 20, 0.25);
+}
+[data-theme="forge"] .composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  transform: none;
+}
+[data-theme="forge"] .suggestions {
+  border-top-color: #353d35;
+}
+[data-theme="forge"] .card-meta,
+[data-theme="forge"] .detail-number,
+[data-theme="forge"] .sidebar-count,
+[data-theme="forge"] .section-head .count {
+  font-family: var(--mono);
+  letter-spacing: 0.2px;
+}
+[data-theme="forge"] .cover::after {
+  background: #1c201d;
+  border-color: #3a3f38;
+  color: #b9d995;
+}
+[data-theme="forge"] .tool.ai-tool {
+  border-color: var(--accent-ring);
+}
+[data-theme="forge"] .canvas-toolbar .tool-group {
+  background: #1c201d;
+  border-color: #343b30;
+}
+[data-theme="forge"] .canvas-toolbar .tool.on {
+  background: #384431;
+  border-color: #4a5a42;
+  color: #d9e7c8;
+  box-shadow: none;
+}
+[data-theme="forge"] .toast {
+  background: #30392a;
+  border-color: #59644e;
+  color: #e0e8d7;
+}
+[data-theme="forge"] .modal {
+  border-color: #434b3d;
+}

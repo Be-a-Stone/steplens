@@ -16,7 +16,7 @@ export type SettingsCategoryMeta = {
 };
 
 export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
-  { id: "appearance", label: "外观 / 主题", desc: "浅色、深色或跟随系统", icon: "settings" },
+  { id: "appearance", label: "外观 / 主题", desc: "跟随系统、浅色、深色与工坊", icon: "settings" },
   { id: "export", label: "默认导出目录", desc: "导出文档的默认保存位置", icon: "export" },
   { id: "annotation", label: "自动圈选形状", desc: "录制时自动圈出控件的形状", icon: "crop" },
   { id: "ai", label: "AI 文案", desc: "生成步骤标题与说明的接口配置", icon: "sparkles" },

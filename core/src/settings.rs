@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::AnnotationType;
 
-/// 界面主题：跟随系统 / 浅色 / 深色。
+/// 界面主题：跟随系统 / 浅色 / 深色 / 工坊（Forge）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
@@ -15,6 +15,7 @@ pub enum Theme {
     System,
     Light,
     Dark,
+    Forge,
 }
 
 /// 自动圈选形状：圆形（Ellipse）/ 方形（Rect）。
@@ -196,5 +197,14 @@ mod tests {
         assert!(s.export_dir.is_empty());
         // 旧配置缺失 last_seen_version：默认空串。
         assert!(s.last_seen_version.is_empty());
+    }
+
+    #[test]
+    fn forge_theme_roundtrips_through_settings_json() {
+        let s = Settings { theme: Theme::Forge, ..Settings::default() };
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"theme\":\"forge\""));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.theme, Theme::Forge);
     }
 }

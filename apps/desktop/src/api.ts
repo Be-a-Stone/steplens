@@ -121,7 +121,7 @@ export type AiSettings = {
 
 export type HotkeySettings = { start: string; stop: string };
 
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "dark" | "forge";
 
 export type UpdateNotice = { version: string; body: string };
 
