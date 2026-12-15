@@ -44,7 +44,7 @@
     return "windows";
   }
 
-  const platformButtons = Array.from(document.querySelectorAll(".hero .actions [data-platform]"));
+  const platformButtons = Array.from(document.querySelectorAll(".actions [data-platform]"));
 
   function applyDetectedPlatform() {
     const platform = detectPlatform();
@@ -59,34 +59,56 @@
     });
   }
 
-  const winWrap = document.querySelector(".hero .dl-wrap[data-platform='windows']");
-  const winBtn = document.getElementById("winDownloadBtn");
-  const winMenu = document.getElementById("winDownloadMenu");
+  const winDropdowns = Array.from(document.querySelectorAll(".dl-wrap[data-platform='windows']")).map(
+    (wrap) => ({
+      wrap,
+      btn: wrap.querySelector(".dl-trigger"),
+      menu: wrap.querySelector(".dl-menu"),
+    }),
+  );
 
-  function setWinMenu(open) {
-    if (!winBtn || !winMenu) return;
-    winMenu.hidden = !open;
-    winBtn.setAttribute("aria-expanded", String(open));
+  function closeWinMenu(item) {
+    if (!item || !item.btn || !item.menu) return;
+    item.menu.hidden = true;
+    item.btn.setAttribute("aria-expanded", "false");
   }
 
-  if (winBtn && winMenu) {
-    winBtn.addEventListener("click", (e) => {
+  function closeAllWinMenus(except) {
+    winDropdowns.forEach((item) => {
+      if (item.menu !== except) closeWinMenu(item);
+    });
+  }
+
+  winDropdowns.forEach((item) => {
+    const { wrap, btn, menu } = item;
+    if (!wrap || !btn || !menu) return;
+    btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      setWinMenu(winMenu.hidden);
+      const willOpen = menu.hidden;
+      closeAllWinMenus(menu);
+      menu.hidden = !willOpen;
+      btn.setAttribute("aria-expanded", String(willOpen));
     });
-    winMenu.addEventListener("click", (e) => {
-      if (e.target.closest("a")) setWinMenu(false);
+    menu.addEventListener("click", (e) => {
+      if (e.target.closest("a")) closeWinMenu(item);
     });
-    document.addEventListener("click", (e) => {
-      if (!winMenu.hidden && winWrap && !winWrap.contains(e.target)) setWinMenu(false);
+  });
+
+  document.addEventListener("click", (e) => {
+    winDropdowns.forEach((item) => {
+      if (!item.menu || item.menu.hidden) return;
+      if (item.wrap && !item.wrap.contains(e.target)) closeWinMenu(item);
     });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !winMenu.hidden) {
-        setWinMenu(false);
-        winBtn.focus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    winDropdowns.forEach((item) => {
+      if (item.menu && !item.menu.hidden) {
+        closeWinMenu(item);
+        if (item.btn) item.btn.focus();
       }
     });
-  }
+  });
 
   /* ---------------- 演示窗口：步骤切换 ---------------- */
   const STEPS = {
@@ -260,9 +282,9 @@
     "设置": "Settings",
     "点击左侧步骤，切换查看每一步在编辑器里的状态":
       "Click a step on the left to preview it in the editor",
-    "安静，但把每一步都做好": "Quiet, yet thorough at every step",
-    "不打扰你的操作，也不把文档传到任何地方。以下是它真正会做的事。":
-      "It stays out of your way and never uploads your documents. Here is what it actually does.",
+    "快，而且每一步都清晰": "Fast, and clear at every step",
+    "从录屏到成稿，少一点等待、多一点清晰；每一步都有迹可循，文档与截图始终留在本机。":
+      "From screen to guide with less waiting and more clarity—every step is traceable, and your documents and screenshots stay on your device.",
     "自动圈选": "Auto highlight",
     "点到哪里，就圈到哪里": "Highlight exactly what you click",
     "点击、双击、右键、快捷键与滚动都会被记录；圈选来自系统无障碍树 / UI Automation 的控件外框，圆心落在被点中的控件上。 遇到容器级控件会退回固定小圆，编辑器里可用滑杆调整大小。":
@@ -474,8 +496,10 @@
     document.title = ui.title;
     if (metaDesc) metaDesc.setAttribute("content", ui.desc);
     if (brandLink) brandLink.setAttribute("aria-label", ui.brandAria);
-    if (winMenu) winMenu.setAttribute("aria-label", ui.winMenuLabel);
-    if (winBtn) winBtn.title = ui.winMenuLabel;
+    winDropdowns.forEach(({ btn, menu }) => {
+      if (menu) menu.setAttribute("aria-label", ui.winMenuLabel);
+      if (btn) btn.title = ui.winMenuLabel;
+    });
     if (langToggle) {
       langToggle.setAttribute("aria-label", ui.switchLang);
       langToggle.title = ui.langTitle;
