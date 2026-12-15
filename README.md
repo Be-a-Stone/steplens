@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/brand/stepslens-logo-horizontal.png" alt="StepLens · easy" width="420" />
+<img src="assets/brand/stepslens-logo-horizontal-trim.png" alt="StepLens · easy" width="340" />
 
 **在真实操作中，自动产出图文并茂的分步文档。**
 
