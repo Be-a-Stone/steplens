@@ -1,65 +1,434 @@
-// 落地页交互：滚动时给顶部导航加玻璃背景；点击演示窗口里的步骤可切换预览。
+// 落地页交互：语言切换、浅/深色主题、GitHub 实时 Star 数、演示窗口步骤预览。
 (function () {
+  const REPO = "Be-a-Stone/steplens";
+  const REPO_URL = `https://github.com/${REPO}`;
+  const LANG_KEY = "steplens.landing.lang";
+  const THEME_KEY = "steplens.landing.theme";
+  const STARS_KEY = "steplens.landing.stars";
+  const STARS_TTL = 10 * 60 * 1000;
+
+  const safeGet = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  };
+  const safeSet = (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      /* ignore */
+    }
+  };
+
+  /* ---------------- 导航滚动背景 ---------------- */
   const nav = document.querySelector(".nav");
   if (nav) {
-    const update = () => nav.classList.toggle("scrolled", window.scrollY > 12);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
+    const updateNav = () => nav.classList.toggle("scrolled", window.scrollY > 12);
+    updateNav();
+    window.addEventListener("scroll", updateNav, { passive: true });
   }
 
-  const steps = Array.from(document.querySelectorAll(".mock-step"));
-  const shot = document.querySelector(".mock-shot");
-  if (!steps.length || !shot) return;
-
+  /* ---------------- 演示窗口：步骤切换 ---------------- */
   const STEPS = {
     1: {
-      title: "点击「导出」",
-      desc: "在右上角工具栏找到导出按钮。",
-      label: "注意这里",
+      zh: { title: "点击「导出」", desc: "在右上角工具栏找到导出按钮。", label: "注意这里" },
+      en: {
+        title: "Click “Export”",
+        desc: "Find the Export button in the top-right toolbar.",
+        label: "Look here",
+      },
     },
     2: {
-      title: "选择报表周期",
-      desc: "在弹窗中选择本月报表。",
-      label: "选择本月",
+      zh: { title: "选择报表周期", desc: "在弹窗中选择本月报表。", label: "选择本月" },
+      en: {
+        title: "Choose report period",
+        desc: "Choose this month's report in the dialog.",
+        label: "This month",
+      },
     },
     3: {
-      title: "按下 Ctrl+S",
-      desc: "使用快捷键保存当前文档。",
-      label: "Ctrl+S 保存",
+      zh: { title: "按下 Ctrl+S", desc: "使用快捷键保存当前文档。", label: "Ctrl+S 保存" },
+      en: {
+        title: "Press Ctrl+S",
+        desc: "Save the current document with a shortcut.",
+        label: "Ctrl+S save",
+      },
     },
     4: {
-      title: "滚动页面",
-      desc: "向下滚动查看其余内容。",
-      label: "继续下滑",
+      zh: { title: "滚动页面", desc: "向下滚动查看其余内容。", label: "继续下滑" },
+      en: {
+        title: "Scroll the page",
+        desc: "Scroll down to see the rest of the content.",
+        label: "Keep scrolling",
+      },
     },
   };
 
+  const stepButtons = Array.from(document.querySelectorAll(".mock-step"));
+  const shot = document.querySelector(".mock-shot");
   const badge = document.querySelector(".mock-heading span");
   const headingTitle = document.querySelector(".mock-step-title");
   const titleInput = document.querySelector(".mock-title-input");
   const descInput = document.querySelector(".mock-desc-input");
   const overlayText = document.querySelector(".ov-text");
 
-  function selectStep(step) {
-    const data = STEPS[step];
+  let currentLang = safeGet(LANG_KEY) === "en" ? "en" : "zh";
+  let currentStep = 1;
+
+  function renderStep(step) {
+    const data = STEPS[step] && STEPS[step][currentLang];
     if (!data) return;
-    steps.forEach((btn) => {
+    currentStep = step;
+    stepButtons.forEach((btn) => {
       const active = btn.dataset.step === String(step);
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
-    shot.dataset.step = String(step);
-    if (badge) badge.textContent = `步骤 ${step}`;
+    if (shot) shot.dataset.step = String(step);
+    if (badge) badge.textContent = currentLang === "en" ? `Step ${step}` : `步骤 ${step}`;
     if (headingTitle) headingTitle.textContent = data.title;
     if (titleInput) titleInput.textContent = data.title;
     if (descInput) descInput.textContent = data.desc;
     if (overlayText) overlayText.textContent = data.label;
   }
 
-  steps.forEach((btn) => {
+  stepButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const step = Number(btn.dataset.step);
-      if (step) selectStep(step);
+      if (step) renderStep(step);
     });
   });
+
+  /* ---------------- 界面文案（中 / 英） ---------------- */
+  const UI = {
+    zh: {
+      title: "StepLens — 把每一次操作，变成清晰的分步文档",
+      desc: "StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先，桌面端与 Android 预览版已发布。",
+      brandAria: "StepLens 首页",
+      repoLabel: `GitHub 仓库：${REPO_URL}`,
+      switchLang: "切换语言",
+      langTitle: "切换中文 / English",
+      themeToDark: "切换深色主题",
+      themeToLight: "切换浅色主题",
+      themeTitle: "切换浅色 / 深色主题",
+      starsLoading: "正在获取 GitHub Star 数…",
+      starsAria: "GitHub Star 数：",
+      starsUnavailable: "GitHub Star 数暂不可用",
+      starsError: "Star 数暂不可用（仓库可能为私有或网络受限）",
+      themeColor: "#2f6f7f",
+    },
+    en: {
+      title: "StepLens — Turn every interaction into a clear step-by-step guide",
+      desc: "StepLens quietly records clicks, shortcuts and scrolling while you work, highlights the control you used and writes the description. Export to HTML, Markdown, Word or PDF. Local-first, with desktop and Android preview builds.",
+      brandAria: "StepLens home",
+      repoLabel: `GitHub repository: ${REPO_URL}`,
+      switchLang: "Switch language",
+      langTitle: "Switch 中文 / English",
+      themeToDark: "Switch to dark theme",
+      themeToLight: "Switch to light theme",
+      themeTitle: "Toggle light / dark theme",
+      starsLoading: "Loading GitHub stars…",
+      starsAria: "GitHub stars: ",
+      starsUnavailable: "GitHub stars unavailable",
+      starsError: "Stars unavailable (repository may be private or network blocked)",
+      themeColor: "#0b1013",
+    },
+  };
+
+  // 静态文案字典：中文原文（空白归一化后的整节点文本） -> English
+  const EN_TEXT = {
+    "把每一次操作，": "Turn every interaction,",
+    "变成清晰的分步文档": "into a clear step-by-step guide",
+    "预览版": "Preview",
+    "下载": "Download",
+    "正常操作软件时安静记录点击、快捷键与滚动，自动圈出被点中的控件并生成说明文字。":
+      "Quietly records clicks, shortcuts and scrolling while you work, highlighting the control you used and writing the description.",
+    "Rust 本地优先，文档与截图留在本机，可导出 HTML、Markdown、Word 与 PDF。":
+      "Local-first Rust core: documents and screenshots stay on your machine. Export to HTML, Markdown, Word or PDF.",
+    "下载 · x64 安装包": "Download · x64 installer",
+    "免安装 · 直接运行": "Portable · no install",
+    "Windows 便携版": "Windows portable",
+    "预览版 · release 签名": "Preview · release-signed",
+    "下载 · release 签名": "Download · release-signed",
+    "Release 说明": "Release notes",
+    "更新日志": "Changelog",
+    "README · macOS 源码构建": "README · build for macOS",
+    "看看它长什么样": "See it in action",
+    "开始录制后主窗口安静收起，只保留置顶悬浮窗（状态 + 停止）。停止后回到编辑器：自动圈选控件、合并连续滚动，并生成标题与说明。":
+      "Start recording and the main window tucks away, leaving only a floating status/stop bar. When you stop, you are back in the editor: controls are highlighted automatically, rapid scrolls merge into one step, and titles and descriptions are generated.",
+    "如何导出月度报表 — StepLens": "How to export monthly reports — StepLens",
+    "如何导出月度报表": "How to export monthly reports",
+    "4 步": "4 steps",
+    "1 点击「导出」": "1 Click “Export”",
+    "2 选择报表周期": "2 Choose report period",
+    "3 按下 Ctrl+S": "3 Press Ctrl+S",
+    "4 滚动页面": "4 Scroll the page",
+    "在右上角工具栏找到导出按钮。": "Find the Export button in the top-right toolbar.",
+    "在弹窗中选择本月报表。": "Choose this month's report in the dialog.",
+    "使用快捷键保存当前文档。": "Save the current document with a shortcut.",
+    "向下滚动查看其余内容。": "Scroll down to see the rest of the content.",
+    "自动圈选 · 本地优先": "Auto highlight · Local-first",
+    "标注来自控件外框；文档与截图保存在本机，不经过云端。":
+      "Highlights come from control bounds; documents and screenshots stay on this device.",
+    "步骤 1": "Step 1",
+    "点击「导出」": "Click “Export”",
+    "框选": "Box",
+    "打码": "Redact",
+    "文字": "Text",
+    "导出": "Export",
+    "月度报表": "Monthly report",
+    "注意这里": "Look here",
+    "步骤标题": "Step title",
+    "说明文字": "Description",
+    "分步文档助手": "Step-by-step docs",
+    "录制你的操作，": "Record your actions,",
+    "自动成文": "we write the guide",
+    "边操作边截图，自动圈选并生成步骤。":
+      "Captures as you work, highlights controls and turns them into steps.",
+    "手动录制": "Manual recording",
+    "自己操作，边录边截图": "Work as usual, we capture",
+    "4 步 · Numbers · 刚刚": "4 steps · Numbers · just now",
+    "文档": "Docs",
+    "设置": "Settings",
+    "点击左侧步骤，切换查看每一步在编辑器里的状态":
+      "Click a step on the left to preview it in the editor",
+    "安静，但把每一步都做好": "Quiet, yet thorough at every step",
+    "不打扰你的操作，也不把文档传到任何地方。以下是它真正会做的事。":
+      "It stays out of your way and never uploads your documents. Here is what it actually does.",
+    "自动圈选": "Auto highlight",
+    "点到哪里，就圈到哪里": "Highlight exactly what you click",
+    "点击、双击、右键、快捷键与滚动都会被记录；圈选来自系统无障碍树 / UI Automation 的控件外框，圆心落在被点中的控件上。 遇到容器级控件会退回固定小圆，编辑器里可用滑杆调整大小。":
+      "Clicks, double-clicks, right-clicks, shortcuts and scrolling are all captured. Highlights use the control bounds from the accessibility tree / UI Automation, centered on the clicked control. Oversized container controls fall back to a small fixed circle, adjustable with a slider in the editor.",
+    "自动椭圆": "Auto ellipse",
+    "可调大小": "Resizable",
+    "圆形 / 方形": "Circle / square",
+    "连续滚动合并": "Coalesced scrolling",
+    "多格式导出": "Multi-format export",
+    "一份内容，四种交付": "One story, four formats",
+    "同一份步骤、说明与叠加标注，可导出 HTML 分享页、Markdown、Word（.docx）或 PDF；截图上的圈选、打码与文字会一并合成， 截图同时复制到所选目录的":
+      "The same steps, descriptions and overlays export to an HTML page, Markdown, Word (.docx) or PDF; highlights, redactions and text are baked into the screenshots, and screenshots are copied to the",
+    "文件夹。": "folder in your chosen directory.",
+    "编辑与标注": "Editing & markup",
+    "该强调的强调，该隐藏的隐藏": "Emphasize what matters, hide what doesn't",
+    "手动框选、打码遮挡、可拖动文字标注，修改后自动保存；步骤可拖拽排序、隐藏或删除，隐藏的步骤不会出现在导出里。":
+      "Manual boxes, redactions and draggable text callouts save automatically. Drag to reorder steps, hide or delete them—hidden steps never appear in exports.",
+    "框选标注": "Box callout",
+    "打码遮挡": "Redact",
+    "文字标注": "Text callout",
+    "清除标注": "Clear marks",
+    "AI 文案": "AI copy",
+    "标题与说明，也可以交给 AI": "Let AI polish titles and descriptions",
+    "支持可配置的 OpenAI 兼容接口（默认 DeepSeek）：可「优化全文」覆盖文档标题与全部文案，或「在原基础上优化」保留原意润色； 未启用或调用失败时回退本地规则文案，不中断。":
+      "Works with any configurable OpenAI-compatible API (DeepSeek by default). Choose “Rewrite all” to replace the document title and every description, or “Refine” to polish while keeping the original meaning. If disabled or the request fails, it falls back to local rule-based copy without interrupting you.",
+    "本地优先": "Local-first",
+    "你的操作，只留在你的电脑": "Your work stays on your machine",
+    "文档就是本地的一个文件夹：": "A document is just a local folder: ",
+    "加": "plus",
+    "截图目录。Rust 共享核心，录制、脱敏、编排与导出都在本机完成，整个目录可以直接迁移；只有你主动启用 AI 文案时才会请求所配置的接口。":
+      "screenshots. The shared Rust core handles recording, redaction, editing and export locally, and the whole folder is portable. Only when you enable AI copy does it call the configured endpoint.",
+    "0 云端": "0 cloud",
+    "默认无需联网": "Offline by default",
+    "轻量低内存": "Lightweight",
+    "桌面 + 移动": "Desktop + mobile",
+    "录完在电脑，查看在手机": "Record on desktop, review on mobile",
+    "Android 预览版可浏览、编辑示例文档并体验导出界面，支持无障碍、Shizuku、Root、悬浮窗四项权限的真实状态检测与首次启动引导； 屏幕录制与真实文件导出暂未接入移动端。":
+      "The Android preview lets you browse and edit sample documents and try the export flow, with real status checks and first-launch guidance for Accessibility, Shizuku, Root and Overlay permissions. Screen recording and real file export are not yet available on mobile.",
+    "无障碍服务": "Accessibility",
+    "悬浮窗": "Overlay",
+    "AI 自动生成 · Windows 预览": "AI auto-generate · Windows preview",
+    "描述需求，自动完成并成文": "Describe the tutorial, let it run and write",
+    "在首页切到「AI 自动生成」，描述教程需求，由 LLM 规划受约束的操作计划；确认后在 Windows 上真实执行并逐步截图成文。 下载、启动程序等高风险动作会标注，需要先配置 AI Key；macOS 暂不支持自动执行。":
+      "Switch to AI Generate on the home screen and describe the tutorial. The LLM plans a constrained action sequence; after you confirm, it actually runs on Windows and captures each step into a document. Risky actions like downloads or launching apps are flagged. Requires an AI key; not supported on macOS yet.",
+    "规划 → 确认 → 执行": "Plan → Confirm → Run",
+    "高风险标注": "Risky actions flagged",
+    "需 API Key": "API key required",
+    "使用流程": "Workflow",
+    "录制、编辑、导出": "Record, edit, export",
+    "点击「开始录制」后主窗口收起，悬浮窗显示录制状态与停止按钮；停止后回到编辑器调整标题、说明与标注，选好格式一键导出。":
+      "Press Start recording and the main window tucks away; a floating bar shows status and Stop. After stopping, adjust titles, descriptions and callouts in the editor, then pick a format and export.",
+    "开始录制，正常操作": "Start recording and work normally",
+    "回到编辑器打磨细节": "Polish details in the editor",
+    "选择格式，一键导出": "Pick a format and export",
+    "现在，就把操作变成文档": "Turn your actions into docs now",
+    "1.0.0-preview.2 预览版 · 0.1.0–0.9.0 为测试版 · Windows / macOS 桌面端与 Android 预览版":
+      "1.0.0-preview.2 Preview · 0.1.0–0.9.0 were test builds · Desktop for Windows / macOS and Android preview",
+    "查看完整 Release 说明": "View full release notes",
+    "GitHub 源码与 README": "GitHub source & README",
+    "© 2026 StepLens · 本地优先": "© 2026 StepLens · Local-first",
+    "1.0.0-preview.2 预览版": "1.0.0-preview.2 Preview",
+  };
+
+  // 收集文本节点，保留原始中文以便来回切换。
+  const textEntries = [];
+  const pageRoot = document.querySelector(".page");
+  const EXCLUDE_SELECTOR =
+    ".repo-stars, .mock-heading span, .mock-step-title, .mock-title-input, .mock-desc-input, .ov-text";
+  if (pageRoot) {
+    const walker = document.createTreeWalker(pageRoot, NodeFilter.SHOW_TEXT, null);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const raw = node.nodeValue || "";
+      const key = raw.replace(/\s+/g, " ").trim();
+      if (!key) continue;
+      const parent = node.parentElement;
+      if (parent && parent.closest(EXCLUDE_SELECTOR)) continue;
+      const leading = raw.match(/^\s*/)[0];
+      const trailing = raw.match(/\s*$/)[0];
+      textEntries.push({ node, key, raw, leading, trailing });
+    }
+  }
+
+  function applyText(lang) {
+    textEntries.forEach(({ node, key, raw, leading, trailing }) => {
+      if (lang === "en" && Object.prototype.hasOwnProperty.call(EN_TEXT, key)) {
+        node.nodeValue = `${leading}${EN_TEXT[key]}${trailing}`;
+      } else {
+        node.nodeValue = raw;
+      }
+    });
+  }
+
+  /* ---------------- 主题切换 ---------------- */
+  let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const themeToggle = document.getElementById("themeToggle");
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+  function updateThemeUi() {
+    const ui = UI[currentLang];
+    if (themeMeta) themeMeta.setAttribute("content", ui.themeColor);
+    if (themeToggle) {
+      themeToggle.title = ui.themeTitle;
+      themeToggle.setAttribute("aria-label", currentTheme === "dark" ? ui.themeToLight : ui.themeToDark);
+      themeToggle.setAttribute("aria-pressed", String(currentTheme === "dark"));
+    }
+  }
+
+  function applyTheme(theme) {
+    currentTheme = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = currentTheme;
+    safeSet(THEME_KEY, currentTheme);
+    updateThemeUi();
+  }
+
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      applyTheme(currentTheme === "dark" ? "light" : "dark");
+    });
+  }
+
+  /* ---------------- GitHub Star 数 ---------------- */
+  const repoLink = document.getElementById("repoLink");
+  const repoStars = document.getElementById("repoStars");
+  const repoStarsCount = document.getElementById("repoStarsCount");
+  let starState = { status: "loading", count: null };
+
+  const formatStars = (n) => {
+    if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+    return String(n);
+  };
+
+  function updateRepoUi() {
+    const ui = UI[currentLang];
+    if (repoLink) {
+      repoLink.title = REPO_URL;
+      repoLink.setAttribute("aria-label", ui.repoLabel);
+    }
+    if (!repoStars || !repoStarsCount) return;
+    if (starState.status === "ok") {
+      const text = formatStars(starState.count);
+      repoStarsCount.textContent = text;
+      repoStars.classList.remove("unavailable");
+      repoStars.title = `${ui.starsAria}${starState.count}`;
+      repoStars.setAttribute("aria-label", `${ui.starsAria}${starState.count}`);
+    } else if (starState.status === "loading") {
+      repoStarsCount.textContent = "…";
+      repoStars.classList.remove("unavailable");
+      repoStars.title = ui.starsLoading;
+      repoStars.setAttribute("aria-label", ui.starsLoading);
+    } else {
+      repoStarsCount.textContent = "—";
+      repoStars.classList.add("unavailable");
+      repoStars.title = ui.starsError;
+      repoStars.setAttribute("aria-label", ui.starsUnavailable);
+    }
+  }
+
+  async function loadStars() {
+    try {
+      const cached = JSON.parse(safeGet(STARS_KEY) || "null");
+      if (
+        cached &&
+        typeof cached.count === "number" &&
+        typeof cached.ts === "number" &&
+        Date.now() - cached.ts < STARS_TTL
+      ) {
+        starState = { status: "ok", count: cached.count };
+        updateRepoUi();
+        return;
+      }
+    } catch (e) {
+      /* ignore cache parse errors */
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}`, {
+        headers: { Accept: "application/vnd.github+json" },
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (typeof data.stargazers_count !== "number") throw new Error("invalid payload");
+      starState = { status: "ok", count: data.stargazers_count };
+      safeSet(STARS_KEY, JSON.stringify({ count: data.stargazers_count, ts: Date.now() }));
+    } catch (e) {
+      starState = { status: "error", count: null };
+    } finally {
+      clearTimeout(timeout);
+      updateRepoUi();
+    }
+  }
+
+  /* ---------------- 语言切换 ---------------- */
+  const langToggle = document.getElementById("langToggle");
+  const langOpts = Array.from(document.querySelectorAll(".lang-opt"));
+  const brandLink = document.querySelector(".brand");
+  const metaDesc = document.querySelector('meta[name="description"]');
+
+  function applyLanguage(lang) {
+    currentLang = lang === "en" ? "en" : "zh";
+    safeSet(LANG_KEY, currentLang);
+    document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+    const ui = UI[currentLang];
+    document.title = ui.title;
+    if (metaDesc) metaDesc.setAttribute("content", ui.desc);
+    if (brandLink) brandLink.setAttribute("aria-label", ui.brandAria);
+    if (langToggle) {
+      langToggle.setAttribute("aria-label", ui.switchLang);
+      langToggle.title = ui.langTitle;
+    }
+    langOpts.forEach((el) => el.classList.toggle("on", el.dataset.lang === currentLang));
+    applyText(currentLang);
+    renderStep(currentStep);
+    updateThemeUi();
+    updateRepoUi();
+  }
+
+  if (langToggle) {
+    langToggle.addEventListener("click", () => {
+      applyLanguage(currentLang === "zh" ? "en" : "zh");
+    });
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  applyText(currentLang);
+  renderStep(1);
+  applyTheme(currentTheme);
+  applyLanguage(currentLang);
+  loadStars();
 })();
