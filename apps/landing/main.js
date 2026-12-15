@@ -255,7 +255,7 @@
     "便携版": "Portable",
     "推荐": "Recommended",
     "免安装": "No install",
-    "从源码构建": "Build from source",
+    "预览版 · DMG · arm64": "Preview · DMG · arm64",
     "免安装 · 直接运行": "Portable · no install",
     "Windows 便携版": "Windows portable",
     "预览版 · release 签名": "Preview · release-signed",
