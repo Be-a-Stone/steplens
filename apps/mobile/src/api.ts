@@ -104,7 +104,7 @@ const PLACEHOLDER_SHOT =
     `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
       <rect width="800" height="450" fill="#eceff3"/>
       <rect x="0" y="0" width="800" height="64" fill="#ffffff"/>
-      <circle cx="26" cy="32" r="7" fill="#e8452c"/>
+      <circle cx="26" cy="32" r="7" fill="#2b9c8b"/>
       <rect x="44" y="26" width="120" height="12" rx="6" fill="#c9d0da"/>
       <rect x="40" y="96" width="500" height="24" rx="6" fill="#d9dee6"/>
       <rect x="40" y="136" width="360" height="16" rx="6" fill="#e4e8ee"/>

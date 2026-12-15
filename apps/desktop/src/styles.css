@@ -15,11 +15,11 @@
   --line: #e4e9f0;
   --line-strong: #d3dae4;
 
-  --accent: #e8452c;
-  --accent-2: #ff7a59;
+  --accent: #1b7568;
+  --accent-2: #238a7c;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(232, 69, 44, 0.1);
-  --accent-ring: rgba(232, 69, 44, 0.35);
+  --accent-soft: rgba(27, 117, 104, 0.1);
+  --accent-ring: rgba(27, 117, 104, 0.35);
 
   --green: #1f9d55;
   --green-soft: #eaf8f0;
@@ -29,8 +29,8 @@
   --amber-border: #f0dfbe;
   --red: #c0362c;
   --red-soft: #fdecea;
-  --blue: #2f6fed;
-  --blue-soft: #eaf1ff;
+  --blue: #2f72a8;
+  --blue-soft: #e8f1fa;
 
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
   --shadow-md: 0 6px 20px rgba(16, 24, 40, 0.1);
@@ -52,11 +52,11 @@
   --line: #272e38;
   --line-strong: #37404c;
 
-  --accent: #ff5a3c;
-  --accent-2: #ff7a59;
+  --accent: #2b9c8b;
+  --accent-2: #2fa391;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(255, 90, 60, 0.14);
-  --accent-ring: rgba(255, 90, 60, 0.45);
+  --accent-soft: rgba(43, 156, 139, 0.16);
+  --accent-ring: rgba(43, 156, 139, 0.45);
 
   --green: #3ecf8e;
   --green-soft: rgba(62, 207, 142, 0.12);
@@ -66,8 +66,8 @@
   --amber-border: rgba(224, 166, 64, 0.32);
   --red: #ff6b5c;
   --red-soft: rgba(255, 107, 92, 0.12);
-  --blue: #5b8def;
-  --blue-soft: rgba(91, 141, 239, 0.16);
+  --blue: #5b9bd5;
+  --blue-soft: rgba(91, 155, 213, 0.18);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -216,7 +216,7 @@ svg {
   background: linear-gradient(180deg, var(--accent-2), var(--accent));
   border-color: transparent;
   color: var(--accent-ink);
-  box-shadow: 0 2px 10px rgba(232, 69, 44, 0.3);
+  box-shadow: 0 2px 10px rgba(27, 117, 104, 0.3);
 }
 .btn.primary:hover {
   filter: brightness(1.05);
@@ -385,7 +385,7 @@ svg {
   display: inline-flex;
   line-height: 0;
   border-radius: 14px;
-  box-shadow: 0 10px 24px rgba(232, 69, 44, 0.24);
+  box-shadow: 0 10px 24px rgba(27, 117, 104, 0.24);
 }
 .brand-kicker {
   font-size: 11.5px;
@@ -617,7 +617,7 @@ svg {
   left: 10px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(232, 69, 44, 0.92);
+  background: rgba(27, 117, 104, 0.92);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -1863,7 +1863,7 @@ svg {
   margin-bottom: 6px;
   border-radius: 18px;
   line-height: 0;
-  box-shadow: 0 14px 36px rgba(232, 69, 44, 0.28);
+  box-shadow: 0 14px 36px rgba(27, 117, 104, 0.28);
 }
 .hero h1 {
   margin: 0;
