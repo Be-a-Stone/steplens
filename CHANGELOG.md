@@ -7,6 +7,11 @@
 - **测试版（0.x.y）**：`0.1.0` – `0.9.0`。从零到一的功能探索与验证阶段（记录与编辑、圈选/打码/文字标注、HTML/Markdown/Word/PDF 导出、移动端工程、Android 权限与启动引导）。
 - **预览版（1.0.0-preview.N）**：自 `1.0.0-preview.1` 起。桌面端与移动端核心流程均已实现，功能范围达到预览标准；预览期以 `1.0.0-preview.N` 递增，稳定后去掉预发布后缀发布正式版 `1.0.0`。
 
+## [未发布]
+
+### 变更
+- **开源协议改为 MIT**：新增根目录 `LICENSE`（Copyright © 2026 Stone-People-Like），同步 Rust workspace `Cargo.toml`、桌面端与移动端 `package.json` 的 license 字段及 README License 段落。
+
 ## [1.0.0-preview.3] - 2026-12-15
 
 ### 新增

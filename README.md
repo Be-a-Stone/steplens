@@ -162,7 +162,7 @@ cd apps/desktop && npm run package:win
 
 ## License
 
-私有项目，未授权。
+本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 Stone-People-Like。
 
 ## 内部简称
 
