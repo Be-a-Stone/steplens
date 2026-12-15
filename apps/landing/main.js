@@ -360,12 +360,12 @@
     "回到编辑器打磨细节": "Polish details in the editor",
     "选择格式，一键导出": "Pick a format and export",
     "现在，就把操作变成文档": "Turn your actions into docs now",
-    "1.0.0-preview.4 预览版 · 0.1.0–0.9.0 为测试版 · Windows / macOS 桌面端与 Android 预览版":
-      "1.0.0-preview.4 Preview · 0.1.0–0.9.0 were test builds · Desktop for Windows / macOS and Android preview",
+    "1.0.0-preview.5 预览版 · 0.1.0–0.9.0 为测试版 · Windows / macOS 桌面端与 Android 预览版":
+      "1.0.0-preview.5 Preview · 0.1.0–0.9.0 were test builds · Desktop for Windows / macOS and Android preview",
     "查看完整 Release 说明": "View full release notes",
     "GitHub 源码与 README": "GitHub source & README",
     "© 2026 StepLens · 本地优先": "© 2026 StepLens · Local-first",
-    "1.0.0-preview.4 预览版": "1.0.0-preview.4 Preview",
+    "1.0.0-preview.5 预览版": "1.0.0-preview.5 Preview",
     "在真实操作中，自动产出图文并茂的分步文档。":
       "Turn real work into clear, illustrated step-by-step guides.",
     "产品": "Product",
