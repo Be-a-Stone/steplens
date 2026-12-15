@@ -150,6 +150,11 @@ export default function Home({
   };
 
   const recent = projects.slice(0, 6);
+  const todayLabel = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date());
 
   // AI 自动生成：先用 LLM 生成计划，再由用户确认后执行。
   const handleAuto = async (text: string) => {
@@ -245,6 +250,16 @@ export default function Home({
         />
 
         <main className="home-main">
+          <header className="work-topbar">
+            <div className="breadcrumb">
+              <Icon name={showSettings ? "settings" : "doc"} size={15} />
+              <span>StepLens</span>
+              <span className="breadcrumb-slash">/</span>
+              <strong>{showSettings ? "设置" : "全部文档"}</strong>
+            </div>
+            <span className="topbar-date">{todayLabel} · 本地优先</span>
+          </header>
+          <div className="home-main-scroll">
           {showSettings ? (
             <SettingsPanel
               category={settingsCategory}
@@ -255,7 +270,7 @@ export default function Home({
             <div className="home-center">
             <section className="hero">
               <span className="hero-mark">
-                <Logo size={56} />
+                <Logo size={52} />
               </span>
               <h1>
                 {mode === "manual" ? "录制你的操作，自动成文" : "描述需求，AI 自动生成教程"}
@@ -453,6 +468,7 @@ export default function Home({
             )}
             </div>
           )}
+          </div>
         </main>
       </div>
 

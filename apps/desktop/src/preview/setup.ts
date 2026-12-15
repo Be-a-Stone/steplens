@@ -16,12 +16,13 @@ const PLACEHOLDER_SHOT =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
-      <rect width="800" height="450" fill="#eceff3"/>
-      <rect x="40" y="30" width="720" height="60" rx="10" fill="#ffffff" stroke="#d9dee6"/>
-      <rect x="40" y="120" width="460" height="24" rx="6" fill="#d9dee6"/>
-      <rect x="40" y="160" width="360" height="16" rx="6" fill="#e4e8ee"/>
-      <rect x="40" y="220" width="720" height="180" rx="12" fill="#ffffff" stroke="#d9dee6"/>
-      <text x="400" y="320" font-family="Segoe UI, sans-serif" font-size="22" fill="#9aa3b0" text-anchor="middle">预览截图占位</text>
+      <rect width="800" height="450" fill="#eceee9"/>
+      <rect x="40" y="30" width="720" height="60" rx="6" fill="#ffffff" stroke="#d5dad2"/>
+      <rect x="640" y="42" width="96" height="36" rx="5" fill="#1b7568"/>
+      <rect x="40" y="120" width="460" height="24" rx="4" fill="#d3dad1"/>
+      <rect x="40" y="160" width="360" height="16" rx="4" fill="#e0e5de"/>
+      <rect x="40" y="220" width="720" height="180" rx="6" fill="#ffffff" stroke="#d5dad2"/>
+      <text x="400" y="320" font-family="Segoe UI, sans-serif" font-size="22" fill="#7f8c83" text-anchor="middle">预览截图占位</text>
     </svg>`,
   );
 

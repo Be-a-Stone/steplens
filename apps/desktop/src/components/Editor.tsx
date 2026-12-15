@@ -503,78 +503,6 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
             </div>
             <span className="spacer" />
 
-            {activeStep && (
-              <>
-                <div className="tool-group">
-                  <button
-                    className={`tool ${tool === "select" ? "on" : ""}`}
-                    title="选择"
-                    onClick={() => setTool("select")}
-                  >
-                    <Icon name="cursor" size={15} />
-                  </button>
-                  <button
-                    className={`tool ${tool === "annotate" ? "on" : ""}`}
-                    title="框选标注"
-                    onClick={() => setTool("annotate")}
-                    disabled={!activeStep.shot}
-                  >
-                    <Icon name="crop" size={15} />
-                    框选
-                  </button>
-                  <button
-                    className={`tool ${tool === "redact" ? "on" : ""}`}
-                    title="打码遮挡"
-                    onClick={() => setTool("redact")}
-                    disabled={!activeStep.shot}
-                  >
-                    <Icon name="blur" size={15} />
-                    打码
-                  </button>
-                  <button
-                    className={`tool ${tool === "text" ? "on" : ""}`}
-                    title="添加文字标注"
-                    onClick={() => setTool("text")}
-                    disabled={!activeStep.shot}
-                  >
-                    <Icon name="text" size={15} />
-                    文字
-                  </button>
-                </div>
-
-                <div className="tool-group">
-                  <button
-                    className="tool icon-only"
-                    title={activeStep.hidden ? "取消隐藏" : "隐藏此步"}
-                    onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
-                  >
-                    <Icon name="eyeOff" size={15} />
-                  </button>
-                  <button
-                    className="tool icon-only"
-                    title="上移"
-                    onClick={() => reorder(activeStep.id, -1)}
-                  >
-                    <Icon name="chevronUp" size={15} />
-                  </button>
-                  <button
-                    className="tool icon-only"
-                    title="下移"
-                    onClick={() => reorder(activeStep.id, 1)}
-                  >
-                    <Icon name="chevronDown" size={15} />
-                  </button>
-                  <button
-                    className="tool icon-only danger"
-                    title="删除此步"
-                    onClick={() => removeStep(activeStep.id)}
-                  >
-                    <Icon name="trash" size={15} />
-                  </button>
-                </div>
-              </>
-            )}
-
             <button className="tool ai-tool" onClick={() => setAiDialog(true)} disabled={aiBusy}>
               <Icon name="sparkles" size={15} />
               {aiBusy ? "优化中…" : "AI 优化"}
@@ -584,6 +512,78 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
               导出
             </button>
           </div>
+
+          {activeStep && (
+            <div className="canvas-toolbar">
+              <div className="tool-group">
+                <button
+                  className={`tool ${tool === "select" ? "on" : ""}`}
+                  title="选择"
+                  onClick={() => setTool("select")}
+                >
+                  <Icon name="cursor" size={15} />
+                </button>
+                <button
+                  className={`tool ${tool === "annotate" ? "on" : ""}`}
+                  title="框选标注"
+                  onClick={() => setTool("annotate")}
+                  disabled={!activeStep.shot}
+                >
+                  <Icon name="crop" size={15} />
+                  框选
+                </button>
+                <button
+                  className={`tool ${tool === "redact" ? "on" : ""}`}
+                  title="打码遮挡"
+                  onClick={() => setTool("redact")}
+                  disabled={!activeStep.shot}
+                >
+                  <Icon name="blur" size={15} />
+                  打码
+                </button>
+                <button
+                  className={`tool ${tool === "text" ? "on" : ""}`}
+                  title="添加文字标注"
+                  onClick={() => setTool("text")}
+                  disabled={!activeStep.shot}
+                >
+                  <Icon name="text" size={15} />
+                  文字
+                </button>
+              </div>
+
+              <div className="tool-group">
+                <button
+                  className="tool icon-only"
+                  title={activeStep.hidden ? "取消隐藏" : "隐藏此步"}
+                  onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
+                >
+                  <Icon name="eyeOff" size={15} />
+                </button>
+                <button
+                  className="tool icon-only"
+                  title="上移"
+                  onClick={() => reorder(activeStep.id, -1)}
+                >
+                  <Icon name="chevronUp" size={15} />
+                </button>
+                <button
+                  className="tool icon-only"
+                  title="下移"
+                  onClick={() => reorder(activeStep.id, 1)}
+                >
+                  <Icon name="chevronDown" size={15} />
+                </button>
+                <button
+                  className="tool icon-only danger"
+                  title="删除此步"
+                  onClick={() => removeStep(activeStep.id)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="canvas-scroll">
             {activeStep ? (
@@ -605,8 +605,23 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
             )}
           </div>
 
-          {activeStep && (
-            <div className="detail">
+        </section>
+
+        {/* 右侧详情栏 */}
+        <aside className="detail">
+          <div className="detail-head">
+            <span className="detail-index">
+              <span className="tiny-card-icon" />
+              <strong>步骤详情</strong>
+            </span>
+            {activeStep && (
+              <span className="detail-number">
+                {String(activeIdx).padStart(2, "0")} / {String(doc.steps.length).padStart(2, "0")}
+              </span>
+            )}
+          </div>
+          {activeStep ? (
+            <div className="detail-scroll" key={activeStep.id}>
               <div className="detail-fields">
                 <div className="field">
                   <label>步骤标题</label>
@@ -715,8 +730,12 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                 )}
               </div>
             </div>
+          ) : (
+            <div className="detail-scroll detail-empty">
+              选择左侧的一个步骤，查看并编辑它的标题、说明与标注。
+            </div>
           )}
-        </section>
+        </aside>
       </div>
 
       {aiDialog && (
