@@ -135,7 +135,6 @@ export default function App() {
       ) : (
         <HomeScreen
           projects={projects}
-          settings={settings}
           onOpen={(id) => setRoute({ name: "editor", id })}
           onCreate={create}
           onDelete={remove}

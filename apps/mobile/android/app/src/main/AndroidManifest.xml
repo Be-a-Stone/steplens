@@ -48,9 +48,11 @@
         </provider>
     </application>
 
-    <!-- 用于检测 Shizuku 是否已安装（仅查询该包） -->
+    <!-- 用于检测 Shizuku / 微信 / QQ 是否已安装（仅查询这些包） -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.tencent.mobileqq" />
     </queries>
 
     <!-- Permissions -->

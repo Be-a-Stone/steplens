@@ -9,6 +9,12 @@ import {
 } from "../api";
 import ShotCanvas, { type Tool } from "./ShotCanvas";
 import Icon from "./Icon";
+import {
+  SHARE_TARGET_LABEL,
+  buildShareText,
+  shareDocument,
+  type ShareTarget,
+} from "../share";
 
 type Props = {
   id: string;
@@ -42,6 +48,8 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>("html");
   const [exportBusy, setExportBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [sharing, setSharing] = useState<ShareTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
@@ -216,6 +224,35 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
     }
   };
 
+  const handleShare = async (target: ShareTarget) => {
+    if (!doc || sharing) return;
+    setSharing(target);
+    try {
+      const res = await shareDocument(doc, target);
+      const label = SHARE_TARGET_LABEL[target];
+      if (res.status === "shared") {
+        toast("分享完成");
+        setShareOpen(false);
+      } else if (res.status === "started" || res.status === "copied") {
+        toast(
+          res.message ||
+            (res.status === "copied" ? "已复制文档内容" : `已调起${label}，请在应用内完成发送`),
+        );
+        setShareOpen(false);
+      } else if (res.status === "cancelled") {
+        toast("已取消分享");
+      } else if (res.status === "not_installed") {
+        toast(res.message || `未检测到${label}，请先安装，或改用系统分享`);
+      } else if (res.status === "unsupported") {
+        toast(res.message || "当前环境不支持系统分享");
+      } else {
+        toast(`分享失败：${res.message || "请稍后重试"}`);
+      }
+    } finally {
+      setSharing(null);
+    }
+  };
+
   if (!doc) {
     return (
       <div className="screen editor-screen">
@@ -253,6 +290,15 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
             {visibleCount} 步{activeStep ? ` · 第 ${activeIdx} 步` : ""}
           </small>
         </div>
+        <button
+          className="icon-btn share-entry"
+          aria-label="快速发送"
+          title="快速发送"
+          onClick={() => setShareOpen(true)}
+          disabled={sharing !== null}
+        >
+          <Icon name="share" size={18} />
+        </button>
         <button className="btn small primary with-icon" onClick={() => setExportOpen(true)}>
           <Icon name="export" size={15} />
           导出
@@ -493,6 +539,96 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
         )}
       </div>
 
+      {shareOpen && (
+        <div
+          className="sheet-back"
+          onClick={() => {
+            if (!sharing) setShareOpen(false);
+          }}
+        >
+          <div
+            className="sheet share-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="快速发送"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sheet-head">
+              <span className="modal-icon">
+                <Icon name="share" size={18} />
+              </span>
+              <div>
+                <h3>快速发送</h3>
+                <p>将当前文档内容以文本发送到已安装的聊天应用。</p>
+              </div>
+            </div>
+
+            <div className="share-preview">
+              <span className="share-preview-label">将发送</span>
+              <b>{doc.title || "未命名文档"}</b>
+              <small>
+                {visibleCount} 步 · {buildShareText(doc).length} 字
+              </small>
+            </div>
+
+            <div className="share-targets">
+              <button
+                className="share-target"
+                onClick={() => handleShare("wechat")}
+                disabled={sharing !== null}
+              >
+                <span className="share-target-icon wechat">微</span>
+                <span className="share-target-main">
+                  <b>{sharing === "wechat" ? "正在调起微信…" : "微信"}</b>
+                  <small>发送给好友或群聊</small>
+                </span>
+                <Icon name="chevronRight" size={16} />
+              </button>
+              <button
+                className="share-target"
+                onClick={() => handleShare("qq")}
+                disabled={sharing !== null}
+              >
+                <span className="share-target-icon qq">Q</span>
+                <span className="share-target-main">
+                  <b>{sharing === "qq" ? "正在调起 QQ…" : "QQ"}</b>
+                  <small>发送给好友或群聊</small>
+                </span>
+                <Icon name="chevronRight" size={16} />
+              </button>
+              <button
+                className="share-target"
+                onClick={() => handleShare("system")}
+                disabled={sharing !== null}
+              >
+                <span className="share-target-icon system">
+                  <Icon name="share" size={16} />
+                </span>
+                <span className="share-target-main">
+                  <b>{sharing === "system" ? "正在打开系统分享…" : "更多应用"}</b>
+                  <small>打开系统分享面板选择聊天工具</small>
+                </span>
+                <Icon name="chevronRight" size={16} />
+              </button>
+            </div>
+
+            <p className="share-hint">
+              微信、QQ 会直接调起对应应用；若未安装会提示改用系统分享。发送内容为文档标题与全部可见步骤文字。
+            </p>
+
+            <div className="sheet-foot">
+              <button
+                className="btn ghost"
+                onClick={() => setShareOpen(false)}
+                disabled={sharing !== null}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {textDialog && (
         <div className="sheet-back" onClick={() => setTextDialog(null)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="添加文字标注" onClick={(e) => e.stopPropagation()}>
@@ -541,7 +677,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
               </span>
               <div>
                 <h3>导出文档</h3>
-                <p>选择导出格式。移动端当前返回演示路径，后续接入系统文件与分享。</p>
+                <p>选择导出格式。移动端导出当前返回演示路径；需要立即发给同事可使用「快速发送」分享文档内容。</p>
               </div>
             </div>
             <div className="export-grid">

@@ -26,12 +26,12 @@ export type IconName =
   | "chevronRight"
   | "sparkles"
   | "export"
+  | "share"
   | "close"
   | "minus"
   | "square"
   | "text"
   | "folder"
-  | "keyboard"
   | "scroll"
   | "shield"
   | "guide";
@@ -166,6 +166,15 @@ function paths(name: IconName): ReactNode {
       );
     case "export":
       return <path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M5 21h14" />;
+    case "share":
+      return (
+        <>
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+        </>
+      );
     case "close":
       return <path d="M6 6l12 12M18 6 6 18" />;
     case "minus":
@@ -177,13 +186,6 @@ function paths(name: IconName): ReactNode {
     case "folder":
       return (
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      );
-    case "keyboard":
-      return (
-        <>
-          <rect x="2" y="6" width="20" height="12" rx="2" />
-          <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
-        </>
       );
     case "scroll":
       return (

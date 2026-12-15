@@ -102,14 +102,15 @@ const PLACEHOLDER_SHOT =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
-      <rect width="800" height="450" fill="#eceff3"/>
+      <rect width="800" height="450" fill="#eceee9"/>
       <rect x="0" y="0" width="800" height="64" fill="#ffffff"/>
-      <circle cx="26" cy="32" r="7" fill="#2b9c8b"/>
-      <rect x="44" y="26" width="120" height="12" rx="6" fill="#c9d0da"/>
-      <rect x="40" y="96" width="500" height="24" rx="6" fill="#d9dee6"/>
-      <rect x="40" y="136" width="360" height="16" rx="6" fill="#e4e8ee"/>
-      <rect x="40" y="196" width="720" height="196" rx="12" fill="#ffffff" stroke="#d9dee6"/>
-      <text x="400" y="300" font-family="Segoe UI, sans-serif" font-size="22" fill="#9aa3b0" text-anchor="middle">移动端示例截图</text>
+      <rect x="0" y="63" width="800" height="1" fill="#d5dad2"/>
+      <circle cx="26" cy="32" r="7" fill="#1b7568"/>
+      <rect x="44" y="26" width="120" height="12" rx="4" fill="#d5dad2"/>
+      <rect x="40" y="96" width="500" height="24" rx="4" fill="#d3dad1"/>
+      <rect x="40" y="136" width="360" height="16" rx="4" fill="#e0e5de"/>
+      <rect x="40" y="196" width="720" height="196" rx="5" fill="#ffffff" stroke="#d5dad2"/>
+      <text x="400" y="300" font-family="Segoe UI, sans-serif" font-size="22" fill="#5f6657" text-anchor="middle">移动端示例截图</text>
     </svg>`,
   );
 

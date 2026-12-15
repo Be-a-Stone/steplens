@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { relTime, type ProjectSummary, type Settings } from "../api";
+import { relTime, type ProjectSummary } from "../api";
 import Icon from "./Icon";
 import Logo from "./Logo";
 
 type Props = {
   projects: ProjectSummary[];
-  settings: Settings;
   onOpen: (id: string) => void;
   onCreate: (title?: string) => void;
   onDelete: (id: string) => void;
@@ -17,7 +16,7 @@ type Mode = "manual" | "auto";
 const MANUAL_SUGGESTIONS = ["如何导出月度报表", "新建客户并填写资料", "配置系统通知"];
 const AUTO_SUGGESTIONS = ["生成一个 Java 环境配置教程"];
 
-export default function HomeScreen({ projects, settings, onOpen, onCreate, onDelete, toast }: Props) {
+export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast }: Props) {
   const [mode, setMode] = useState<Mode>("manual");
   const [text, setText] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -140,7 +139,7 @@ export default function HomeScreen({ projects, settings, onOpen, onCreate, onDel
             </div>
           ) : (
             <div className="doc-list">
-              {projects.map((p) => (
+              {projects.map((p, idx) => (
                 <article key={p.id} className="doc-card">
                   <button
                     className="doc-open"
@@ -151,6 +150,7 @@ export default function HomeScreen({ projects, settings, onOpen, onCreate, onDel
                       <Icon name="image" size={20} />
                     </span>
                     <span className="doc-main">
+                      <span className="doc-index">{String(idx + 1).padStart(2, "0")}</span>
                       <span className="doc-title">{p.title || "未命名文档"}</span>
                       <span className="doc-meta">
                         <span>
@@ -204,10 +204,6 @@ export default function HomeScreen({ projects, settings, onOpen, onCreate, onDel
             </div>
           )}
         </section>
-
-        <p className="home-foot">
-          导出目录：<code>{settings.exportDir}</code>
-        </p>
       </div>
     </div>
   );
