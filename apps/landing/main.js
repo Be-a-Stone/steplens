@@ -346,6 +346,21 @@
     "GitHub 源码与 README": "GitHub source & README",
     "© 2026 StepLens · 本地优先": "© 2026 StepLens · Local-first",
     "1.0.0-preview.3 预览版": "1.0.0-preview.3 Preview",
+    "在真实操作中，自动产出图文并茂的分步文档。":
+      "Turn real work into clear, illustrated step-by-step guides.",
+    "产品": "Product",
+    "资源": "Resources",
+    "项目": "Project",
+    "功能特性": "Features",
+    "Windows 安装包": "Windows installer",
+    "GitHub 仓库": "GitHub repository",
+    "Release 说明": "Release notes",
+    "更新日志": "Changelog",
+    "README 文档": "README",
+    "源码与 Issue": "Source & issues",
+    "全部 Releases": "All releases",
+    "macOS 源码构建": "Build for macOS",
+    "回到顶部": "Back to top",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
