@@ -30,6 +30,64 @@
     window.addEventListener("scroll", updateNav, { passive: true });
   }
 
+  /* ---------------- 平台识别与 Hero 下载下拉 ---------------- */
+  function detectPlatform() {
+    const navInfo = window.navigator || {};
+    const ua = String(navInfo.userAgent || "");
+    const platform = String(navInfo.platform || "");
+    const uaDataPlatform =
+      navInfo.userAgentData && navInfo.userAgentData.platform ? navInfo.userAgentData.platform : "";
+    const text = `${ua} ${platform} ${uaDataPlatform}`;
+    if (/android/i.test(text)) return "android";
+    if (/macintosh|mac os x|macintel|macppc|mac68k|macos|darwin/i.test(text)) return "macos";
+    if (/windows nt|win64|win32|wow64|windows/i.test(text)) return "windows";
+    return "windows";
+  }
+
+  const platformButtons = Array.from(document.querySelectorAll(".hero .actions [data-platform]"));
+
+  function applyDetectedPlatform() {
+    const platform = detectPlatform();
+    document.documentElement.dataset.platform = platform;
+    platformButtons.forEach((el) => {
+      const matched = el.dataset.platform === platform;
+      const dl = el.classList.contains("dl") ? el : el.querySelector(".dl");
+      if (!dl) return;
+      dl.classList.toggle("dark", matched);
+      dl.classList.toggle("light", !matched);
+      dl.setAttribute("data-detected", matched ? "true" : "false");
+    });
+  }
+
+  const winWrap = document.querySelector(".hero .dl-wrap[data-platform='windows']");
+  const winBtn = document.getElementById("winDownloadBtn");
+  const winMenu = document.getElementById("winDownloadMenu");
+
+  function setWinMenu(open) {
+    if (!winBtn || !winMenu) return;
+    winMenu.hidden = !open;
+    winBtn.setAttribute("aria-expanded", String(open));
+  }
+
+  if (winBtn && winMenu) {
+    winBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setWinMenu(winMenu.hidden);
+    });
+    winMenu.addEventListener("click", (e) => {
+      if (e.target.closest("a")) setWinMenu(false);
+    });
+    document.addEventListener("click", (e) => {
+      if (!winMenu.hidden && winWrap && !winWrap.contains(e.target)) setWinMenu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !winMenu.hidden) {
+        setWinMenu(false);
+        winBtn.focus();
+      }
+    });
+  }
+
   /* ---------------- 演示窗口：步骤切换 ---------------- */
   const STEPS = {
     1: {
@@ -117,6 +175,7 @@
       starsAria: "GitHub Star 数：",
       starsUnavailable: "GitHub Star 数暂不可用",
       starsError: "Star 数暂不可用（仓库可能为私有或网络受限）",
+      winMenuLabel: "选择 Windows 版本",
       themeColor: "#2f6f7f",
     },
     en: {
@@ -133,6 +192,7 @@
       starsAria: "GitHub stars: ",
       starsUnavailable: "GitHub stars unavailable",
       starsError: "Stars unavailable (repository may be private or network blocked)",
+      winMenuLabel: "Choose Windows version",
       themeColor: "#0b1013",
     },
   };
@@ -148,6 +208,12 @@
     "Rust 本地优先，文档与截图留在本机，可导出 HTML、Markdown、Word 与 PDF。":
       "Local-first Rust core: documents and screenshots stay on your machine. Export to HTML, Markdown, Word or PDF.",
     "下载 · x64 安装包": "Download · x64 installer",
+    "下载 · 选择版本": "Download · choose version",
+    "安装包": "Installer",
+    "便携版": "Portable",
+    "推荐": "Recommended",
+    "免安装": "No install",
+    "从源码构建": "Build from source",
     "免安装 · 直接运行": "Portable · no install",
     "Windows 便携版": "Windows portable",
     "预览版 · release 签名": "Preview · release-signed",
@@ -408,6 +474,8 @@
     document.title = ui.title;
     if (metaDesc) metaDesc.setAttribute("content", ui.desc);
     if (brandLink) brandLink.setAttribute("aria-label", ui.brandAria);
+    if (winMenu) winMenu.setAttribute("aria-label", ui.winMenuLabel);
+    if (winBtn) winBtn.title = ui.winMenuLabel;
     if (langToggle) {
       langToggle.setAttribute("aria-label", ui.switchLang);
       langToggle.title = ui.langTitle;
@@ -426,6 +494,7 @@
   }
 
   /* ---------------- 初始化 ---------------- */
+  applyDetectedPlatform();
   applyText(currentLang);
   renderStep(1);
   applyTheme(currentTheme);

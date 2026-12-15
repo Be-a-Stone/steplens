@@ -298,9 +298,94 @@ html[data-theme="dark"] .theme-btn .icon-sun {
   gap: 12px;
   height: 54px;
   padding: 0 22px 0 18px;
+  border: 1px solid transparent;
   border-radius: 14px;
+  font: inherit;
   text-align: left;
+  text-decoration: none;
+  cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.dl-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.dl-trigger {
+  position: relative;
+}
+.dl-chevron {
+  width: 15px !important;
+  height: 15px !important;
+  margin-left: 2px;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+  transition: transform 0.16s ease;
+}
+.dl-trigger[aria-expanded="true"] .dl-chevron {
+  transform: rotate(180deg);
+}
+.dl-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  min-width: 306px;
+  padding: 7px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 18px 44px -16px rgba(6, 30, 44, 0.45);
+}
+.dl-menu[hidden] {
+  display: none;
+}
+.dl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  color: var(--ink);
+  transition: background-color 0.14s ease;
+}
+.dl-item:hover {
+  background: rgba(27, 117, 104, 0.08);
+}
+.di-main {
+  min-width: 0;
+}
+.di-main b {
+  display: block;
+  font-size: 13px;
+  font-weight: 680;
+  line-height: 1.25;
+}
+.di-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 225px;
+}
+.di-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .dl:hover {
   transform: translateY(-1px);
@@ -1731,5 +1816,39 @@ html[data-theme="dark"] .footer {
   .repo-stars {
     padding: 2px 6px;
     font-size: 10.5px;
+  }
+}
+
+/* 平台下载下拉（Hero）深色主题与窄屏适配 */
+html[data-theme="dark"] .dl-menu {
+  background: rgba(15, 19, 22, 0.94);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.7);
+}
+html[data-theme="dark"] .dl-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .di-main small {
+  color: #9ca8ae;
+}
+html[data-theme="dark"] .di-tag {
+  background: rgba(47, 163, 145, 0.2);
+  color: #7be0cf;
+}
+@media (max-width: 640px) {
+  .dl-wrap {
+    width: min(100%, 320px);
+  }
+  .dl-wrap .dl {
+    width: 100%;
+  }
+  .dl-menu {
+    left: 0;
+    right: 0;
+    min-width: 0;
+    max-width: calc(100vw - 32px);
+  }
+  .di-main small {
+    max-width: 190px;
   }
 }
