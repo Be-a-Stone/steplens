@@ -331,16 +331,35 @@ pub fn get_settings(state: State<AppState>) -> Settings {
 }
 
 /// 保存设置：同步圈选形状、重新注册全局快捷键、持久化到 settings.json。
+/// 快捷键无效或注册失败时回滚到旧快捷键并返回错误，不写入设置。
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
+    let previous = state.settings.lock().unwrap().hotkeys.clone();
+    if let Err(e) = crate::apply_hotkeys(&app, &settings.hotkeys) {
+        let _ = crate::apply_hotkeys(&app, &previous);
+        return Err(e);
+    }
     {
         let mut rec = state.recorder.lock().unwrap();
         rec.set_annotation_shape(settings.annotation_shape.to_annotation_type());
     }
-    crate::apply_hotkeys(&app, &settings.hotkeys);
     state.write_settings(&settings)?;
     *state.settings.lock().unwrap() = settings;
     Ok(())
+}
+
+/// 录制新快捷键期间暂停全局快捷键：true 注销当前注册，false 按已保存设置恢复。
+/// 避免用户按下当前已注册的组合时被系统截获，无法被设置页录制到。
+#[tauri::command]
+pub fn set_hotkeys_suspended(app: AppHandle, state: State<AppState>, suspended: bool) -> R<()> {
+    if suspended {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+        let _ = app.global_shortcut().unregister_all();
+        Ok(())
+    } else {
+        let hotkeys = state.settings.lock().unwrap().hotkeys.clone();
+        crate::apply_hotkeys(&app, &hotkeys)
+    }
 }
 
 #[tauri::command]
