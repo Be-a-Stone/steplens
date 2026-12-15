@@ -1,5 +1,4 @@
-export type Theme = "system" | "light" | "dark" | "forge";
-type ResolvedTheme = "light" | "dark" | "forge";
+export type Theme = "system" | "light" | "dark";
 
 let mql: MediaQueryList | null = null;
 let listener: (() => void) | null = null;
@@ -13,7 +12,7 @@ function detach() {
 /** 应用主题：设置 <html data-theme>；system 时跟随 prefers-color-scheme。 */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
-  const resolve = (): ResolvedTheme => {
+  const resolve = (): "light" | "dark" => {
     if (theme === "system") {
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }

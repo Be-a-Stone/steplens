@@ -3,19 +3,33 @@
 //! 持久化交由应用层（桌面端把 JSON 写到数据目录）。这里只定义结构、
 //! 默认值、以及内置提示词模板。
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::domain::AnnotationType;
 
-/// 界面主题：跟随系统 / 浅色 / 深色 / 工坊（Forge）。
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// 界面主题：跟随系统 / 浅色 / 深色。默认浅色。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
-    #[default]
     System,
+    #[default]
     Light,
     Dark,
-    Forge,
+}
+
+impl<'de> Deserialize<'de> for Theme {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        // 未知值（例如旧预览版已移除的 forge）回退为浅色，避免整份设置读取失败。
+        let raw = String::deserialize(deserializer)?;
+        Ok(match raw.as_str() {
+            "system" => Theme::System,
+            "dark" => Theme::Dark,
+            _ => Theme::Light,
+        })
+    }
 }
 
 /// 自动圈选形状：圆形（Ellipse）/ 方形（Rect）。
@@ -131,7 +145,7 @@ pub struct Settings {
     pub annotation_shape: AnnotationShape,
     pub ai: AiSettings,
     pub hotkeys: HotkeySettings,
-    /// 主题；旧 settings.json 缺失该字段时按默认（跟随系统）补齐，不影响其它配置。
+    /// 主题；旧 settings.json 缺失该字段时按默认（浅色）补齐，不影响其它配置。
     pub theme: Theme,
     /// 默认导出目录；空串表示由平台解析为系统「下载」文件夹。
     pub export_dir: String,
@@ -145,7 +159,7 @@ impl Default for Settings {
             annotation_shape: AnnotationShape::Circle,
             ai: AiSettings::default(),
             hotkeys: HotkeySettings::default(),
-            theme: Theme::System,
+            theme: Theme::Light,
             export_dir: String::new(),
             last_seen_version: String::new(),
         }
@@ -179,10 +193,10 @@ mod tests {
     }
 
     #[test]
-    fn theme_defaults_to_system_and_backfills_missing_field() {
-        assert_eq!(Settings::default().theme, Theme::System);
+    fn theme_defaults_to_light_and_backfills_missing_field() {
+        assert_eq!(Settings::default().theme, Theme::Light);
 
-        // 旧文件没有 theme 字段：应补为 system，且保留其它已保存配置。
+        // 旧文件没有 theme 字段：应补为默认浅色，且保留其它已保存配置。
         let json = r#"{
             "annotationShape": "square",
             "ai": { "enabled": true, "endpoint": "x", "apiKey": "k", "model": "m",
@@ -190,7 +204,7 @@ mod tests {
             "hotkeys": { "start": "Ctrl+Shift+F9", "stop": "Ctrl+Shift+F10" }
         }"#;
         let s: Settings = serde_json::from_str(json).unwrap();
-        assert_eq!(s.theme, Theme::System);
+        assert_eq!(s.theme, Theme::Light);
         assert_eq!(s.annotation_shape, AnnotationShape::Square);
         assert_eq!(s.ai.endpoint, "x");
         // 旧配置缺失 export_dir：默认空串（由桌面端解析为系统下载目录）。
@@ -200,11 +214,29 @@ mod tests {
     }
 
     #[test]
-    fn forge_theme_roundtrips_through_settings_json() {
-        let s = Settings { theme: Theme::Forge, ..Settings::default() };
-        let json = serde_json::to_string(&s).unwrap();
-        assert!(json.contains("\"theme\":\"forge\""));
-        let back: Settings = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.theme, Theme::Forge);
+    fn supported_themes_roundtrip_and_legacy_forge_falls_back_to_light() {
+        for (theme, raw) in [
+            (Theme::System, "system"),
+            (Theme::Light, "light"),
+            (Theme::Dark, "dark"),
+        ] {
+            let s = Settings { theme, ..Settings::default() };
+            let json = serde_json::to_string(&s).unwrap();
+            assert!(json.contains(&format!("\"theme\":\"{raw}\"")));
+            let back: Settings = serde_json::from_str(&json).unwrap();
+            assert_eq!(back.theme, theme);
+        }
+
+        // 预览版 1.0.0-preview.5 的旧配置可能保存了已移除的 forge：
+        // 应回退为浅色，且保留其它已保存设置。
+        let legacy = r#"{
+            "theme": "forge",
+            "annotationShape": "square",
+            "exportDir": "D:/exports"
+        }"#;
+        let s: Settings = serde_json::from_str(legacy).unwrap();
+        assert_eq!(s.theme, Theme::Light);
+        assert_eq!(s.annotation_shape, AnnotationShape::Square);
+        assert_eq!(s.export_dir, "D:/exports");
     }
 }

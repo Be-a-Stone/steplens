@@ -16,7 +16,6 @@ const THEME_OPTIONS: [Theme, string][] = [
   ["system", "跟随系统"],
   ["light", "浅色"],
   ["dark", "深色"],
-  ["forge", "工坊（Forge）"],
 ];
 
 /// 设置详情：只显示当前分类；同一组件内维护整份 Settings，切换分类保留未保存输入。
@@ -108,9 +107,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               </label>
             ))}
           </div>
-          <p className="settings-hint">
-            保存后立即生效；跟随系统时随系统明暗自动切换；工坊（Forge）为浅色导航 + 深色工作区主题。
-          </p>
+          <p className="settings-hint">保存后立即生效；跟随系统时随系统明暗自动切换。</p>
         </section>
       );
       break;
