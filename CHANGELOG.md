@@ -2,6 +2,20 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，版本号采用语义化版本。
 
+## [0.9.0] - 2026-12-15
+
+### 新增
+- **Android 端权限设置**：新增「权限设置」页，提供无障碍服务、Shizuku 权限、Root 权限、悬浮窗四项；显示真实系统状态（已开启 / 未开启 / 不可用及原因），并提供对应系统设置跳转；Web 预览环境明确标注为不可用占位。
+- **Android 端首次启动引导**：分步引导完成上述四项权限的说明与授权，支持跳过并进入首页；设置页保留「权限设置」与「启动引导」入口可随时修改或重看。
+- **Android 产物纳入发版**：新增 `scripts/android/build-apk.sh`，构建并签名 release APK。
+
+### 变更
+- 发版产物统一归档到 `result/<版本号>/`：Windows 安装包 + 便携版 + Android APK（`StepLens_<版本号>_android.apk`）。
+- `package.sh` 在打包 Windows 后自动尝试构建 Android APK（缺 SDK 时明确提示并跳过，不影响 Windows 产物）。
+
+### 说明
+- 本次为**向后兼容的新功能**，按语义化版本归类为 **minor**（0.8.0 → 0.9.0），无破坏性变更；桌面端与 core 既有行为不变。
+
 ## [0.8.0] - 2026-12-15
 
 ### 新增
