@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # 版本号管理：三处保持一致（根 Cargo.toml workspace、package.json、tauri.conf.json）。
 #
-#   ./scripts/version.sh            # 查看当前版本
-#   ./scripts/version.sh bump       # patch +1（默认）
-#   ./scripts/version.sh bump minor  # minor +1
-#   ./scripts/version.sh bump major  # major +1
-#   ./scripts/version.sh set 0.3.0   # 直接指定
+#   ./scripts/version.sh                  # 查看当前版本
+#   ./scripts/version.sh bump             # patch +1（默认）
+#   ./scripts/version.sh bump minor       # minor +1
+#   ./scripts/version.sh bump major       # major +1
+#   ./scripts/version.sh bump preview     # 预览号 +1（1.0.0-preview.1 -> 1.0.0-preview.2）
+#   ./scripts/version.sh bump release     # 去掉预发布后缀（1.0.0-preview.N -> 1.0.0）
+#   ./scripts/version.sh set 1.0.0-preview.1  # 直接指定
 #
-# 递增策略：每次改动默认 patch +1（0.1.0 -> 0.1.1），
-# 打包时版本号会体现在 .app / .dmg 文件名和 Info.plist 的 CFBundleShortVersionString。
+# 版本阶段约定：
+#   - 测试版：0.x.y（0.1.0 – 0.9.0），功能探索与验证阶段。
+#   - 预览版：1.0.0-preview.N 起（语义化预发布版本）；预览期用 `bump preview` 递增。
+#   - 正式版：去掉 -preview.N 后缀后的 1.0.0 及以后。
+#
+# 打包时版本号会体现在安装包 / APK 文件名与 Release tag 中。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,14 +39,29 @@ write_all() {
 bump() {
   local kind="${1:-patch}"
   local cur; cur="$(current)"
-  IFS='.' read -r major minor patch <<< "$cur"
+  local base="${cur%%-*}"
+  local pre=""
+  if [ "$base" != "$cur" ]; then pre="${cur#*-}"; fi
+  local major minor patch
+  IFS='.' read -r major minor patch <<< "$base"
   case "$kind" in
-    patch) patch=$((patch + 1)) ;;
-    minor) minor=$((minor + 1)); patch=0 ;;
-    major) major=$((major + 1)); minor=0; patch=0 ;;
-    *) echo "未知类型：$kind（可选 patch|minor|major）" >&2; exit 1 ;;
+    pre*)
+      if [[ "$pre" =~ ^preview\.([0-9]+)$ ]]; then
+        echo "$base-preview.$((BASH_REMATCH[1] + 1))"
+      else
+        echo "$base-preview.1"
+      fi
+      ;;
+    release)
+      if [ -n "$pre" ]; then echo "$base"; else echo "$cur"; fi
+      ;;
+    patch)
+      if [ -n "$pre" ]; then echo "$base"; else echo "$major.$minor.$((patch + 1))"; fi
+      ;;
+    minor) echo "$major.$((minor + 1)).0" ;;
+    major) echo "$((major + 1)).0.0" ;;
+    *) echo "未知类型：$kind（可选 patch|minor|major|preview|release）" >&2; exit 1 ;;
   esac
-  echo "$major.$minor.$patch"
 }
 
 cmd="${1:-show}"
@@ -54,9 +75,9 @@ case "$cmd" in
     echo "$new"
     ;;
   set)
-    [ -n "${2:-}" ] || { echo "用法：$0 set <x.y.z>" >&2; exit 1; }
+    [ -n "${2:-}" ] || { echo "用法：$0 set <x.y.z[-preview.N]>" >&2; exit 1; }
     write_all "$2"
     echo "版本号设为 $2" 1>&2
     ;;
-  *) echo "用法：$0 [show|bump [patch|minor|major]|set <x.y.z>]" >&2; exit 1 ;;
+  *) echo "用法：$0 [show|bump [patch|minor|major|preview|release]|set <version>]" >&2; exit 1 ;;
 esac

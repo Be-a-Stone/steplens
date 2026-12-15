@@ -17,8 +17,14 @@ if [ "${STEPLENS_NO_BUMP:-0}" = "1" ]; then
   echo "[1/5] 使用当前版本（不 +1）"
   VERSION="$(bash "$ROOT/scripts/version.sh" show)"
 else
-  echo "[1/5] 版本号 patch +1"
-  bash "$ROOT/scripts/version.sh" bump patch >/dev/null
+  CUR="$(bash "$ROOT/scripts/version.sh" show)"
+  if printf '%s' "$CUR" | grep -q -- '-preview\.'; then
+    echo "[1/5] 预览版编号 +1（bump preview）"
+    bash "$ROOT/scripts/version.sh" bump preview >/dev/null
+  else
+    echo "[1/5] 版本号 patch +1"
+    bash "$ROOT/scripts/version.sh" bump patch >/dev/null
+  fi
   VERSION="$(bash "$ROOT/scripts/version.sh" show)"
 fi
 echo "      -> $VERSION"
