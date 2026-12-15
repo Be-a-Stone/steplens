@@ -1852,3 +1852,12 @@ html[data-theme="dark"] .di-tag {
     max-width: 190px;
   }
 }
+
+/* 系统下载图标（Apple / Android 品牌图标，填充当前文字颜色） */
+.dl svg.dl-os-icon {
+  fill: currentColor;
+  stroke: none;
+}
+.dl.light svg.dl-os-icon {
+  color: var(--ink) !important;
+}
