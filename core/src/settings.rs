@@ -204,6 +204,68 @@ impl Default for HotkeySettings {
     }
 }
 
+/// 代理模式：不使用代理（直连）/ 使用系统代理 / 手动代理 / 自动配置脚本（PAC）。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProxyMode {
+    #[default]
+    None,
+    System,
+    Manual,
+    Pac,
+}
+
+impl<'de> Deserialize<'de> for ProxyMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        // 未知值回退为直连，避免整份设置读取失败。
+        let raw = String::deserialize(deserializer)?;
+        Ok(match raw.trim().to_lowercase().as_str() {
+            "system" => ProxyMode::System,
+            "manual" => ProxyMode::Manual,
+            "pac" => ProxyMode::Pac,
+            _ => ProxyMode::None,
+        })
+    }
+}
+
+/// 网络配置（版本检查、更新下载与其它网络请求使用）。
+/// 旧版 settings.json 缺失该字段时按默认值（直连）补齐。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NetworkSettings {
+    /// 代理模式；默认不使用代理（直连）。
+    pub proxy_mode: ProxyMode,
+    /// 手动代理协议（当前支持 http）。
+    pub manual_protocol: String,
+    /// 手动代理地址（主机名或 IP）。
+    pub manual_host: String,
+    /// 手动代理端口。
+    pub manual_port: u16,
+    /// 手动代理用户名（可选）。
+    pub manual_username: String,
+    /// 手动代理密码（可选）。
+    pub manual_password: String,
+    /// PAC 自动配置脚本地址。
+    pub pac_url: String,
+}
+
+impl Default for NetworkSettings {
+    fn default() -> Self {
+        NetworkSettings {
+            proxy_mode: ProxyMode::None,
+            manual_protocol: "http".into(),
+            manual_host: String::new(),
+            manual_port: 8080,
+            manual_username: String::new(),
+            manual_password: String::new(),
+            pac_url: String::new(),
+        }
+    }
+}
+
 /// 录制悬浮窗（悬浮球）配置。
 /// 旧版 settings.json 缺失该字段时按默认值补齐，不影响其它配置。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -251,6 +313,8 @@ pub struct Settings {
     pub last_seen_version: String,
     /// 录制悬浮窗（悬浮球）配置。
     pub overlay: OverlaySettings,
+    /// 网络代理配置；旧 settings.json 缺失时默认直连。
+    pub network: NetworkSettings,
 }
 
 impl Default for Settings {
@@ -265,6 +329,7 @@ impl Default for Settings {
             browser: BrowserSolution::Builtin,
             last_seen_version: String::new(),
             overlay: OverlaySettings::default(),
+            network: NetworkSettings::default(),
         }
     }
 }
@@ -324,6 +389,56 @@ mod tests {
         assert!(s.overlay.show_steps);
         assert!(s.overlay.auto_snap);
         assert_eq!(s.overlay.snap_delay_secs, 5);
+        // 旧配置缺失 network：默认直连、端口 8080、无代理地址/PAC。
+        assert_eq!(s.network.proxy_mode, ProxyMode::None);
+        assert_eq!(s.network.manual_protocol, "http");
+        assert!(s.network.manual_host.is_empty());
+        assert_eq!(s.network.manual_port, 8080);
+        assert!(s.network.manual_username.is_empty());
+        assert!(s.network.manual_password.is_empty());
+        assert!(s.network.pac_url.is_empty());
+    }
+
+    #[test]
+    fn network_settings_roundtrip_and_backfill() {
+        let mut settings = Settings::default();
+        settings.network.proxy_mode = ProxyMode::Manual;
+        settings.network.manual_protocol = "http".into();
+        settings.network.manual_host = "127.0.0.1".into();
+        settings.network.manual_port = 7890;
+        settings.network.manual_username = "user".into();
+        settings.network.manual_password = "pass".into();
+        settings.network.pac_url = "https://example.com/proxy.pac".into();
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"proxyMode\":\"manual\""));
+        assert!(json.contains("\"manualHost\":\"127.0.0.1\""));
+        assert!(json.contains("\"manualPort\":7890"));
+        assert!(json.contains("\"pacUrl\":\"https://example.com/proxy.pac\""));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.network.proxy_mode, ProxyMode::Manual);
+        assert_eq!(back.network.manual_host, "127.0.0.1");
+        assert_eq!(back.network.manual_port, 7890);
+        assert_eq!(back.network.manual_username, "user");
+        assert_eq!(back.network.manual_password, "pass");
+
+        for (mode, raw) in [
+            (ProxyMode::None, "none"),
+            (ProxyMode::System, "system"),
+            (ProxyMode::Manual, "manual"),
+            (ProxyMode::Pac, "pac"),
+        ] {
+            let s = Settings { network: NetworkSettings { proxy_mode: mode, ..NetworkSettings::default() }, ..Settings::default() };
+            let j = serde_json::to_string(&s).unwrap();
+            assert!(j.contains(&format!("\"proxyMode\":\"{raw}\"")));
+        }
+        let invalid: Settings = serde_json::from_str(r#"{"network":{"proxyMode":"firefox"}}"#).unwrap();
+        assert_eq!(invalid.network.proxy_mode, ProxyMode::None);
+        // 部分字段回填。
+        let partial: Settings =
+            serde_json::from_str(r#"{"network":{"proxyMode":"pac","pacUrl":"http://127.0.0.1/p.pac"}}"#).unwrap();
+        assert_eq!(partial.network.proxy_mode, ProxyMode::Pac);
+        assert_eq!(partial.network.pac_url, "http://127.0.0.1/p.pac");
+        assert_eq!(partial.network.manual_port, 8080);
     }
 
     #[test]
