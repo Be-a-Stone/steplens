@@ -4,15 +4,18 @@
 //! 通过注入 JavaScript 查找页面元素、点击、填写并读取元素位置，再换算为
 //! 屏幕物理像素用于截图与自动圈选。
 
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
 
+use steplens_core::settings::BrowserSolution;
 use steplens_core::Rect;
 
-use super::{ExecError, Outcome};
+use super::{EnvCheck, ExecError, Outcome};
 
 pub const BROWSER_LABEL: &str = "browser";
 
@@ -233,8 +236,109 @@ pub fn close(app: &AppHandle) {
     }
 }
 
-/// 打开 URL；若内置浏览器已存在则复用并导航。
-pub fn open(app: &AppHandle, url: &str) -> Result<Outcome, ExecError> {
+/// 浏览器控制插件/扩展检测：内置浏览器使用随应用提供的控制脚本；
+/// 系统默认浏览器需要安装对应的控制扩展。
+pub fn probe_control(solution: BrowserSolution) -> EnvCheck {
+    match solution {
+        BrowserSolution::Builtin => EnvCheck::available(
+            "内置浏览器控制脚本",
+            Some("内置（随 StepLens 应用提供）".into()),
+            Some(env!("CARGO_PKG_VERSION").into()),
+            "内置浏览器控制脚本已就绪，无需额外安装",
+        ),
+        BrowserSolution::System => {
+            if let Some((manifest, version)) = find_control_extension() {
+                EnvCheck::available(
+                    "系统默认浏览器控制扩展",
+                    Some(manifest),
+                    version,
+                    "已检测到系统默认浏览器控制扩展",
+                )
+            } else {
+                EnvCheck::unavailable(
+                    "系统默认浏览器控制扩展",
+                    None,
+                    "未检测到系统默认浏览器的控制扩展",
+                    Some(
+                        "请在默认浏览器（Chrome / Edge）中安装 StepLens 浏览器控制扩展后重新检测，或改用内置浏览器"
+                            .into(),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+fn extension_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let base = PathBuf::from(local);
+        roots.push(base.join("Google").join("Chrome").join("User Data"));
+        roots.push(base.join("Microsoft").join("Edge").join("User Data"));
+        roots.push(base.join("BraveSoftware").join("Brave-Browser").join("User Data"));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let base = PathBuf::from(&home);
+        roots.push(base.join("Library").join("Application Support").join("Google").join("Chrome"));
+        roots.push(base.join("Library").join("Application Support").join("Microsoft Edge"));
+        roots.push(base.join(".config").join("google-chrome"));
+        roots.push(base.join(".config").join("microsoft-edge"));
+    }
+    roots
+}
+
+fn find_control_extension() -> Option<(String, Option<String>)> {
+    for root in extension_roots() {
+        let Ok(profiles) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        for profile in profiles.flatten() {
+            let extensions = profile.path().join("Extensions");
+            let Ok(entries) = std::fs::read_dir(&extensions) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(versions) = std::fs::read_dir(entry.path()) else {
+                    continue;
+                };
+                for ver in versions.flatten() {
+                    let manifest = ver.path().join("manifest.json");
+                    let Ok(text) = std::fs::read_to_string(&manifest) else {
+                        continue;
+                    };
+                    let lower = text.to_lowercase();
+                    if lower.contains("stepslens") || lower.contains("step lens") || lower.contains("steplens") {
+                        let version = serde_json::from_str::<Value>(&text)
+                            .ok()
+                            .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(|s| s.to_string()));
+                        return Some((manifest.display().to_string(), version));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 打开 URL：内置浏览器方案复用/创建受控 WebView；系统默认浏览器方案要求控制扩展可用。
+pub fn open(app: &AppHandle, url: &str, solution: BrowserSolution) -> Result<Outcome, ExecError> {
+    if solution == BrowserSolution::System {
+        let check = probe_control(solution);
+        if !check.available {
+            return Err(ExecError::new(
+                "browser_plugin_missing",
+                format!("{}，无法控制系统默认浏览器", check.message),
+            ));
+        }
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| ExecError::new("browser", format!("打开系统默认浏览器失败：{e}")))?;
+        std::thread::sleep(Duration::from_millis(1500));
+        return Ok(Outcome {
+            bounds: None,
+            point: None,
+        });
+    }
     let parsed: tauri::Url = url
         .trim()
         .parse()

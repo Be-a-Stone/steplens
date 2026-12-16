@@ -10,6 +10,8 @@ pub mod browser;
 #[cfg(target_os = "windows")]
 mod computer_use;
 pub mod planner;
+#[cfg(target_os = "windows")]
+mod windows_cli;
 
 #[cfg(target_os = "windows")]
 #[path = "windows.rs"]
@@ -22,10 +24,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use steplens_core::automation::{AutoAction, AutoPlan};
 use steplens_core::events::{RawClick, StepRecorder};
+use steplens_core::settings::BrowserSolution;
 use steplens_core::{Rect, StepKind, TargetInfo};
 
 use crate::state::AppState;
@@ -34,6 +38,83 @@ use crate::state::AppState;
 #[derive(Default)]
 pub struct DesktopState {
     pub active_app: Option<String>,
+}
+
+/// 单项屏幕操控环境检测结果。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvCheck {
+    pub available: bool,
+    pub name: String,
+    pub path: Option<String>,
+    pub version: Option<String>,
+    pub message: String,
+    pub hint: Option<String>,
+}
+
+impl EnvCheck {
+    pub fn available(name: impl Into<String>, path: Option<String>, version: Option<String>, message: impl Into<String>) -> Self {
+        EnvCheck {
+            available: true,
+            name: name.into(),
+            path,
+            version,
+            message: message.into(),
+            hint: None,
+        }
+    }
+
+    pub fn unavailable(
+        name: impl Into<String>,
+        path: Option<String>,
+        message: impl Into<String>,
+        hint: Option<String>,
+    ) -> Self {
+        EnvCheck {
+            available: false,
+            name: name.into(),
+            path,
+            version: None,
+            message: message.into(),
+            hint,
+        }
+    }
+}
+
+/// 屏幕操控大类展示的两项环境检测结果。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenControlEnv {
+    pub computer_use: EnvCheck,
+    pub windows_cli: EnvCheck,
+}
+
+/// 检测 computer-use（agent-desktop）与 Windows CLI（wincli）是否可用。
+pub fn check_screen_control_env() -> ScreenControlEnv {
+    #[cfg(target_os = "windows")]
+    {
+        ScreenControlEnv {
+            computer_use: computer_use::probe(),
+            windows_cli: windows_cli::probe(),
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        ScreenControlEnv {
+            computer_use: EnvCheck::unavailable(
+                "computer-use（agent-desktop）",
+                None,
+                "当前平台暂不支持屏幕操控环境检测（仅 Windows 可用）",
+                None,
+            ),
+            windows_cli: EnvCheck::unavailable(
+                "Windows CLI（wincli）",
+                None,
+                "当前平台暂不支持 Windows CLI 检测（仅 Windows 可用）",
+                None,
+            ),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +205,22 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
     std::thread::sleep(std::time::Duration::from_millis(180));
     let mut desktop = DesktopState::default();
     let mut context = StepContext::Desktop;
+    let browser_solution = state.settings.lock().unwrap().browser;
+    let require_browser_control = || -> Result<(), ExecError> {
+        if browser_solution == BrowserSolution::System {
+            let check = browser::probe_control(browser_solution);
+            if !check.available {
+                return Err(ExecError::new(
+                    "browser_plugin_missing",
+                    format!(
+                        "{}。请在「设置 → AI 文案 → 浏览器」中改用内置浏览器，或安装控制扩展后重新检测。",
+                        check.message
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    };
     let _ = app.emit(
         "sl://auto-status",
         serde_json::json!({ "type": "started", "total": total, "projectId": project_id }),
@@ -145,19 +242,22 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
         let outcome = match &step.action {
             AutoAction::OpenUrl { url } => {
                 context = StepContext::Web;
-                browser::open(app, url)
+                browser::open(app, url, browser_solution)
             }
             AutoAction::LaunchApp { .. } => {
                 context = StepContext::Desktop;
                 platform::perform(&step.action, &mut desktop)
             }
             AutoAction::ClickElement { name } if context == StepContext::Web => {
+                require_browser_control()?;
                 browser::click(app, name)
             }
             AutoAction::SetValue { name, value } if context == StepContext::Web => {
+                require_browser_control()?;
                 browser::set_value(app, name, value)
             }
             AutoAction::TypeText { text } if context == StepContext::Web => {
+                require_browser_control()?;
                 browser::focus_window(app).and_then(|_| {
                     platform::type_text_raw(text)?;
                     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -166,6 +266,7 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
                 })
             }
             AutoAction::PressKeys { keys } if context == StepContext::Web => {
+                require_browser_control()?;
                 browser::focus_window(app).and_then(|_| {
                     platform::press_keys_raw(keys)?;
                     std::thread::sleep(std::time::Duration::from_millis(450));

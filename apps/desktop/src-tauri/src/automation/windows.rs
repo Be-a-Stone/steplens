@@ -24,6 +24,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{SetCursorPos, SW_SHOWNORMAL};
 
 use super::computer_use;
+use super::windows_cli;
 use super::{DesktopState, ExecError, Outcome};
 
 pub fn supported() -> bool {
@@ -43,7 +44,16 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
                         state.active_app = None;
                         return Ok(no_outcome());
                     }
-                    Err(e) => eprintln!("computer-use 启动「{exe}」失败，回退 ShellExecute：{}", e.message),
+                    Err(e) => eprintln!("computer-use 启动「{exe}」失败，尝试 Windows CLI：{}", e.message),
+                }
+            }
+            if windows_cli::available() {
+                match windows_cli::launch_app(exe) {
+                    Ok(()) => {
+                        state.active_app = None;
+                        return Ok(no_outcome());
+                    }
+                    Err(e) => eprintln!("Windows CLI 启动「{exe}」失败，回退 ShellExecute：{}", e.message),
                 }
             }
             shell_open(exe)?;
@@ -59,7 +69,13 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
                 match computer_use::type_text(text, state.active_app.as_deref()) {
                     Ok(Some(o)) => return Ok(o),
                     Ok(None) => {}
-                    Err(e) => eprintln!("computer-use 输入文本失败，回退 SendInput：{}", e.message),
+                    Err(e) => eprintln!("computer-use 输入文本失败，尝试 Windows CLI：{}", e.message),
+                }
+            }
+            if windows_cli::available() {
+                match windows_cli::type_text(text) {
+                    Ok(o) => return Ok(o),
+                    Err(e) => eprintln!("Windows CLI 输入文本失败，回退 SendInput：{}", e.message),
                 }
             }
             type_text_raw(text)?;
@@ -69,6 +85,11 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
             if computer_use::available() && computer_use::press_keys(keys).is_ok() {
                 return Ok(no_outcome());
             }
+            if windows_cli::available() {
+                if let Ok(o) = windows_cli::press_keys(keys) {
+                    return Ok(o);
+                }
+            }
             press_keys_raw(keys)?;
             Ok(no_outcome())
         }
@@ -76,7 +97,13 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
             if computer_use::available() {
                 match computer_use::click_element(name, state.active_app.as_deref()) {
                     Ok(o) => return Ok(o),
-                    Err(e) => eprintln!("computer-use 点击「{name}」失败，回退 UI Automation：{}", e.message),
+                    Err(e) => eprintln!("computer-use 点击「{name}」失败，尝试 Windows CLI：{}", e.message),
+                }
+            }
+            if windows_cli::available() {
+                match windows_cli::click_element(name) {
+                    Ok(o) => return Ok(o),
+                    Err(e) => eprintln!("Windows CLI 点击「{name}」失败，回退 UI Automation：{}", e.message),
                 }
             }
             click_element(name)
@@ -85,7 +112,13 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
             if computer_use::available() {
                 match computer_use::set_value(name, value, state.active_app.as_deref()) {
                     Ok(o) => return Ok(o),
-                    Err(e) => eprintln!("computer-use 填写「{name}」失败，回退 UI Automation：{}", e.message),
+                    Err(e) => eprintln!("computer-use 填写「{name}」失败，尝试 Windows CLI：{}", e.message),
+                }
+            }
+            if windows_cli::available() {
+                match windows_cli::set_value(name, value) {
+                    Ok(o) => return Ok(o),
+                    Err(e) => eprintln!("Windows CLI 填写「{name}」失败，回退 UI Automation：{}", e.message),
                 }
             }
             set_value(name, value)

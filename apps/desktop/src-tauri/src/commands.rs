@@ -362,6 +362,20 @@ pub fn set_hotkeys_suspended(app: AppHandle, state: State<AppState>, suspended: 
     }
 }
 
+/// 检测屏幕操控环境：computer-use（agent-desktop）与 Windows CLI（wincli）。
+#[tauri::command]
+pub fn check_screen_control_env() -> crate::automation::ScreenControlEnv {
+    crate::automation::check_screen_control_env()
+}
+
+/// 检测当前所选浏览器方案的控制插件/扩展是否已安装。
+#[tauri::command]
+pub fn check_browser_control(
+    browser: steplens_core::settings::BrowserSolution,
+) -> crate::automation::EnvCheck {
+    crate::automation::browser::probe_control(browser)
+}
+
 #[tauri::command]
 pub fn start_recording(app: AppHandle, state: State<AppState>, project_id: String) -> R<()> {
     {

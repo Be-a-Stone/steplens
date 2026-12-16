@@ -83,6 +83,8 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::set_hotkeys_suspended,
+            commands::check_screen_control_env,
+            commands::check_browser_control,
             commands::generate_ai_copy,
             commands::plan_auto_generate,
             commands::run_auto_generate,

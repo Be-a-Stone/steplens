@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use steplens_core::Rect;
 
-use super::{ExecError, Outcome};
+use super::{EnvCheck, ExecError, Outcome};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -55,6 +55,49 @@ fn bin() -> Option<&'static PathBuf> {
 
 pub fn available() -> bool {
     bin().is_some()
+}
+
+/// 环境检测：展示 agent-desktop 的安装路径、版本或失败原因。
+pub fn probe() -> EnvCheck {
+    let name = "computer-use（agent-desktop）";
+    let Some(bin) = bin() else {
+        return EnvCheck::unavailable(
+            name,
+            None,
+            "未检测到 computer-use（agent-desktop CLI）",
+            Some(
+                "请安装 agent-desktop 并确保其位于 PATH 中，或通过环境变量 STEPLENS_COMPUTER_USE_BIN 指定可执行文件路径"
+                    .into(),
+            ),
+        );
+    };
+    let path = Some(bin.display().to_string());
+    match run(&["version"]) {
+        Ok(value) => {
+            let version = value
+                .get("data")
+                .and_then(|d| d.get("version"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let os = value
+                .get("data")
+                .and_then(|d| d.get("os"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("windows");
+            EnvCheck::available(
+                name,
+                path,
+                version,
+                format!("computer-use CLI 可用（{os}），桌面步骤将优先通过它执行"),
+            )
+        }
+        Err(e) => EnvCheck::unavailable(
+            name,
+            path,
+            format!("已找到 agent-desktop，但无法正常执行：{}", e.message),
+            Some("请检查 agent-desktop 安装是否完整，或重新安装后重试".into()),
+        ),
+    }
 }
 
 fn run(args: &[&str]) -> Result<Value, ExecError> {
