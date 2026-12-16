@@ -2497,6 +2497,15 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 26px 64px -26px rgba(6, 34, 48, 0.55), 0 10px 24px -14px rgba(6, 34, 48, 0.3);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.plan-col.is-current {
+  border-color: rgba(27, 117, 104, 0.55);
+  box-shadow: 0 26px 64px -26px rgba(6, 34, 48, 0.55), 0 0 0 2px rgba(27, 117, 104, 0.28);
+}
+html[data-theme="dark"] .plan-col.is-current {
+  border-color: rgba(111, 214, 197, 0.55);
+  box-shadow: 0 26px 64px -26px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(111, 214, 197, 0.25);
 }
 .plan-head {
   padding: 28px 30px 22px;
@@ -2574,6 +2583,7 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   border-top: 1px solid rgba(20, 40, 50, 0.1);
 }
 .plan-popular {
+  display: none;
   position: absolute;
   top: -11px;
   left: 50%;
@@ -2587,6 +2597,9 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   line-height: 1.4;
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+.plan-col.is-current .plan-popular {
+  display: inline-block;
 }
 .plan-btn {
   width: 100%;

@@ -57,6 +57,7 @@
   }
 
   const platformButtons = Array.from(document.querySelectorAll(".actions [data-platform]"));
+  const planColumns = Array.from(document.querySelectorAll(".plan-card .plan-col[data-platform]"));
 
   function applyDetectedPlatform() {
     const platform = detectPlatform();
@@ -68,6 +69,11 @@
       dl.classList.toggle("dark", matched);
       dl.classList.toggle("light", !matched);
       dl.setAttribute("data-detected", matched ? "true" : "false");
+    });
+    planColumns.forEach((col) => {
+      const matched = col.dataset.platform === platform;
+      col.classList.toggle("is-current", matched);
+      col.querySelectorAll(".plan-btn").forEach((btn) => btn.classList.toggle("primary", matched));
     });
   }
 
@@ -352,7 +358,7 @@
   const UI = {
     zh: {
       title: "StepLens — 把每一次操作，变成清晰的分步文档",
-      desc: "StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先，桌面端与 Android 预览版已发布。",
+      desc: "StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先。",
       brandAria: "StepLens 首页",
       repoLabel: `GitHub 仓库：${REPO_URL}`,
       switchLang: "切换语言",
@@ -369,7 +375,7 @@
     },
     en: {
       title: "StepLens — Turn every interaction into a clear step-by-step guide",
-      desc: "StepLens quietly records clicks, shortcuts and scrolling while you work, highlights the control you used and writes the description. Export to HTML, Markdown, Word or PDF. Local-first, with desktop and Android preview builds.",
+      desc: "StepLens quietly records clicks, shortcuts and scrolling while you work, highlights the control you used and writes the description. Export to HTML, Markdown, Word or PDF. Local-first.",
       brandAria: "StepLens home",
       repoLabel: `GitHub repository: ${REPO_URL}`,
       switchLang: "Switch language",
@@ -401,6 +407,7 @@
     "安装包": "Installer",
     "便携版": "Portable",
     "推荐": "Recommended",
+    "本机": "This device",
     "免安装": "No install",
     "预览版 · DMG · Universal": "Preview · DMG · Universal",
     "免安装 · 直接运行": "Portable · no install",
@@ -507,8 +514,8 @@
     "回到编辑器打磨细节": "Polish details in the editor",
     "选择格式，一键导出": "Pick a format and export",
     "现在，就把操作变成文档": "Turn your actions into docs now",
-    "1.0.0-preview.19 预览版 · 0.1.0–0.9.0 为测试版 · Windows / macOS 桌面端与 Android 预览版":
-      "1.0.0-preview.19 Preview · 0.1.0–0.9.0 were test builds · Desktop for Windows / macOS and Android preview",
+    "1.0.0-preview.19 预览版 · 0.1.0–0.9.0 为测试版":
+      "1.0.0-preview.19 Preview · 0.1.0–0.9.0 were test builds",
     "查看完整 Release 说明": "View full release notes",
     "GitHub 源码与 README": "GitHub source & README",
     "© 2026 StepLens · 本地优先": "© 2026 StepLens · Local-first",

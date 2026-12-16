@@ -6,7 +6,7 @@
     <title>StepLens — 把每一次操作，变成清晰的分步文档</title>
     <meta
       name="description"
-      content="StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先，桌面端与 Android 预览版已发布。"
+      content="StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先。"
     />
     <meta name="theme-color" content="#2f6f7f" />
     <link rel="icon" type="image/png" href="assets/icon.png" />
@@ -92,7 +92,7 @@
       <header class="hero" id="top">
         <div class="badge">
           <b>预览版</b>
-          1.0.0-preview.19 · Windows · macOS · Android
+          1.0.0-preview.19
         </div>
         <h1>把每一次操作，<br /><span>变成清晰的分步文档</span></h1>
         <p class="lede">
@@ -127,7 +127,7 @@
                   <b>安装包</b>
                   <small>StepLens_1.0.0-preview.19_x64-setup.exe</small>
                 </span>
-                <span class="di-tag">推荐</span>
+                <span class="di-tag">本机</span>
               </button>
               <button type="button" class="dl-item" role="menuitem" data-dl-target="windowsPortable">
                 <span class="di-main">
@@ -426,10 +426,10 @@
           <div class="cta-kicker">下载</div>
           <h2>现在，就把操作变成文档</h2>
           <p class="cta-sub">
-            1.0.0-preview.19 预览版 · 0.1.0–0.9.0 为测试版 · Windows / macOS 桌面端与 Android 预览版
+            1.0.0-preview.19 预览版 · 0.1.0–0.9.0 为测试版
           </p>
           <div class="plan-card" role="list" aria-label="下载 StepLens">
-            <article class="plan-col plan-windows" role="listitem">
+            <article class="plan-col plan-windows is-current" data-platform="windows" role="listitem">
               <div class="plan-head">
                 <h3>Windows</h3>
                 <p class="plan-desc">Windows 10 / 11 · x64</p>
@@ -446,10 +446,10 @@
                 <li>HTML / Markdown / Word / PDF 导出</li>
               </ul>
               <div class="plan-action">
-                <span class="plan-popular">推荐</span>
+                <span class="plan-popular">本机</span>
                 <button
                   type="button"
-                  class="plan-btn primary"
+                  class="plan-btn"
                   data-dl-target="windowsInstaller"
                   aria-haspopup="dialog"
                 >
@@ -469,7 +469,7 @@
               </div>
             </article>
 
-            <article class="plan-col plan-macos" role="listitem">
+            <article class="plan-col plan-macos" data-platform="macos" role="listitem">
               <div class="plan-head">
                 <h3>macOS</h3>
                 <p class="plan-desc">macOS 13+ · Apple Silicon / Intel</p>
@@ -485,6 +485,7 @@
                 <li>AI 自动生成暂不支持 macOS</li>
               </ul>
               <div class="plan-action">
+                <span class="plan-popular">本机</span>
                 <button
                   type="button"
                   class="plan-btn"
@@ -499,7 +500,7 @@
               </div>
             </article>
 
-            <article class="plan-col plan-android" role="listitem">
+            <article class="plan-col plan-android" data-platform="android" role="listitem">
               <div class="plan-head">
                 <h3>Android</h3>
                 <p class="plan-desc">Android 预览版 · release 签名</p>
@@ -515,6 +516,7 @@
                 <li>屏幕录制与真实文件导出待接入</li>
               </ul>
               <div class="plan-action">
+                <span class="plan-popular">本机</span>
                 <button
                   type="button"
                   class="plan-btn"
