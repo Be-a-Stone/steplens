@@ -157,6 +157,12 @@ pub fn plan(requirement: &str, ai: &steplens_core::settings::AiSettings) -> Resu
     planner::plan(requirement, ai)
 }
 
+/// 供 MCP 服务调用：执行单个桌面/本机动作。
+pub fn mcp_perform(action: &AutoAction) -> Result<Outcome, String> {
+    let mut state = DesktopState::default();
+    platform::perform(action, &mut state).map_err(|e| format!("{}: {}", e.kind, e.message))
+}
+
 /// 在后台线程执行计划；进度通过 `sl://auto-status` / `sl://step-added` 推送。
 pub fn execute_plan(app: AppHandle, project_id: String, plan: AutoPlan) {
     AUTOMATION_RUNNING.store(true, Ordering::SeqCst);

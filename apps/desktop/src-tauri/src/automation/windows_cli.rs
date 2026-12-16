@@ -7,7 +7,6 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -25,6 +24,13 @@ fn find_bin() -> Option<PathBuf> {
         if p.is_file() {
             return Some(p);
         }
+    }
+    if let Some(p) = crate::tool_install::configured_bin("windows_cli") {
+        return Some(p);
+    }
+    let installed = crate::tool_install::tools_dir().join("wincli").join("wincli.exe");
+    if installed.is_file() {
+        return Some(installed);
     }
     if let Ok(path) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path) {
@@ -47,9 +53,8 @@ fn find_bin() -> Option<PathBuf> {
     extra.into_iter().find(|p| p.is_file())
 }
 
-fn bin() -> Option<&'static PathBuf> {
-    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
-    BIN.get_or_init(find_bin).as_ref()
+fn bin() -> Option<PathBuf> {
+    find_bin()
 }
 
 pub fn available() -> bool {
@@ -58,7 +63,7 @@ pub fn available() -> bool {
 
 fn raw(args: &[&str]) -> Result<(i32, String, String), ExecError> {
     let bin = bin().ok_or_else(|| ExecError::new("windows_cli", "未配置 Windows CLI（wincli）"))?;
-    let mut cmd = Command::new(bin);
+    let mut cmd = Command::new(&bin);
     cmd.args(args);
     cmd.creation_flags(CREATE_NO_WINDOW);
     let output = cmd

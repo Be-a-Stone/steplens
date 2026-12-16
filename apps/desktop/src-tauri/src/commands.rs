@@ -261,6 +261,84 @@ pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan)
     Ok(id)
 }
 
+/// 快速安装并自动配置屏幕操控工具（computer_use / windows_cli），进度通过事件推送。
+#[tauri::command]
+pub async fn install_screen_tool(
+    app: AppHandle,
+    tool: String,
+) -> R<crate::tool_install::InstallResult> {
+    let emit_app = app.clone();
+    let tool_for_emit = tool.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let progress_app = emit_app.clone();
+        crate::tool_install::install_tool(&tool_for_emit, &move |p| {
+            let _ = progress_app.emit("sl://tool-install-progress", p);
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    match &result {
+        Ok(r) => {
+            let _ = app.emit(
+                "sl://tool-install-progress",
+                crate::tool_install::InstallProgress {
+                    tool: tool.clone(),
+                    phase: "done".into(),
+                    message: r.message.clone(),
+                    percent: 100,
+                    done: true,
+                    ok: Some(true),
+                    path: r.path.clone(),
+                    version: r.version.clone(),
+                    error: None,
+                },
+            );
+        }
+        Err(e) => {
+            let _ = app.emit(
+                "sl://tool-install-progress",
+                crate::tool_install::InstallProgress {
+                    tool: tool.clone(),
+                    phase: "error".into(),
+                    message: e.clone(),
+                    percent: 0,
+                    done: true,
+                    ok: Some(false),
+                    path: None,
+                    version: None,
+                    error: Some(e.clone()),
+                },
+            );
+        }
+    }
+    result
+}
+
+/// MCP 服务状态与连接配置。
+#[tauri::command]
+pub fn mcp_status() -> crate::mcp::McpStatus {
+    crate::mcp::status()
+}
+
+/// 启动 MCP 服务（仅监听本机回环地址）。
+#[tauri::command]
+pub fn mcp_start() -> R<crate::mcp::McpStatus> {
+    crate::mcp::start(None)
+}
+
+/// 停止 MCP 服务。
+#[tauri::command]
+pub fn mcp_stop() -> crate::mcp::McpStatus {
+    crate::mcp::stop()
+}
+
+/// 复制 MCP 连接配置到系统剪贴板。
+#[tauri::command]
+pub fn mcp_copy_config() -> R<()> {
+    let cfg = crate::mcp::status().config_json;
+    crate::mcp::copy_text(&cfg)
+}
+
 /// 版本检测页：返回当前版本号与运行形态（安装版 / 便携版）。
 #[tauri::command]
 pub fn get_app_version() -> crate::update::AppVersionInfo {

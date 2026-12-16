@@ -6,7 +6,6 @@
 
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -26,6 +25,13 @@ fn find_bin() -> Option<PathBuf> {
         if p.is_file() {
             return Some(p);
         }
+    }
+    if let Some(p) = crate::tool_install::configured_bin("computer_use") {
+        return Some(p);
+    }
+    let installed = crate::tool_install::tools_dir().join("agent-desktop").join("agent-desktop.exe");
+    if installed.is_file() {
+        return Some(installed);
     }
     if let Ok(path) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path) {
@@ -48,9 +54,8 @@ fn find_bin() -> Option<PathBuf> {
     extra.into_iter().find(|p| p.is_file())
 }
 
-fn bin() -> Option<&'static PathBuf> {
-    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
-    BIN.get_or_init(find_bin).as_ref()
+fn bin() -> Option<PathBuf> {
+    find_bin()
 }
 
 pub fn available() -> bool {
@@ -102,7 +107,7 @@ pub fn probe() -> EnvCheck {
 
 fn run(args: &[&str]) -> Result<Value, ExecError> {
     let bin = bin().ok_or_else(|| ExecError::new("computer_use", "未配置 computer-use 工具（agent-desktop）"))?;
-    let mut cmd = Command::new(bin);
+    let mut cmd = Command::new(&bin);
     cmd.args(args);
     #[cfg(windows)]
     {

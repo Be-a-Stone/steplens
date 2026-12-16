@@ -2,7 +2,9 @@ mod ai;
 mod automation;
 mod capture;
 mod commands;
+mod mcp;
 mod state;
+mod tool_install;
 mod update;
 
 use std::path::PathBuf;
@@ -86,6 +88,11 @@ pub fn run() {
             commands::set_hotkeys_suspended,
             commands::check_screen_control_env,
             commands::check_browser_control,
+            commands::install_screen_tool,
+            commands::mcp_status,
+            commands::mcp_start,
+            commands::mcp_stop,
+            commands::mcp_copy_config,
             commands::generate_ai_copy,
             commands::plan_auto_generate,
             commands::run_auto_generate,
