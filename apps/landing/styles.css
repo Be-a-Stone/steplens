@@ -1352,7 +1352,7 @@ html[data-theme="dark"] .theme-btn .icon-sun {
 
 /* ---------------- CTA ---------------- */
 .cta {
-  padding: clamp(90px, 14vh, 150px) 16px clamp(44px, 7vh, 70px);
+  padding: clamp(90px, 14vh, 150px) 16px 28px;
   text-align: center;
 }
 .cta p {
@@ -2119,6 +2119,27 @@ html[data-theme="dark"] .footer .icp-link:hover {
   flex-direction: column;
   min-height: 100svh;
   background-color: #2f6f7f;
+  /* 底部边缘柔和遮罩：只淡化页面底部的空白留白区，
+     滚动揭示时页脚透过渐变边缘渐显，不出现硬切分界线。
+     内边距放在 .page-inner 上，让 sticky 背景层能延伸并贴合页面内容底部。 */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 116px),
+    rgba(0, 0, 0, 0.92) calc(100% - 84px),
+    rgba(0, 0, 0, 0.62) calc(100% - 58px),
+    rgba(0, 0, 0, 0.28) calc(100% - 30px),
+    rgba(0, 0, 0, 0.07) calc(100% - 10px),
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 116px),
+    rgba(0, 0, 0, 0.92) calc(100% - 84px),
+    rgba(0, 0, 0, 0.62) calc(100% - 58px),
+    rgba(0, 0, 0, 0.28) calc(100% - 30px),
+    rgba(0, 0, 0, 0.07) calc(100% - 10px),
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 .page-inner {
   position: relative;
@@ -2130,8 +2151,12 @@ html[data-theme="dark"] .footer .icp-link:hover {
   min-height: 100svh;
   margin-top: -100vh;
   margin-top: -100svh;
+  padding-bottom: 96px;
 }
 html[data-theme="dark"] .page-content {
+  background-color: #080d10;
+}
+html[data-theme="dark"] body {
   background-color: #080d10;
 }
 .footer {
