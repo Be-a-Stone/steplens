@@ -165,3 +165,17 @@ pub fn capture_for_automation(
 ) -> Option<(String, steplens_core::Rect, u32, f64)> {
     None
 }
+
+/// AI 自动生成暂不支持 macOS。
+pub fn foreground_window_hwnd() -> Option<isize> {
+    None
+}
+
+/// AI 自动生成暂不支持 macOS。
+pub fn capture_smart_for_automation(
+    _dir: &std::path::Path,
+    _point: Option<(i32, i32)>,
+    _preferred_hwnd: Option<isize>,
+) -> Option<super::AutomationShot> {
+    None
+}

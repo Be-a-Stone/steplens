@@ -15,8 +15,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
 
-use windows::core::{BOOL, BSTR, PCWSTR};
-use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::core::{BOOL, BSTR, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
     GetMonitorInfoW, MonitorFromPoint, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, HDC,
@@ -24,7 +25,10 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
+use windows::Win32::System::Threading::{
+    GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -32,11 +36,13 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetDoubleClickTime};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, GetSystemMetrics,
-    GetWindowThreadProcessId, PostThreadMessageW, SetWindowDisplayAffinity, SetWindowsHookExW,
-    TranslateMessage, UnhookWindowsHookEx, WindowFromPoint, HHOOK, KBDLLHOOKSTRUCT, MSG,
-    MSLLHOOKSTRUCT, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL,
-    WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    CallNextHookEx, DispatchMessageW, FindWindowW, GetAncestor, GetClassNameW, GetCursorPos,
+    GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, PostThreadMessageW,
+    SetWindowDisplayAffinity, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    WindowFromPoint, GA_ROOT, HHOOK, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, SM_CXDOUBLECLK,
+    SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
 };
 
 use steplens_core::Rect;
@@ -536,25 +542,12 @@ struct Shot {
     scale: f64,
 }
 
-fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
-    let mons = monitors();
-    let idx = mons
-        .iter()
-        .position(|m| px >= m.x && px < m.x + m.w && py >= m.y && py < m.y + m.h)
-        .unwrap_or(0);
-    let m = *mons.get(idx)?;
-    if m.w <= 0 || m.h <= 0 {
+/// 从屏幕坐标区域抓取一帧并保存为 PNG（BGRA -> RGBA）。
+fn save_capture_region(dir: &Path, src_x: i32, src_y: i32, w: i32, h: i32) -> Option<String> {
+    if w <= 0 || h <= 0 {
         return None;
     }
-    let (w, h) = (m.w, m.h);
-
     unsafe {
-        // 用 MonitorFromPoint 确认物理边界；枚举值一般已足够，这里仅作兜底。
-        let hmon = MonitorFromPoint(POINT { x: px, y: py }, MONITOR_DEFAULTTONEAREST);
-        let mut mi: MONITORINFO = std::mem::zeroed();
-        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        let _ = GetMonitorInfoW(hmon, &mut mi);
-
         let screen: HDC = GetDC(None);
         if screen.is_invalid() {
             return None;
@@ -562,7 +555,7 @@ fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
         let mem = CreateCompatibleDC(Some(screen));
         let bmp = CreateCompatibleBitmap(screen, w, h);
         let old = SelectObject(mem, bmp.into());
-        let blt = BitBlt(mem, 0, 0, w, h, Some(screen), m.x, m.y, SRCCOPY).is_ok();
+        let blt = BitBlt(mem, 0, 0, w, h, Some(screen), src_x, src_y, SRCCOPY).is_ok();
 
         let mut bi: BITMAPINFO = std::mem::zeroed();
         bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
@@ -601,14 +594,34 @@ fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
         let n = FRAME_COUNTER.fetch_add(1, Ordering::SeqCst) + 1;
         let file = format!("s-{}-{}.png", now_ms(), n);
         img.save(dir.join(&file)).ok()?;
-
-        Some(Shot {
-            file,
-            frame: Rect::new(m.x as f64, m.y as f64, m.w as f64, m.h as f64),
-            index: idx as u32,
-            scale: m.scale,
-        })
+        Some(file)
     }
+}
+
+fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
+    let mons = monitors();
+    let idx = mons
+        .iter()
+        .position(|m| px >= m.x && px < m.x + m.w && py >= m.y && py < m.y + m.h)
+        .unwrap_or(0);
+    let m = *mons.get(idx)?;
+    if m.w <= 0 || m.h <= 0 {
+        return None;
+    }
+    // 用 MonitorFromPoint 确认物理边界；枚举值一般已足够，这里仅作兜底。
+    unsafe {
+        let hmon = MonitorFromPoint(POINT { x: px, y: py }, MONITOR_DEFAULTTONEAREST);
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        let _ = GetMonitorInfoW(hmon, &mut mi);
+    }
+    let file = save_capture_region(dir, m.x, m.y, m.w, m.h)?;
+    Some(Shot {
+        file,
+        frame: Rect::new(m.x as f64, m.y as f64, m.w as f64, m.h as f64),
+        index: idx as u32,
+        scale: m.scale,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -663,4 +676,273 @@ pub fn capture_for_automation(
         }
     };
     capture_at(dir, x, y).map(|s| (s.file, s.frame, s.index, s.scale))
+}
+
+// ---------------------------------------------------------------------------
+// 智能窗口识别与窗口级截图
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone)]
+struct WinMeta {
+    hwnd: isize,
+    title: String,
+    app_name: String,
+    rect: Rect,
+    class: String,
+}
+
+fn is_desktop_class(class_lower: &str) -> bool {
+    matches!(
+        class_lower,
+        "progman" | "workerw" | "shell_traywnd" | "shell_secondarytraywnd" | "multitaskingviewframe"
+    )
+}
+
+fn hwnd_class(hwnd: HWND) -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe { GetClassNameW(hwnd, &mut buf) };
+    if n <= 0 {
+        String::new()
+    } else {
+        String::from_utf16_lossy(&buf[..n as usize])
+    }
+}
+
+fn hwnd_title(hwnd: HWND) -> String {
+    let len = unsafe { GetWindowTextLengthW(hwnd) };
+    if len <= 0 {
+        return String::new();
+    }
+    let mut buf = vec![0u16; len as usize + 2];
+    let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
+    if n <= 0 {
+        String::new()
+    } else {
+        String::from_utf16_lossy(&buf[..n as usize]).trim().to_string()
+    }
+}
+
+fn hwnd_root(hwnd: HWND) -> HWND {
+    if hwnd.0.is_null() {
+        return hwnd;
+    }
+    unsafe {
+        let root = GetAncestor(hwnd, GA_ROOT);
+        if root.0.is_null() { hwnd } else { root }
+    }
+}
+
+fn hwnd_pid(hwnd: HWND) -> u32 {
+    let mut pid: u32 = 0;
+    unsafe {
+        let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    }
+    pid
+}
+
+/// StepLens 自身的主窗口/悬浮窗不作为操作目标；内置浏览器窗口是受控网页窗口，需要保留。
+fn is_ignored_self_window(hwnd: HWND) -> bool {
+    if hwnd_pid(hwnd) != unsafe { GetCurrentProcessId() } {
+        return false;
+    }
+    let title = hwnd_title(hwnd);
+    if title.contains("内置浏览器") {
+        return false;
+    }
+    true
+}
+
+fn hwnd_process_name(hwnd: HWND) -> String {
+    let pid = hwnd_pid(hwnd);
+    if pid == 0 {
+        return String::new();
+    }
+    unsafe {
+        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return String::new();
+        };
+        let mut buf = [0u16; 512];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let _ = CloseHandle(handle);
+        if !ok || len == 0 {
+            return String::new();
+        }
+        let full = String::from_utf16_lossy(&buf[..len as usize]);
+        Path::new(&full)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&full)
+            .to_string()
+    }
+}
+
+fn hwnd_rect(hwnd: HWND) -> Option<Rect> {
+    unsafe {
+        let mut r = RECT::default();
+        let dwm_ok = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            &mut r as *mut _ as *mut _,
+            std::mem::size_of::<RECT>() as u32,
+        )
+        .is_ok();
+        if !dwm_ok || r.right <= r.left || r.bottom <= r.top {
+            GetWindowRect(hwnd, &mut r).ok()?;
+        }
+        let w = (r.right - r.left) as f64;
+        let h = (r.bottom - r.top) as f64;
+        if w < 8.0 || h < 8.0 {
+            return None;
+        }
+        Some(Rect::new(r.left as f64, r.top as f64, w, h))
+    }
+}
+
+fn meta_of_hwnd(hwnd: HWND) -> Option<WinMeta> {
+    if hwnd.0.is_null() {
+        return None;
+    }
+    let root = hwnd_root(hwnd);
+    unsafe {
+        if !IsWindow(Some(root)).as_bool() || !IsWindowVisible(root).as_bool() {
+            return None;
+        }
+    }
+    if is_ignored_self_window(root) {
+        return None;
+    }
+    let class = hwnd_class(root);
+    let class_lower = class.to_lowercase();
+    if is_desktop_class(&class_lower) {
+        return None;
+    }
+    let rect = hwnd_rect(root)?;
+    let raw_title = hwnd_title(root);
+    let app_name = hwnd_process_name(root);
+    let title = if raw_title.is_empty() {
+        if !app_name.is_empty() { app_name.clone() } else { class.clone() }
+    } else {
+        raw_title
+    };
+    Some(WinMeta {
+        hwnd: root.0 as isize,
+        title,
+        app_name,
+        rect,
+        class,
+    })
+}
+
+fn preferred_meta(preferred_hwnd: Option<isize>) -> Option<WinMeta> {
+    let h = preferred_hwnd?;
+    meta_of_hwnd(HWND(h as *mut _))
+}
+
+/// 解析当前操作的目标窗口：
+/// 1) 有操作点且落在具体窗口内 -> 该窗口；落在桌面 -> 桌面（None）；
+/// 2) 无操作点 -> 当前前台窗口；前台为桌面 -> 桌面；前台为 StepLens 自身 -> 沿用上一步目标窗口；
+/// 3) 仍无法确定 -> 上一步目标窗口，否则桌面。
+fn resolve_target_window(point: Option<(i32, i32)>, preferred_hwnd: Option<isize>) -> Option<WinMeta> {
+    if let Some((px, py)) = point {
+        let hit = unsafe { WindowFromPoint(POINT { x: px, y: py }) };
+        if !hit.0.is_null() {
+            let root = hwnd_root(hit);
+            let class_lower = hwnd_class(root).to_lowercase();
+            if is_desktop_class(&class_lower) {
+                return None;
+            }
+            if !is_ignored_self_window(root) {
+                if let Some(meta) = meta_of_hwnd(root) {
+                    return Some(meta);
+                }
+            }
+        }
+    }
+    let fg = hwnd_root(unsafe { GetForegroundWindow() });
+    if !fg.0.is_null() {
+        let class_lower = hwnd_class(fg).to_lowercase();
+        if is_desktop_class(&class_lower) {
+            return None;
+        }
+        if is_ignored_self_window(fg) {
+            return preferred_meta(preferred_hwnd);
+        }
+        if let Some(meta) = meta_of_hwnd(fg) {
+            return Some(meta);
+        }
+    }
+    preferred_meta(preferred_hwnd)
+}
+
+fn capture_window_shot(dir: &Path, meta: &WinMeta) -> Option<super::AutomationShot> {
+    let x = meta.rect.x.round() as i32;
+    let y = meta.rect.y.round() as i32;
+    let w = meta.rect.w.round() as i32;
+    let h = meta.rect.h.round() as i32;
+    let file = save_capture_region(dir, x, y, w, h)?;
+    let mons = monitors();
+    let cx = x + w / 2;
+    let cy = y + h / 2;
+    let idx = mons
+        .iter()
+        .position(|m| cx >= m.x && cx < m.x + m.w && cy >= m.y && cy < m.y + m.h)
+        .unwrap_or(0);
+    let scale = mons.get(idx).map(|m| m.scale).unwrap_or(1.0);
+    Some(super::AutomationShot {
+        file,
+        frame: meta.rect,
+        screen_index: idx as u32,
+        scale_factor: scale,
+        window: Some(super::CapturedWindow {
+            hwnd: meta.hwnd,
+            title: meta.title.clone(),
+            app_name: meta.app_name.clone(),
+            rect: meta.rect,
+        }),
+    })
+}
+
+/// 当前前台窗口根句柄。
+pub fn foreground_window_hwnd() -> Option<isize> {
+    let fg = hwnd_root(unsafe { GetForegroundWindow() });
+    if fg.0.is_null() { None } else { Some(fg.0 as isize) }
+}
+
+/// 智能窗口截图：应用窗口只截窗口区域；桌面目标截取整个显示器。
+pub fn capture_smart_for_automation(
+    dir: &Path,
+    point: Option<(i32, i32)>,
+    preferred_hwnd: Option<isize>,
+) -> Option<super::AutomationShot> {
+    if let Some(meta) = resolve_target_window(point, preferred_hwnd) {
+        if let Some(shot) = capture_window_shot(dir, &meta) {
+            return Some(shot);
+        }
+    }
+    let (x, y) = match point {
+        Some(p) => p,
+        None => {
+            let mut p = POINT::default();
+            unsafe {
+                let _ = GetCursorPos(&mut p);
+            }
+            (p.x, p.y)
+        }
+    };
+    let shot = capture_at(dir, x, y)?;
+    Some(super::AutomationShot {
+        file: shot.file,
+        frame: shot.frame,
+        screen_index: shot.index,
+        scale_factor: shot.scale,
+        window: None,
+    })
+}
+
+/// 测试辅助：按窗口句柄单独截取（用于验证窗口级截图的尺寸与元数据）。
+#[cfg(test)]
+fn debug_window_meta(hwnd: isize) -> Option<(String, String, Rect)> {
+    let m = meta_of_hwnd(HWND(hwnd as *mut _))?;
+    Some((m.title, m.app_name, m.rect))
 }

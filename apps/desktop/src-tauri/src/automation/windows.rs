@@ -38,26 +38,49 @@ pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome,
             Ok(no_outcome())
         }
         AutoAction::LaunchApp { exe } => {
+            let before = crate::capture::foreground_window_hwnd();
+            let mut launched = false;
             if computer_use::available() {
                 match computer_use::launch_app(exe) {
                     Ok(()) => {
                         state.active_app = None;
-                        return Ok(no_outcome());
+                        launched = true;
                     }
                     Err(e) => eprintln!("computer-use 启动「{exe}」失败，尝试 Windows CLI：{}", e.message),
                 }
             }
-            if windows_cli::available() {
+            if !launched && windows_cli::available() {
                 match windows_cli::launch_app(exe) {
                     Ok(()) => {
                         state.active_app = None;
-                        return Ok(no_outcome());
+                        launched = true;
                     }
                     Err(e) => eprintln!("Windows CLI 启动「{exe}」失败，回退 ShellExecute：{}", e.message),
                 }
             }
-            shell_open(exe)?;
-            state.active_app = None;
+            if !launched {
+                shell_open(exe)?;
+                state.active_app = None;
+            }
+            // 等待目标窗口出现在前台，确保后续截图与新窗口关联。
+            if let Some(prev) = before {
+                let mut switched = false;
+                for _ in 0..35 {
+                    std::thread::sleep(Duration::from_millis(100));
+                    if let Some(cur) = crate::capture::foreground_window_hwnd() {
+                        if cur != prev {
+                            switched = true;
+                            break;
+                        }
+                    }
+                }
+                if !switched {
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+            } else {
+                std::thread::sleep(Duration::from_millis(900));
+            }
+            std::thread::sleep(Duration::from_millis(200));
             Ok(no_outcome())
         }
         AutoAction::Wait { ms } => {

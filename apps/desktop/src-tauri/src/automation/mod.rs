@@ -227,6 +227,8 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
         }
         Ok(())
     };
+    // 记录上一步的截图目标：None 表示尚未记录；Some(None) 表示桌面；Some(Some(w)) 表示应用窗口。
+    let mut last_target: Option<Option<crate::capture::CapturedWindow>> = None;
     let _ = app.emit(
         "sl://auto-status",
         serde_json::json!({ "type": "started", "total": total, "projectId": project_id }),
@@ -290,13 +292,91 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
         })?;
 
         let point = outcome.point;
-        let (file, frame, screen_index, scale) =
-            crate::capture::capture_for_automation(&shots_dir, point)
-                .ok_or_else(|| ExecError::new("capture", format!("第 {} 步截图失败", i + 1)))?;
+        let preferred_hwnd = last_target
+            .as_ref()
+            .and_then(|t| t.as_ref().map(|w| w.hwnd));
+        let shot = crate::capture::capture_smart_for_automation(&shots_dir, point, preferred_hwnd)
+            .ok_or_else(|| ExecError::new("capture", format!("第 {} 步截图失败", i + 1)))?;
+        let new_window = shot.window.clone();
 
+        // 若目标窗口发生变化（含从桌面进入应用窗口），先记录一条明确的窗口切换步骤，
+        // 并截取切换后的目标窗口。
+        let switched_from: Option<Option<crate::capture::CapturedWindow>> = match (&last_target, &new_window) {
+            (Some(Some(old)), Some(new)) if old.hwnd != new.hwnd => Some(Some(old.clone())),
+            (Some(None), Some(_new)) => Some(None),
+            _ => None,
+        };
+        if let (Some(prev), Some(new)) = (switched_from, new_window.as_ref()) {
+            let (sw_title, sw_desc) = match prev {
+                Some(old) => (
+                    format!("切换到「{}」", new.title),
+                    format!(
+                        "窗口切换：从「{}」（{}）切换到「{}」（{}）。",
+                        old.title, old.app_name, new.title, new.app_name
+                    ),
+                ),
+                None => (
+                    format!("切换到「{}」", new.title),
+                    format!("窗口切换：从桌面切换到「{}」（{}）。", new.title, new.app_name),
+                ),
+            };
+            let switch_shot = crate::capture::capture_smart_for_automation(
+                &shots_dir,
+                None,
+                Some(new.hwnd),
+            );
+            let (sw_file, sw_frame, sw_index, sw_scale) = match switch_shot {
+                Some(s) if s.window.is_some() => (s.file, s.frame, s.screen_index, s.scale_factor),
+                _ => (shot.file.clone(), shot.frame, shot.screen_index, shot.scale_factor),
+            };
+            let sw_raw = RawClick {
+                kind: StepKind::Manual,
+                x: new.rect.x + new.rect.w / 2.0,
+                y: new.rect.y + new.rect.h / 2.0,
+                t_ms: now_ms(),
+                target: Some(TargetInfo {
+                    role: "window".into(),
+                    name: new.title.clone(),
+                    description: new.app_name.clone(),
+                    path: format!("{} · {}", new.app_name, new.title),
+                    bounds: Some(new.rect),
+                }),
+                shot_file: Some(sw_file),
+                frame_bounds: sw_frame,
+                screen_index: sw_index,
+                scale_factor: sw_scale,
+                pre_action: false,
+            };
+            if let Some(idx) = recorder.push_click(&mut doc, sw_raw, &[]) {
+                doc.steps[idx].kind = StepKind::Manual;
+                doc.steps[idx].title = sw_title;
+                doc.steps[idx].description = sw_desc;
+            }
+            doc.touch();
+            state
+                .store
+                .write_document(&doc)
+                .map_err(|e| ExecError::new("storage", e.to_string()))?;
+            let _ = app.emit("sl://step-added", serde_json::json!({ "count": doc.steps.len() }));
+        }
+
+        let file = shot.file;
+        let frame = shot.frame;
+        let screen_index = shot.screen_index;
+        let scale = shot.scale_factor;
+        let target_path = new_window
+            .as_ref()
+            .map(|w| format!("{} · {}", w.app_name, w.title))
+            .unwrap_or_default();
         let (cx, cy) = match point {
             Some((x, y)) => (x as f64, y as f64),
-            None => (frame.x + frame.w / 2.0, frame.y + frame.h / 2.0),
+            None => {
+                if let Some(w) = &new_window {
+                    (w.rect.x + w.rect.w / 2.0, w.rect.y + w.rect.h / 2.0)
+                } else {
+                    (frame.x + frame.w / 2.0, frame.y + frame.h / 2.0)
+                }
+            }
         };
         let raw = RawClick {
             kind: StepKind::Manual,
@@ -304,10 +384,10 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
             y: cy,
             t_ms: now_ms(),
             target: Some(TargetInfo {
-                role: String::new(),
+                role: if new_window.is_some() { "window".into() } else { "desktop".into() },
                 name: step.title.clone(),
                 description: step.description.clone(),
-                path: String::new(),
+                path: target_path,
                 bounds: outcome.bounds,
             }),
             shot_file: Some(file),
@@ -321,6 +401,7 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
             doc.steps[idx].title = step.title.clone();
             doc.steps[idx].description = step.description.clone();
         }
+        last_target = Some(new_window);
         doc.touch();
         state
             .store

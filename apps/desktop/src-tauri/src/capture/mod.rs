@@ -257,6 +257,42 @@ pub fn capture_for_automation(
     platform::capture_for_automation(dir, point)
 }
 
+/// 被截取的目标窗口信息（屏幕物理像素坐标）。
+#[derive(Debug, Clone)]
+pub struct CapturedWindow {
+    pub hwnd: isize,
+    pub title: String,
+    pub app_name: String,
+    pub rect: Rect,
+}
+
+/// 智能窗口截图结果：`window` 为 None 表示目标为桌面，截取整屏。
+#[derive(Debug, Clone)]
+pub struct AutomationShot {
+    pub file: String,
+    pub frame: Rect,
+    pub screen_index: u32,
+    pub scale_factor: f64,
+    pub window: Option<CapturedWindow>,
+}
+
+/// 当前前台窗口句柄（根窗口）；无可用窗口时返回 None。
+pub fn foreground_window_hwnd() -> Option<isize> {
+    platform::foreground_window_hwnd()
+}
+
+/// 智能判断当前操作窗口并截图：
+/// - 操作目标落在应用窗口内：只截取该窗口；
+/// - 目标为桌面/无可归属应用窗口：截取整个显示器；
+/// - `preferred_hwnd` 用于兜底（例如前台暂时回到 StepLens 自身窗口时沿用上一步目标窗口）。
+pub fn capture_smart_for_automation(
+    dir: &std::path::Path,
+    point: Option<(i32, i32)>,
+    preferred_hwnd: Option<isize>,
+) -> Option<AutomationShot> {
+    platform::capture_smart_for_automation(dir, point, preferred_hwnd)
+}
+
 /// 探测权限与后端可用性。`available` 表示采集后端本身是否就绪。
 pub fn check_permissions(app: &AppHandle) -> HelperStatus {
     let available = platform::backend_available(app);

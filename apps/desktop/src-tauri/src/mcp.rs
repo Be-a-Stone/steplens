@@ -55,7 +55,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sl_screenshot",
-            "description": "截取当前主屏幕截图，返回图片与屏幕物理坐标信息",
+            "description": "智能截取当前操作窗口；若当前目标为桌面则截取整屏，返回图片、范围类型与屏幕物理坐标信息",
             "inputSchema": empty
         },
         {
@@ -439,20 +439,38 @@ fn call_tool(name: &str, args: &Value) -> Result<Vec<Value>, String> {
         "sl_screenshot" => {
             let dir = std::env::temp_dir().join("stepslens-mcp");
             fs::create_dir_all(&dir).map_err(|e| format!("创建截图目录失败：{e}"))?;
-            let (file, frame, screen_index, scale) =
-                crate::capture::capture_for_automation(&dir, Some((1, 1)))
-                    .ok_or_else(|| "截屏失败".to_string())?;
-            let path: PathBuf = dir.join(&file);
+            let shot = crate::capture::capture_smart_for_automation(&dir, None, None)
+                .ok_or_else(|| "截屏失败".to_string())?;
+            let path: PathBuf = dir.join(&shot.file);
             let bytes = fs::read(&path).map_err(|e| format!("读取截图失败：{e}"))?;
             let data = base64::engine::general_purpose::STANDARD.encode(bytes);
-            let meta = json!({
-                "file": path.display().to_string(),
-                "screenIndex": screen_index,
-                "scaleFactor": scale,
-                "frame": { "x": frame.x, "y": frame.y, "w": frame.w, "h": frame.h }
-            });
+            let frame = json!({ "x": shot.frame.x, "y": shot.frame.y, "w": shot.frame.w, "h": shot.frame.h });
+            let meta = if let Some(w) = &shot.window {
+                json!({
+                    "scope": "window",
+                    "file": path.display().to_string(),
+                    "screenIndex": shot.screen_index,
+                    "scaleFactor": shot.scale_factor,
+                    "frame": frame,
+                    "window": {
+                        "title": w.title,
+                        "appName": w.app_name,
+                        "hwnd": w.hwnd,
+                        "rect": { "x": w.rect.x, "y": w.rect.y, "w": w.rect.w, "h": w.rect.h }
+                    }
+                })
+            } else {
+                json!({
+                    "scope": "desktop",
+                    "file": path.display().to_string(),
+                    "screenIndex": shot.screen_index,
+                    "scaleFactor": shot.scale_factor,
+                    "frame": frame
+                })
+            };
+            let label = if shot.window.is_some() { "已截取当前操作窗口" } else { "已截取桌面整屏" };
             Ok(vec![
-                text_content(format!("已截取主屏幕：{}", serde_json::to_string(&meta).unwrap_or_default())),
+                text_content(format!("{label}：{}", serde_json::to_string(&meta).unwrap_or_default())),
                 json!({ "type": "image", "data": data, "mimeType": "image/png" }),
             ])
         }
