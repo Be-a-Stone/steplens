@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck } from "../api";
+import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder from "./HotkeyRecorder";
 import Icon from "./Icon";
@@ -43,6 +43,69 @@ const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string }[] = [
   { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11" },
   { key: "annotate", label: "屏幕标注", placeholder: "Ctrl+Shift+F6" },
 ];
+
+function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "0 B";
+  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(2)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${Math.round(n)} B`;
+}
+
+const PROXY_MODE_OPTIONS: [Settings["network"]["proxyMode"], string][] = [
+  ["none", "不使用代理（直连）"],
+  ["system", "使用系统代理"],
+  ["manual", "手动代理配置"],
+  ["pac", "使用自动配置脚本"],
+];
+
+/// 更新说明：轻量 Markdown 渲染（与版本更新弹窗一致的标题 / 列表样式）。
+function ReleaseNotes({ body }: { body: string }) {
+  const nodes: ReactNode[] = [];
+  let list: string[] = [];
+  const flushList = () => {
+    if (list.length) {
+      nodes.push(
+        <ul className="update-list" key={`ul-${nodes.length}`}>
+          {list.map((t, i) => (
+            <li key={i}>{t}</li>
+          ))}
+        </ul>,
+      );
+      list = [];
+    }
+  };
+  body.split("\n").forEach((raw, idx) => {
+    const line = raw.trimEnd();
+    if (line.startsWith("- ")) {
+      list.push(line.slice(2));
+      return;
+    }
+    flushList();
+    if (line.startsWith("## [")) return;
+    if (line.startsWith("### ")) {
+      nodes.push(
+        <h4 className="update-h4" key={idx}>
+          {line.slice(4).trim()}
+        </h4>,
+      );
+    } else if (line.startsWith("## ")) {
+      nodes.push(
+        <h3 className="update-h3" key={idx}>
+          {line.slice(3).trim()}
+        </h3>,
+      );
+    } else if (line.trim() !== "") {
+      nodes.push(<p key={idx}>{line}</p>);
+    }
+  });
+  flushList();
+  return (
+    <div className="version-notes">
+      <div className="version-notes-head">更新内容</div>
+      <div className="update-body">{nodes}</div>
+    </div>
+  );
+}
 
 /// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示；缺失时提供快速安装。
 function EnvCard({
@@ -142,6 +205,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadedPath, setDownloadedPath] = useState<string | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
   const [portableAsk, setPortableAsk] = useState<UpdateCheck | null>(null);
   const [toolProgress, setToolProgress] = useState<Record<string, InstallProgress>>({});
   const [toolResults, setToolResults] = useState<Record<string, InstallResult>>({});
@@ -182,6 +246,15 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     const un = listen<InstallProgress>("sl://tool-install-progress", (e) => {
       const p = e.payload;
       setToolProgress((prev) => ({ ...prev, [p.tool]: p }));
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  useEffect(() => {
+    const un = listen<UpdateProgress>("sl://update-progress", (e) => {
+      setUpdateProgress(e.payload);
     });
     return () => {
       un.then((f) => f());
@@ -336,14 +409,16 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     setUpdateBusy(true);
     setUpdateError(null);
     setDownloadedPath(null);
+    setUpdateProgress(null);
     try {
       const res = await api.checkUpdate();
       setUpdateResult(res);
       setVersionInfo({ currentVersion: res.currentVersion, edition: res.edition });
       if (res.edition === "portable") setPortableAsk(res);
     } catch (e) {
-      setUpdateError(String(e));
-      toast(`检查更新失败：${e}`);
+      const msg = String(e);
+      setUpdateError(`检查更新失败：${msg}`);
+      toast(`检查更新失败：${msg}`);
     } finally {
       setUpdateBusy(false);
     }
@@ -353,13 +428,16 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     if (!updateResult?.downloadUrl || !updateResult.downloadName) return;
     setDownloadBusy(true);
     setUpdateError(null);
+    setDownloadedPath(null);
+    setUpdateProgress(null);
     try {
       const path = await api.downloadUpdate(updateResult.downloadUrl, updateResult.downloadName);
       setDownloadedPath(path);
-      toast(`安装包已下载到 ${path}`);
     } catch (e) {
-      setUpdateError(String(e));
-      toast(`下载失败：${e}`);
+      const msg = String(e);
+      setUpdateError(`下载或安装更新失败：${msg}`);
+      toast(`更新失败：${msg}`);
+      setUpdateProgress(null);
     } finally {
       setDownloadBusy(false);
     }
@@ -390,6 +468,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     setS({ ...s, hotkeys: { ...s.hotkeys, ...patch } });
   const setOverlay = (patch: Partial<Settings["overlay"]>) =>
     setS({ ...s, overlay: { ...s.overlay, ...patch } });
+  const setNetwork = (patch: Partial<Settings["network"]>) =>
+    setS({ ...s, network: { ...s.network, ...patch } });
 
   const selected = s.ai.prompts.find((p) => p.id === s.ai.promptId) ?? s.ai.prompts[0];
   const setPromptBody = (body: string) => {
@@ -399,6 +479,37 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   };
 
   const save = async () => {
+    if (s.network.proxyMode === "manual") {
+      const host = s.network.manualHost.trim();
+      if (!host) {
+        toast("手动代理配置无效：请填写代理地址");
+        return;
+      }
+      const port = Number(s.network.manualPort);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        toast("手动代理配置无效：端口必须在 1–65535 之间");
+        return;
+      }
+      if (s.network.manualUsername.includes("@") || s.network.manualPassword.includes("@")) {
+        toast("手动代理配置无效：用户名或密码不能包含 @ 字符");
+        return;
+      }
+      if (s.network.manualUsername.trim().includes(":")) {
+        toast("手动代理配置无效：用户名不能包含 : 字符");
+        return;
+      }
+    }
+    if (s.network.proxyMode === "pac") {
+      const url = s.network.pacUrl.trim();
+      if (!url) {
+        toast("自动配置脚本无效：请填写 PAC 脚本地址");
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        toast("自动配置脚本无效：地址需以 http:// 或 https:// 开头");
+        return;
+      }
+    }
     const seen = new Map<string, string>();
     for (const row of HOTKEY_ROWS) {
       const raw = s.hotkeys[row.key].trim();
@@ -889,10 +1000,13 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               便携版暂不支持应用内检查更新与直接下载，可前往 GitHub 最新 Release 页面查看并手动下载安装包。
             </p>
           )}
+          {updateResult?.hasUpdate && updateResult.releaseNotes && (
+            <ReleaseNotes body={updateResult.releaseNotes} />
+          )}
           {updateResult?.hasUpdate && updateResult.downloadUrl && (
             <div className="version-update-box">
               <div>
-                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载 Windows 安装包：
+                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载并自动安装 Windows 安装包：
                 <code>{updateResult.downloadName}</code>
               </div>
               <div className="version-actions">
@@ -902,16 +1016,59 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
                   disabled={downloadBusy}
                 >
                   <Icon name="download" size={14} />
-                  {downloadBusy ? "下载中…" : "下载新版本安装包"}
+                  {downloadBusy ? "正在下载并安装…" : "下载并安装新版本"}
                 </button>
                 <button
                   className="btn small ghost"
                   onClick={() => openReleasePage(updateResult.releaseUrl)}
                 >
-                  查看 Release 说明
+                  查看 Release 页面
                 </button>
               </div>
-              {downloadedPath && (
+              {updateProgress &&
+                (updateProgress.phase === "downloading" ||
+                  updateProgress.phase === "downloaded" ||
+                  updateProgress.phase === "installing") && (
+                  <div className="update-progress">
+                    <div className="update-progress-head">
+                      <span>
+                        {updateProgress.phase === "downloading"
+                          ? "正在下载更新包…"
+                          : updateProgress.phase === "downloaded"
+                            ? "下载完成"
+                            : "正在启动安装程序…"}
+                      </span>
+                      <span>
+                        {updateProgress.percent != null
+                          ? `${updateProgress.percent.toFixed(0)}%`
+                          : ""}
+                      </span>
+                    </div>
+                    <div
+                      className={`update-progress-track ${
+                        updateProgress.percent == null ? "indeterminate" : ""
+                      }`}
+                    >
+                      <span
+                        style={
+                          updateProgress.percent != null
+                            ? { width: `${Math.max(2, Math.min(100, updateProgress.percent))}%` }
+                            : undefined
+                        }
+                      />
+                    </div>
+                    <div className="update-progress-meta">
+                      <span>
+                        {formatBytes(updateProgress.downloaded)}
+                        {updateProgress.total
+                          ? ` / ${formatBytes(updateProgress.total)}`
+                          : ""}
+                      </span>
+                      {updateProgress.message && <span>{updateProgress.message}</span>}
+                    </div>
+                  </div>
+                )}
+              {downloadedPath && updateProgress?.phase !== "installing" && (
                 <p className="version-downloaded">
                   安装包已保存到：<code>{downloadedPath}</code>
                 </p>
@@ -921,9 +1078,100 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           {updateResult?.hasUpdate && !updateResult.downloadUrl && updateResult.message && (
             <p className="env-hint">提示：{updateResult.message}</p>
           )}
-          {updateError && <p className="env-error">检查更新失败：{updateError}</p>}
+          {updateError && <p className="env-error">{updateError}</p>}
           <p className="settings-hint">
-            安装版点击「检查更新」会访问 GitHub Releases 比较版本，并可直接下载对应版本的安装包到系统下载目录；便携版仅提供跳转 GitHub 最新 Release 页面的入口。
+            安装版点击「检查更新」会访问 GitHub Releases 比较版本并自动展示 Release 更新说明；下载完成后会自动启动安装程序，覆盖更新当前安装版本并重新启动应用。便携版仅提供跳转 GitHub 最新 Release 页面的入口。
+          </p>
+        </section>
+      );
+      break;
+
+    case "network":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="app" size={15} />
+            <h4>网络配置</h4>
+          </div>
+          <p className="settings-hint" style={{ marginTop: 0 }}>
+            以下代理设置将用于版本检查、更新包下载、AI 文案与屏幕操控工具下载等网络请求，保存后即时生效。
+          </p>
+          <div className="seg-inline network-mode">
+            {PROXY_MODE_OPTIONS.map(([value, label]) => (
+              <label key={value} className={s.network.proxyMode === value ? "on" : ""}>
+                <input
+                  type="radio"
+                  name="proxy-mode"
+                  checked={s.network.proxyMode === value}
+                  onChange={() => setNetwork({ proxyMode: value })}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {s.network.proxyMode === "manual" && (
+            <div className="settings-grid network-grid">
+              <label>代理协议</label>
+              <select
+                value={s.network.manualProtocol}
+                onChange={(e) => setNetwork({ manualProtocol: e.target.value })}
+              >
+                <option value="http">HTTP 代理（支持 HTTPS 目标）</option>
+              </select>
+              <label>代理地址</label>
+              <input
+                type="text"
+                value={s.network.manualHost}
+                placeholder="127.0.0.1 或 proxy.example.com"
+                onChange={(e) => setNetwork({ manualHost: e.target.value })}
+              />
+              <label>端口</label>
+              <input
+                type="number"
+                min={1}
+                max={65535}
+                value={s.network.manualPort || ""}
+                placeholder="8080"
+                onChange={(e) => setNetwork({ manualPort: Number(e.target.value) || 0 })}
+              />
+              <label>用户名</label>
+              <input
+                type="text"
+                value={s.network.manualUsername}
+                placeholder="可选"
+                autoComplete="off"
+                onChange={(e) => setNetwork({ manualUsername: e.target.value })}
+              />
+              <label>密码</label>
+              <input
+                type="password"
+                value={s.network.manualPassword}
+                placeholder="可选"
+                autoComplete="new-password"
+                onChange={(e) => setNetwork({ manualPassword: e.target.value })}
+              />
+            </div>
+          )}
+          {s.network.proxyMode === "pac" && (
+            <div className="settings-grid network-grid">
+              <label>PAC 脚本地址</label>
+              <input
+                type="text"
+                value={s.network.pacUrl}
+                placeholder="https://example.com/proxy.pac"
+                onChange={(e) => setNetwork({ pacUrl: e.target.value })}
+              />
+            </div>
+          )}
+          <p className="settings-hint">
+            {s.network.proxyMode === "none" &&
+              "不使用代理，所有网络请求直接连接目标服务器。"}
+            {s.network.proxyMode === "system" &&
+              "读取并使用系统代理设置（Windows 系统代理 / 自动配置脚本）；解析失败时请求会返回明确错误。"}
+            {s.network.proxyMode === "manual" &&
+              "手动指定 HTTP 代理地址与端口（可填写用户名/密码进行 Basic 认证）；HTTP 代理同时支持通过 CONNECT 访问 HTTPS 目标。"}
+            {s.network.proxyMode === "pac" &&
+              "填写自动配置脚本（.pac）地址，系统会按目标 URL 解析出实际代理；脚本无法获取或解析失败时请求会返回明确错误。"}
           </p>
         </section>
       );

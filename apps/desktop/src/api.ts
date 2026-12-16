@@ -149,6 +149,18 @@ export type ExportFormat = "html" | "markdown" | "both" | "docx" | "pdf";
 
 export type BrowserSolution = "builtin" | "system";
 
+export type ProxyMode = "none" | "system" | "manual" | "pac";
+
+export type NetworkSettings = {
+  proxyMode: ProxyMode;
+  manualProtocol: string;
+  manualHost: string;
+  manualPort: number;
+  manualUsername: string;
+  manualPassword: string;
+  pacUrl: string;
+};
+
 export type EnvCheck = {
   available: boolean;
   name: string;
@@ -178,6 +190,15 @@ export type UpdateCheck = {
   downloadUrl: string | null;
   downloadName: string | null;
   releaseUrl: string;
+  releaseNotes: string | null;
+  message: string | null;
+};
+
+export type UpdateProgress = {
+  phase: "downloading" | "downloaded" | "installing";
+  downloaded: number;
+  total: number | null;
+  percent: number | null;
   message: string | null;
 };
 
@@ -279,6 +300,7 @@ export type Settings = {
   exportFormat: ExportFormat;
   browser: BrowserSolution;
   overlay: OverlaySettings;
+  network: NetworkSettings;
 };
 
 export const api = {

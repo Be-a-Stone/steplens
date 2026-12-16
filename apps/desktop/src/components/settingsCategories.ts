@@ -8,6 +8,7 @@ export type SettingsCategory =
   | "ai"
   | "screen"
   | "version"
+  | "network"
   | "hotkeys";
 
 export type SettingsCategoryMeta = {
@@ -24,7 +25,8 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
   { id: "annotation", label: "自动圈选形状", desc: "录制时自动圈出控件的形状", icon: "crop" },
   { id: "ai", label: "AI 文案", desc: "生成步骤标题与说明的接口配置、浏览器与提示词模板", icon: "sparkles" },
   { id: "screen", label: "屏幕操控", desc: "computer-use 与 Windows CLI 环境检测", icon: "monitor" },
-  { id: "version", label: "版本检测", desc: "检查最新版本与下载更新", icon: "download" },
+  { id: "version", label: "版本检测", desc: "检查最新版本、更新说明与自动安装", icon: "download" },
+  { id: "network", label: "网络配置", desc: "更新与网络请求的代理 / PAC 设置", icon: "app" },
   { id: "hotkeys", label: "全局快捷键", desc: "开始 / 结束录制的快捷键", icon: "keyboard" },
 ];
 
