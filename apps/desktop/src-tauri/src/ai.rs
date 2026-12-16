@@ -12,7 +12,7 @@ use std::time::Duration;
 use steplens_core::ai::{DescribeInput, Describer};
 use steplens_core::domain::{Document, Step};
 use steplens_core::events::draft_copy;
-use steplens_core::settings::AiSettings;
+use steplens_core::settings::{AiSettings, NetworkSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AiMode {
@@ -38,8 +38,9 @@ pub fn generate_document(
     ai: &AiSettings,
     system_prompt: &str,
     mode: AiMode,
+    network: &NetworkSettings,
 ) -> usize {
-    let describer = ModeDescriber { ai, system: system_prompt, mode };
+    let describer = ModeDescriber { ai, system: system_prompt, mode, network };
     let app_name = doc.capture.app_name.clone();
     let total = doc.steps.len();
     let mut changed = 0;
@@ -60,7 +61,7 @@ pub fn generate_document(
     }
 
     if mode == AiMode::Overwrite {
-        if let Some(new_title) = generate_doc_title(doc, ai) {
+        if let Some(new_title) = generate_doc_title(doc, ai, network) {
             let t = new_title.trim().to_string();
             if !t.is_empty() && doc.title != t {
                 doc.title = t;
@@ -86,6 +87,7 @@ struct ModeDescriber<'a> {
     ai: &'a AiSettings,
     system: &'a str,
     mode: AiMode,
+    network: &'a NetworkSettings,
 }
 
 impl Describer for ModeDescriber<'_> {
@@ -95,7 +97,7 @@ impl Describer for ModeDescriber<'_> {
             return fallback();
         }
 
-        let content = match chat(self.ai, self.system, &user_prompt(input, self.mode)) {
+        let content = match chat(self.ai, self.system, &user_prompt(input, self.mode), self.network) {
             Some(c) => c,
             None => return fallback(),
         };
@@ -117,7 +119,7 @@ impl Describer for ModeDescriber<'_> {
 }
 
 /// 用一次独立调用为整份文档拟标题；失败返回 None（保留原标题）。
-fn generate_doc_title(doc: &Document, ai: &AiSettings) -> Option<String> {
+fn generate_doc_title(doc: &Document, ai: &AiSettings, network: &NetworkSettings) -> Option<String> {
     if !ai.enabled || ai.endpoint.trim().is_empty() {
         return None;
     }
@@ -145,7 +147,7 @@ fn generate_doc_title(doc: &Document, ai: &AiSettings) -> Option<String> {
         doc.capture.app_name, doc.title, steps
     );
 
-    let content = chat(ai, system, &user)?;
+    let content = chat(ai, system, &user, network)?;
     let title = content
         .lines()
         .next()
@@ -193,7 +195,12 @@ fn user_prompt(input: &DescribeInput, mode: AiMode) -> String {
 }
 
 /// 调用 OpenAI / DeepSeek Chat Completions 兼容端点，返回 assistant 文本内容。
-pub(crate) fn chat(ai: &AiSettings, system: &str, user: &str) -> Option<String> {
+pub(crate) fn chat(
+    ai: &AiSettings,
+    system: &str,
+    user: &str,
+    network: &NetworkSettings,
+) -> Option<String> {
     let body = serde_json::json!({
         "model": ai.model,
         "messages": [
@@ -204,7 +211,10 @@ pub(crate) fn chat(ai: &AiSettings, system: &str, user: &str) -> Option<String> 
     })
     .to_string();
 
-    let mut req = ureq::post(ai.endpoint.trim())
+    let endpoint = ai.endpoint.trim();
+    let agent = crate::network::agent_for_url(network, endpoint).ok()?;
+    let mut req = agent
+        .post(endpoint)
         .timeout(Duration::from_secs(20))
         .set("Content-Type", "application/json");
     if !ai.api_key.trim().is_empty() {

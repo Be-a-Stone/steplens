@@ -11,6 +11,7 @@ use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use steplens_core::settings::NetworkSettings;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -191,8 +192,11 @@ fn download_file(
     start: u8,
     end: u8,
     emit: &dyn Fn(InstallProgress),
+    network: &NetworkSettings,
 ) -> Result<(), String> {
-    let resp = ureq::get(url)
+    let agent = crate::network::agent_for_url(network, url)?;
+    let resp = agent
+        .get(url)
         .set("User-Agent", "StepLens-Installer")
         .timeout(Duration::from_secs(900))
         .call()
@@ -367,15 +371,22 @@ fn configure_environment(tool: &str, exe: &Path) -> Result<(), String> {
 }
 
 /// 安装并配置指定工具：`computer_use` 或 `windows_cli`。
-pub fn install_tool(tool: &str, emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, String> {
+pub fn install_tool(
+    tool: &str,
+    emit: &dyn Fn(InstallProgress),
+    network: &NetworkSettings,
+) -> Result<InstallResult, String> {
     match tool {
-        "computer_use" => install_computer_use(emit),
-        "windows_cli" => install_windows_cli(emit),
+        "computer_use" => install_computer_use(emit, network),
+        "windows_cli" => install_windows_cli(emit, network),
         _ => Err(format!("未知的屏幕操控工具：{tool}")),
     }
 }
 
-fn install_computer_use(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, String> {
+fn install_computer_use(
+    emit: &dyn Fn(InstallProgress),
+    network: &NetworkSettings,
+) -> Result<InstallResult, String> {
     let tool = "computer_use";
     emit(InstallProgress::step(tool, "checking", 5, "正在检查 computer-use 安装源（npm / registry）…"));
     let final_dir = tools_dir().join("agent-desktop");
@@ -438,7 +449,10 @@ fn install_computer_use(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult,
         }
 
         // 兜底：直接从 npm registry 下载 tarball 并用系统 tar 解压。
-        let meta_text = ureq::get("https://registry.npmjs.org/agent-desktop/latest")
+        let meta_url = "https://registry.npmjs.org/agent-desktop/latest";
+        let meta_agent = crate::network::agent_for_url(network, meta_url)?;
+        let meta_text = meta_agent
+            .get(meta_url)
             .set("User-Agent", "StepLens-Installer")
             .timeout(Duration::from_secs(20))
             .call()
@@ -454,7 +468,7 @@ fn install_computer_use(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult,
             .ok_or_else(|| "agent-desktop registry 未返回下载地址".to_string())?
             .to_string();
         let tgz = tmp.join("agent-desktop.tgz");
-        download_file(tool, &tarball, &tgz, "下载 agent-desktop 安装包", 25, 65, emit)?;
+        download_file(tool, &tarball, &tgz, "下载 agent-desktop 安装包", 25, 65, emit, network)?;
         emit(InstallProgress::step(tool, "extracting", 70, "正在解压 agent-desktop…"));
         let extract_dir = tmp.join("extract");
         fs::create_dir_all(&extract_dir).map_err(|e| format!("创建解压目录失败：{e}"))?;
@@ -519,7 +533,10 @@ fn dotnet_has_sdk(dotnet: &Path) -> bool {
     }
 }
 
-fn install_windows_cli(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, String> {
+fn install_windows_cli(
+    emit: &dyn Fn(InstallProgress),
+    network: &NetworkSettings,
+) -> Result<InstallResult, String> {
     let tool = "windows_cli";
     emit(InstallProgress::step(tool, "checking", 5, "正在检查 Windows CLI（wincli）安装源…"));
     let final_dir = tools_dir().join("wincli");
@@ -534,7 +551,7 @@ fn install_windows_cli(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, 
             let archive = archive.trim().to_string();
             if !archive.is_empty() {
                 let zip = tmp.join("wincli-bin.zip");
-                download_file(tool, &archive, &zip, "下载 Windows CLI 安装包", 15, 70, emit)?;
+                download_file(tool, &archive, &zip, "下载 Windows CLI 安装包", 15, 70, emit, network)?;
                 emit(InstallProgress::step(tool, "extracting", 75, "正在解压 Windows CLI 安装包…"));
                 let extract_dir = tmp.join("bin-extract");
                 extract_zip(&zip, &extract_dir)?;
@@ -553,7 +570,10 @@ fn install_windows_cli(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, 
 
         // 官方发布包不包含 wincli，需要安装 .NET SDK 并从源码构建 CLI。
         emit(InstallProgress::step(tool, "checking", 10, "正在获取 Windows CLI 最新版本…"));
-        let release_text = ureq::get("https://api.github.com/repos/sbroenne/mcp-windows/releases/latest")
+        let release_url = "https://api.github.com/repos/sbroenne/mcp-windows/releases/latest";
+        let release_agent = crate::network::agent_for_url(network, release_url)?;
+        let release_text = release_agent
+            .get(release_url)
             .set("User-Agent", "StepLens-Installer")
             .set("Accept", "application/vnd.github+json")
             .timeout(Duration::from_secs(20))
@@ -570,7 +590,7 @@ fn install_windows_cli(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, 
             .to_string();
         let source_url = format!("https://github.com/sbroenne/mcp-windows/archive/refs/tags/{tag}.zip");
         let source_zip = tmp.join("source.zip");
-        download_file(tool, &source_url, &source_zip, "下载 wincli 源码包", 15, 40, emit)?;
+        download_file(tool, &source_url, &source_zip, "下载 wincli 源码包", 15, 40, emit, network)?;
 
         emit(InstallProgress::step(tool, "extracting", 43, "正在解压 wincli 源码…"));
         let source_dir = tmp.join("source");
@@ -604,6 +624,7 @@ fn install_windows_cli(emit: &dyn Fn(InstallProgress)) -> Result<InstallResult, 
                 50,
                 55,
                 emit,
+                network,
             )?;
             let dotnet_dir = tools_dir().join("dotnet");
             fs::create_dir_all(&dotnet_dir).map_err(|e| format!("创建 .NET 目录失败：{e}"))?;

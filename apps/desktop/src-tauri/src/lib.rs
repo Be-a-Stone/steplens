@@ -4,6 +4,7 @@ mod automation;
 mod capture;
 mod commands;
 mod mcp;
+mod network;
 mod state;
 mod tool_install;
 mod update;

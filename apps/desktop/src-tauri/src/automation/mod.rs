@@ -153,8 +153,12 @@ pub fn is_running() -> bool {
     AUTOMATION_RUNNING.load(Ordering::SeqCst)
 }
 
-pub fn plan(requirement: &str, ai: &steplens_core::settings::AiSettings) -> Result<AutoPlan, String> {
-    planner::plan(requirement, ai)
+pub fn plan(
+    requirement: &str,
+    ai: &steplens_core::settings::AiSettings,
+    network: &steplens_core::settings::NetworkSettings,
+) -> Result<AutoPlan, String> {
+    planner::plan(requirement, ai, network)
 }
 
 /// 供 MCP 服务调用：执行单个桌面/本机动作。

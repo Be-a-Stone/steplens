@@ -228,12 +228,14 @@ pub struct AutoPlanPreview {
 /// 用 LLM 把需求转为执行计划（不执行）。失败时返回明确错误。
 #[tauri::command]
 pub async fn plan_auto_generate(app: AppHandle, requirement: String) -> R<AutoPlanPreview> {
-    let ai = {
+    let (ai, network) = {
         let st = app.state::<AppState>();
         let s = st.settings.lock().unwrap();
-        s.ai.clone()
+        (s.ai.clone(), s.network.clone())
     };
-    let plan = tauri::async_runtime::spawn_blocking(move || crate::automation::plan(&requirement, &ai))
+    let plan = tauri::async_runtime::spawn_blocking(move || {
+        crate::automation::plan(&requirement, &ai, &network)
+    })
         .await
         .map_err(|e| e.to_string())??;
     let requires_confirmation = plan.requires_confirmation();
@@ -265,15 +267,21 @@ pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan)
 #[tauri::command]
 pub async fn install_screen_tool(
     app: AppHandle,
+    state: State<'_, AppState>,
     tool: String,
 ) -> R<crate::tool_install::InstallResult> {
+    let network = state.settings.lock().unwrap().network.clone();
     let emit_app = app.clone();
     let tool_for_emit = tool.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let progress_app = emit_app.clone();
-        crate::tool_install::install_tool(&tool_for_emit, &move |p| {
-            let _ = progress_app.emit("sl://tool-install-progress", p);
-        })
+        crate::tool_install::install_tool(
+            &tool_for_emit,
+            &move |p| {
+                let _ = progress_app.emit("sl://tool-install-progress", p);
+            },
+            &network,
+        )
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -385,21 +393,34 @@ pub fn get_app_version() -> crate::update::AppVersionInfo {
 
 /// 检查更新：安装版请求 GitHub Releases 比较版本；便携版返回受限提示。
 #[tauri::command]
-pub async fn check_update() -> R<crate::update::UpdateCheck> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn check_update(state: State<'_, AppState>) -> R<crate::update::UpdateCheck> {
+    let network = state.settings.lock().unwrap().network.clone();
+    tauri::async_runtime::spawn_blocking(move || {
         let edition = crate::update::detect_edition();
-        crate::update::check_update(edition)
+        crate::update::check_update(edition, &network)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// 下载指定版本的安装包到系统下载目录，返回保存路径。
+/// 下载指定版本的安装包（实时推送进度），下载完成后在 Windows 安装版上自动静默安装并重启。
 #[tauri::command]
-pub async fn download_update(url: String, file_name: String) -> R<String> {
-    tauri::async_runtime::spawn_blocking(move || crate::update::download_installer(&url, &file_name))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn download_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+    file_name: String,
+) -> R<String> {
+    if crate::update::detect_edition() != crate::update::Edition::Installer {
+        return Err("便携版不支持应用内下载与自动安装，请前往 GitHub Release 页面手动下载。".into());
+    }
+    let network = state.settings.lock().unwrap().network.clone();
+    let worker_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::update::download_installer(&worker_app, &network, &url, &file_name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// 启动时的版本更新提示。
@@ -532,6 +553,8 @@ pub fn get_settings(state: State<AppState>) -> Settings {
 /// 快捷键无效或注册失败时回滚到旧快捷键并返回错误，不写入设置。
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
+    // 先校验网络配置，无效时不改动快捷键也不写盘。
+    crate::network::validate_settings(&settings.network)?;
     let previous = state.settings.lock().unwrap().hotkeys.clone();
     if let Err(e) = crate::apply_hotkeys(&app, &settings.hotkeys) {
         let _ = crate::apply_hotkeys(&app, &previous);
@@ -610,14 +633,14 @@ fn run_ai_for_project(
     project_id: &str,
     mode: crate::ai::AiMode,
 ) -> Result<usize, String> {
-    let (ai, system) = {
+    let (ai, system, network) = {
         let st = app.state::<AppState>();
         let s = st.settings.lock().unwrap();
-        (s.ai.clone(), s.prompt_body())
+        (s.ai.clone(), s.prompt_body(), s.network.clone())
     };
     let st = app.state::<AppState>();
     let mut doc = st.store.load(project_id).map_err(|e| e.to_string())?;
-    let changed = crate::ai::generate_document(&mut doc, &ai, &system, mode);
+    let changed = crate::ai::generate_document(&mut doc, &ai, &system, mode, &network);
     if changed > 0 {
         st.store.write_document(&doc).map_err(|e| e.to_string())?;
     }

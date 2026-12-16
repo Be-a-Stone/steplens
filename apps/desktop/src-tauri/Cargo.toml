@@ -42,5 +42,6 @@ windows = { version = "0.62", features = [
   "Win32_Graphics_Dwm",
   "Win32_System_DataExchange",
   "Win32_System_Memory",
+  "Win32_Networking_WinHttp",
 ] }
 image = { version = "0.25", default-features = false, features = ["png"] }

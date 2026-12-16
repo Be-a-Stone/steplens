@@ -4,11 +4,14 @@
 //! 由前端确认后跳转到 GitHub 最新 Release 页面。
 
 use std::cmp::Ordering;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use steplens_core::settings::NetworkSettings;
+use tauri::{AppHandle, Emitter};
+use crate::network;
 
 pub const RELEASES_API: &str =
     "https://api.github.com/repos/Be-a-Stone/steplens/releases?per_page=30";
@@ -39,7 +42,42 @@ pub struct UpdateCheck {
     pub download_url: Option<String>,
     pub download_name: Option<String>,
     pub release_url: String,
+    /// 对应 Release 的更新说明（Markdown）。
+    pub release_notes: Option<String>,
     pub message: Option<String>,
+}
+
+/// 更新包下载/安装进度事件（`sl://update-progress`）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgress {
+    pub phase: String,
+    pub downloaded: u64,
+    pub total: Option<u64>,
+    pub percent: Option<f64>,
+    pub message: Option<String>,
+}
+
+fn emit_progress(
+    app: &AppHandle,
+    phase: &str,
+    downloaded: u64,
+    total: Option<u64>,
+    message: Option<String>,
+) {
+    let percent = total
+        .filter(|t| *t > 0)
+        .map(|t| ((downloaded as f64 / t as f64) * 100.0).clamp(0.0, 100.0));
+    let _ = app.emit(
+        "sl://update-progress",
+        UpdateProgress {
+            phase: phase.to_string(),
+            downloaded,
+            total,
+            percent,
+            message,
+        },
+    );
 }
 
 pub fn current_version() -> String {
@@ -177,6 +215,8 @@ struct GhRelease {
     #[serde(default)]
     html_url: Option<String>,
     #[serde(default)]
+    body: String,
+    #[serde(default)]
     draft: bool,
     #[serde(default)]
     assets: Vec<GhAsset>,
@@ -192,7 +232,7 @@ fn pick_installer_asset(assets: &[GhAsset], version: &str) -> Option<GhAsset> {
         .cloned()
 }
 
-fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAsset>)> {
+fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAsset>, String)> {
     let mut best: Option<(Ver, &GhRelease, String)> = None;
     for rel in releases {
         if rel.draft {
@@ -239,7 +279,7 @@ fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAss
             format!("https://github.com/Be-a-Stone/steplens/releases/tag/v{latest}")
         });
     let asset = pick_installer_asset(&rel.assets, &latest);
-    Some((latest, html, asset))
+    Some((latest, html, asset, rel.body.clone()))
 }
 
 fn releases_url() -> String {
@@ -251,7 +291,7 @@ fn releases_url() -> String {
 }
 
 /// 检查更新：便携版返回受限结果，安装版请求 GitHub Releases 并比较版本。
-pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
+pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<UpdateCheck, String> {
     let current = current_version();
     if edition == Edition::Portable {
         return Ok(UpdateCheck {
@@ -262,6 +302,7 @@ pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
             download_url: None,
             download_name: None,
             release_url: LATEST_RELEASE_PAGE.to_string(),
+            release_notes: None,
             message: Some(
                 "便携版不支持应用内检查更新与直接下载，请前往 GitHub 最新 Release 页面手动下载安装包。"
                     .into(),
@@ -269,10 +310,12 @@ pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
         });
     }
     let url = releases_url();
-    let resp = ureq::get(&url)
+    let agent = network::agent_for_url(network, &url)?;
+    let resp = agent
+        .get(&url)
         .set("User-Agent", "StepLens-Updater")
         .set("Accept", "application/vnd.github+json")
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(20))
         .call()
         .map_err(|e| format!("无法获取版本信息：{e}"))?;
     let text = resp
@@ -280,7 +323,7 @@ pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
         .map_err(|e| format!("读取版本信息失败：{e}"))?;
     let releases: Vec<GhRelease> =
         serde_json::from_str(&text).map_err(|e| format!("解析版本信息失败：{e}"))?;
-    let Some((latest, release_url, asset)) = select_latest(&releases) else {
+    let Some((latest, release_url, asset, body)) = select_latest(&releases) else {
         return Err("没有找到可用的版本发布记录".into());
     };
     let has_update = matches!(compare_versions(&latest, &current), Some(Ordering::Greater));
@@ -289,6 +332,7 @@ pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
     } else {
         None
     };
+    let notes = body.trim().to_string();
     Ok(UpdateCheck {
         edition,
         current_version: current,
@@ -305,6 +349,11 @@ pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
             None
         },
         release_url,
+        release_notes: if has_update && !notes.is_empty() {
+            Some(notes)
+        } else {
+            None
+        },
         message,
     })
 }
@@ -321,8 +370,13 @@ fn downloads_dir() -> PathBuf {
         .join("Downloads")
 }
 
-/// 下载安装包到系统下载目录，返回保存路径。
-pub fn download_installer(url: &str, file_name: &str) -> Result<String, String> {
+/// 下载安装包到系统下载目录；下载完成后在 Windows 安装版上自动静默安装并重启。
+pub fn download_installer(
+    app: &AppHandle,
+    network: &NetworkSettings,
+    url: &str,
+    file_name: &str,
+) -> Result<String, String> {
     let url = url.trim();
     if !(url.starts_with("https://github.com/") || url.starts_with("http://127.0.0.1")) {
         return Err("更新安装包地址不合法（仅允许 GitHub 发布地址）".into());
@@ -341,15 +395,97 @@ pub fn download_installer(url: &str, file_name: &str) -> Result<String, String> 
     let dir = downloads_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建下载目录失败：{e}"))?;
     let path = dir.join(name);
-    let resp = ureq::get(url)
+    let agent = network::agent_for_url(network, url)?;
+    let resp = agent
+        .get(url)
         .set("User-Agent", "StepLens-Updater")
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(600))
         .call()
         .map_err(|e| format!("下载失败：{e}"))?;
-    let mut reader = resp.into_reader().take(200 * 1024 * 1024);
+    let total = resp
+        .header("Content-Length")
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .filter(|n| *n > 0);
+    let mut reader = resp.into_reader().take(300 * 1024 * 1024);
     let mut out = std::fs::File::create(&path).map_err(|e| format!("写入安装包失败：{e}"))?;
-    std::io::copy(&mut reader, &mut out).map_err(|e| format!("保存安装包失败：{e}"))?;
+    emit_progress(app, "downloading", 0, total, None);
+    let mut buf = [0u8; 64 * 1024];
+    let mut downloaded: u64 = 0;
+    let mut last_emit = Instant::now();
+    let mut last_percent: i32 = -1;
+    loop {
+        let n = match reader.read(&mut buf) {
+            Ok(n) => n,
+            Err(e) => {
+                drop(out);
+                let _ = std::fs::remove_file(&path);
+                return Err(format!("下载更新包失败：{e}"));
+            }
+        };
+        if n == 0 {
+            break;
+        }
+        if let Err(e) = out.write_all(&buf[..n]) {
+            drop(out);
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("保存安装包失败：{e}"));
+        }
+        downloaded += n as u64;
+        let pct = total
+            .map(|t| ((downloaded as f64 / t as f64) * 100.0) as i32)
+            .unwrap_or(-1);
+        if last_emit.elapsed() >= Duration::from_millis(100) || pct != last_percent {
+            last_percent = pct;
+            last_emit = Instant::now();
+            emit_progress(app, "downloading", downloaded, total, None);
+        }
+    }
+    if let Err(e) = out.flush() {
+        drop(out);
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("保存安装包失败：{e}"));
+    }
+    drop(out);
+    emit_progress(app, "downloaded", downloaded, total, Some("下载完成".into()));
+
+    #[cfg(target_os = "windows")]
+    {
+        launch_installer(&path).map_err(|e| format!("{e}（安装包已保存到 {}）", path.display()))?;
+        emit_progress(
+            app,
+            "installing",
+            downloaded,
+            total,
+            Some("安装程序已启动，应用即将退出并自动完成更新…".into()),
+        );
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            app2.exit(0);
+        });
+    }
     Ok(path.display().to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn launch_installer(path: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    // 先写入批处理并延迟约 2 秒再启动安装程序，让当前应用完成退出，
+    // 避免 NSIS 安装器遇到仍在运行的旧进程而需要强制关闭。
+    let bat = std::env::temp_dir().join("stepslens-update-run.bat");
+    let content = format!(
+        "@echo off\r\nping -n 3 127.0.0.1 >nul\r\nstart \"\" \"{}\" /S /UPDATE /R\r\n",
+        path.display()
+    );
+    std::fs::write(&bat, content).map_err(|e| format!("启动安装程序失败：写入更新脚本失败（{e}）"))?;
+    std::process::Command::new("cmd.exe")
+        .arg("/C")
+        .arg(&bat)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("启动安装程序失败：{e}"))
 }
 
 #[cfg(test)]
@@ -399,20 +535,29 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let (latest, url, asset) = select_latest(&releases).unwrap();
+        let (latest, url, asset, body) = select_latest(&releases).unwrap();
         assert_eq!(latest, "1.0.0-preview.10");
         assert!(url.ends_with("v1.0.0-preview.10"));
+        assert_eq!(body, "");
         let asset = asset.unwrap();
         assert_eq!(asset.name, "StepLens_1.0.0-preview.10_x64-setup.exe");
         assert_eq!(asset.browser_download_url, "https://github.com/x/setup.exe");
+
+        let with_body: Vec<GhRelease> = serde_json::from_str(
+            r#"[{"tag_name":"v2.0.0","body":"新增与修复","assets":[]}]"#,
+        )
+        .unwrap();
+        let (_, _, _, body) = select_latest(&with_body).unwrap();
+        assert_eq!(body, "新增与修复");
     }
 
     #[test]
     fn portable_check_reports_restricted_without_network() {
-        let r = check_update(Edition::Portable).unwrap();
+        let r = check_update(Edition::Portable, &NetworkSettings::default()).unwrap();
         assert!(!r.has_update);
         assert_eq!(r.release_url, LATEST_RELEASE_PAGE);
         assert!(r.latest_version.is_none());
+        assert!(r.release_notes.is_none());
         assert!(r.message.unwrap().contains("便携版"));
     }
 }

@@ -1,7 +1,7 @@
 //! 用 LLM 把自然语言需求转换为受约束的操作计划（JSON）。
 
 use steplens_core::automation::AutoPlan;
-use steplens_core::settings::AiSettings;
+use steplens_core::settings::{AiSettings, NetworkSettings};
 
 const SYSTEM_PROMPT: &str = r#"你是 Windows 桌面操作的自动化规划器。根据用户需求生成严格的 JSON 计划，只输出 JSON，不要解释。
 可用动作（action.type）：
@@ -23,7 +23,7 @@ const SYSTEM_PROMPT: &str = r#"你是 Windows 桌面操作的自动化规划器�
 7) 只允许上述动作；禁止任何 shell、注册表或系统命令。需要下载或启动程序时如实使用对应动作（用户会被要求确认）。
 8) 输出格式：{"title":"文档标题","steps":[{"title":"步骤标题","description":"说明","action":{"type":"open_url","url":"https://example.com"}}]}"#;
 
-pub fn plan(requirement: &str, ai: &AiSettings) -> Result<AutoPlan, String> {
+pub fn plan(requirement: &str, ai: &AiSettings, network: &NetworkSettings) -> Result<AutoPlan, String> {
     let req = requirement.trim();
     if req.is_empty() {
         return Err("请输入要生成的教程需求".into());
@@ -36,7 +36,7 @@ pub fn plan(requirement: &str, ai: &AiSettings) -> Result<AutoPlan, String> {
     }
 
     let user = format!("用户需求：{req}\n请输出 JSON 计划。");
-    let content = crate::ai::chat(ai, SYSTEM_PROMPT, &user)
+    let content = crate::ai::chat(ai, SYSTEM_PROMPT, &user, network)
         .ok_or_else(|| "AI 规划失败（网络或接口错误）".to_string())?;
     let cleaned = strip_code_fence(&content);
     let plan: AutoPlan =
@@ -89,7 +89,7 @@ mod tests {
             serde_json::from_str(&text).expect("解析 settings.json");
         let req = std::env::var("STEPLENS_LIVE_REQ")
             .unwrap_or_else(|_| "生成一个 Java 环境配置教程".to_string());
-        let plan = super::plan(&req, &settings.ai).expect("AI 规划应成功");
+        let plan = super::plan(&req, &settings.ai, &steplens_core::settings::NetworkSettings::default()).expect("AI 规划应成功");
         plan.validate().expect("计划应通过校验");
         assert!(!plan.steps.is_empty());
         eprintln!("LIVE_PLAN title={:?} steps={}", plan.title, plan.steps.len());
