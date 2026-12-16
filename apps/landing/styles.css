@@ -2436,15 +2436,13 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   max-width: 640px;
 }
 .plan-card {
-  width: min(1120px, 100%);
+  width: min(1180px, 100%);
   margin: clamp(26px, 4vh, 40px) auto 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  overflow: hidden;
-  border-radius: 26px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 34px 80px -26px rgba(6, 34, 48, 0.55), 0 12px 28px -14px rgba(6, 34, 48, 0.3);
+  gap: 22px;
+  align-items: stretch;
+  background: transparent;
   color: var(--ink);
   text-align: left;
 }
@@ -2452,10 +2450,11 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-right: 1px solid rgba(20, 40, 50, 0.1);
-}
-.plan-col:last-child {
-  border-right: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 26px 64px -26px rgba(6, 34, 48, 0.55), 0 10px 24px -14px rgba(6, 34, 48, 0.3);
 }
 .plan-head {
   padding: 28px 30px 22px;
@@ -2616,13 +2615,10 @@ html[data-theme="dark"] .dl-channel.pending:hover {
   position: relative;
   z-index: 1;
 }
-html[data-theme="dark"] .plan-card {
+html[data-theme="dark"] .plan-col {
   background: rgba(15, 20, 23, 0.9);
   border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 34px 80px -26px rgba(0, 0, 0, 0.75), 0 12px 28px -14px rgba(0, 0, 0, 0.5);
-}
-html[data-theme="dark"] .plan-col {
-  border-right-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 26px 64px -26px rgba(0, 0, 0, 0.75), 0 10px 24px -14px rgba(0, 0, 0, 0.5);
 }
 html[data-theme="dark"] .plan-divider {
   background: rgba(255, 255, 255, 0.1);
@@ -2664,16 +2660,7 @@ html[data-theme="dark"] .plan-alt:hover {
 @media (max-width: 960px) {
   .plan-card {
     grid-template-columns: 1fr;
-  }
-  .plan-col {
-    border-right: 0;
-    border-bottom: 1px solid rgba(20, 40, 50, 0.1);
-  }
-  .plan-col:last-child {
-    border-bottom: 0;
-  }
-  html[data-theme="dark"] .plan-col {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
+    gap: 18px;
   }
   .plan-action {
     margin-top: 0;
