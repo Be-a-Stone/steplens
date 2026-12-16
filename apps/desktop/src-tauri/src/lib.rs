@@ -93,6 +93,7 @@ pub fn run() {
             commands::mcp_start,
             commands::mcp_stop,
             commands::mcp_copy_config,
+            commands::copy_text,
             commands::generate_ai_copy,
             commands::plan_auto_generate,
             commands::run_auto_generate,

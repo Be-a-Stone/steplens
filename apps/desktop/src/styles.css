@@ -1346,6 +1346,16 @@ select:focus-visible {
 .open-link:hover {
   color: var(--accent-hover);
 }
+.open-link:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.card-share {
+  color: var(--sub);
+}
+.card-share:hover {
+  color: var(--accent);
+}
 
 /* ---------------- 编辑器：左步骤栏 / 中画布 / 右详情栏 ---------------- */
 .editor {

@@ -17,6 +17,7 @@ import PluginPicker from "./PluginPicker";
 import Icon from "./Icon";
 import Logo from "./Logo";
 import { relTime } from "../format";
+import { buildProjectShareText } from "../share";
 import type { PluginDef } from "../plugins";
 import { useModalClose } from "../useModalClose";
 
@@ -168,11 +169,21 @@ export default function Home({
   };
 
   const recent = projects.slice(0, 6);
-  const todayLabel = new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
+  const shareDoc = async (id: string, title: string) => {
+    setSharingId(id);
+    try {
+      const doc = await api.loadProject(id);
+      const text = buildProjectShareText(doc);
+      await api.copyText(text);
+      toast(`已复制「${doc.title || title}」的分享内容，可直接粘贴到 agent 对话`);
+    } catch (e) {
+      toast(`分享失败：${e}`);
+    } finally {
+      setSharingId(null);
+    }
+  };
 
   // AI 自动生成：先用 LLM 生成计划，再由用户确认后执行。
   const handleAuto = async (text: string) => {
@@ -275,7 +286,6 @@ export default function Home({
               <span className="breadcrumb-slash">/</span>
               <strong>{showSettings ? "设置" : "全部文档"}</strong>
             </div>
-            <span className="topbar-date">{todayLabel} · 本地优先</span>
           </header>
           <div className="home-main-scroll">
           {showSettings ? (
@@ -476,6 +486,18 @@ export default function Home({
                             }}
                           >
                             打开 <Icon name="arrowRight" size={14} />
+                          </button>
+                          <button
+                            className="open-hint open-link card-share"
+                            aria-label={`分享文档：${p.title}`}
+                            disabled={sharingId === p.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              shareDoc(p.id, p.title);
+                            }}
+                          >
+                            <Icon name="share" size={13} />
+                            {sharingId === p.id ? "复制中…" : "分享"}
                           </button>
                         </div>
                       </div>

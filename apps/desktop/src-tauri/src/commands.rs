@@ -339,6 +339,12 @@ pub fn mcp_copy_config() -> R<()> {
     crate::mcp::copy_text(&cfg)
 }
 
+/// 复制任意文本到系统剪贴板（文档分享等）。
+#[tauri::command]
+pub fn copy_text(text: String) -> R<()> {
+    crate::mcp::copy_text(&text)
+}
+
 /// 版本检测页：返回当前版本号与运行形态（安装版 / 便携版）。
 #[tauri::command]
 pub fn get_app_version() -> crate::update::AppVersionInfo {

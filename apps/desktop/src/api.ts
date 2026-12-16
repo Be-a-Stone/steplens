@@ -260,6 +260,7 @@ export const api = {
   mcpStart: () => invoke<McpStatus>("mcp_start"),
   mcpStop: () => invoke<McpStatus>("mcp_stop"),
   mcpCopyConfig: () => invoke<void>("mcp_copy_config"),
+  copyText: (text: string) => invoke<void>("copy_text", { text }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
   planAutoGenerate: (requirement: string) =>

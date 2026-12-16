@@ -15,13 +15,6 @@ type Props = {
   busy?: boolean;
 };
 
-const MANUAL_SUGGESTIONS = ["如何导出月度报表", "新建客户并填写资料", "配置系统通知"];
-const AUTO_SUGGESTIONS = [
-  "生成一个 Java 环境配置教程",
-  "安装并配置 Node.js 开发环境",
-  "配置 Git 与 SSH 密钥",
-];
-
 /// 对话式输入框：手动模式新建文档；自动模式提交需求生成执行计划。
 export default function Composer({ mode, onCreate, onAuto, notice, busy }: Props) {
   const [text, setText] = useState("");
@@ -70,13 +63,6 @@ export default function Composer({ mode, onCreate, onAuto, notice, busy }: Props
           <span>{notice}</span>
         </div>
       )}
-      <div className="suggestions">
-        {(auto ? AUTO_SUGGESTIONS : MANUAL_SUGGESTIONS).map((s) => (
-          <button key={s} className="suggestion" onClick={() => setText(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

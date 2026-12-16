@@ -132,7 +132,7 @@ function previewMcpStatus() {
       2,
     ),
     tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
-    version: "1.0.0-preview.14",
+    version: "1.0.0-preview.15",
   };
 }
 
@@ -207,7 +207,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-preview.14",
+        version: "1.0.0-preview.15",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -216,17 +216,17 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-preview.14", edition: "installer" };
+      return { currentVersion: "1.0.0-preview.15", edition: "installer" };
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-preview.14",
-        latestVersion: "1.0.0-preview.15",
+        currentVersion: "1.0.0-preview.15",
+        latestVersion: "1.0.0-preview.16",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.15/StepLens_1.0.0-preview.15_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-preview.15_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.15",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.16/StepLens_1.0.0-preview.16_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-preview.16_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.16",
         message: null,
       };
     case "download_update":
@@ -250,6 +250,8 @@ function handle(cmd: string, args: any): unknown {
       mcpRunning = false;
       return previewMcpStatus();
     case "mcp_copy_config":
+      return null;
+    case "copy_text":
       return null;
 
     // ---- 项目 / 文档 ----
