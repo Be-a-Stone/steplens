@@ -169,9 +169,17 @@ fn user_prompt(input: &DescribeInput, mode: AiMode) -> String {
     let label = target.and_then(|t| t.label()).unwrap_or("（无）");
     let path = target.map(|t| t.path.as_str()).filter(|p| !p.is_empty()).unwrap_or("（无）");
 
+    let detail = {
+        let lines = step.detail_lines();
+        if lines.is_empty() {
+            String::new()
+        } else {
+            format!("\n识别详情：{}", lines.join("；"))
+        }
+    };
     let base = format!(
-        "应用：{}\n步骤：{}/{}\n操作：{:?}\n目标控件：{}\n控件路径：{}",
-        input.app_name, input.index, input.total, step.kind, label, path
+        "应用：{}\n步骤：{}/{}\n操作：{:?}\n目标控件：{}\n控件路径：{}{}",
+        input.app_name, input.index, input.total, step.kind, label, path, detail
     );
 
     match mode {

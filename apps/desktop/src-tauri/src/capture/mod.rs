@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter};
 use tauri::Manager;
 
 use crate::state::AppState;
-use steplens_core::events::RawClick;
+use steplens_core::events::{RawClick, RawDrag, RawSelection, RawTextSelect, RawZoom};
 use steplens_core::{Document, Rect, ScreenInfo, StepKind, TargetInfo};
 
 // 按平台选择采集后端目录。非 macOS 一律走 windows 目录（当前为占位实现）。
@@ -100,6 +100,98 @@ pub enum HelperEvent {
         frame_bounds: Option<HelperRect>,
     },
     #[serde(rename_all = "camelCase")]
+    Selection {
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+        #[serde(default)]
+        t: u64,
+        #[serde(default)]
+        screen_index: u32,
+        #[serde(default)]
+        scale: f64,
+        #[serde(default)]
+        frame: Option<String>,
+        #[serde(default)]
+        frame_bounds: Option<HelperRect>,
+        #[serde(default)]
+        target: Option<HelperTarget>,
+        #[serde(default)]
+        items: Vec<HelperSelectionItem>,
+    },
+    #[serde(rename_all = "camelCase")]
+    TextSelect {
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+        #[serde(default)]
+        t: u64,
+        #[serde(default)]
+        screen_index: u32,
+        #[serde(default)]
+        scale: f64,
+        #[serde(default)]
+        frame: Option<String>,
+        #[serde(default)]
+        frame_bounds: Option<HelperRect>,
+        #[serde(default)]
+        target: Option<HelperTarget>,
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        rect: Option<HelperRect>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Zoom {
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+        #[serde(default)]
+        t: u64,
+        #[serde(default)]
+        screen_index: u32,
+        #[serde(default)]
+        scale: f64,
+        #[serde(default)]
+        frame: Option<String>,
+        #[serde(default)]
+        frame_bounds: Option<HelperRect>,
+        #[serde(default)]
+        target: Option<HelperTarget>,
+        #[serde(default)]
+        direction: String,
+        #[serde(default)]
+        method: String,
+        #[serde(default)]
+        delta: f64,
+    },
+    #[serde(rename_all = "camelCase")]
+    Drag {
+        #[serde(default)]
+        from_x: f64,
+        #[serde(default)]
+        from_y: f64,
+        #[serde(default)]
+        to_x: f64,
+        #[serde(default)]
+        to_y: f64,
+        #[serde(default)]
+        t: u64,
+        #[serde(default)]
+        screen_index: u32,
+        #[serde(default)]
+        scale: f64,
+        #[serde(default)]
+        frame: Option<String>,
+        #[serde(default)]
+        frame_bounds: Option<HelperRect>,
+        #[serde(default)]
+        target: Option<HelperTarget>,
+    },
+    #[serde(rename_all = "camelCase")]
     Status { message: String },
     #[serde(rename_all = "camelCase")]
     Error { message: String },
@@ -149,6 +241,27 @@ pub struct HelperTarget {
     pub path: String,
     #[serde(default)]
     pub bounds: Option<HelperRect>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HelperSelectionItem {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub role: String,
+    #[serde(default)]
+    pub state: String,
+}
+
+fn helper_target_to_target(t: HelperTarget) -> TargetInfo {
+    TargetInfo {
+        role: t.role,
+        name: t.name,
+        description: t.description,
+        path: t.path,
+        bounds: t.bounds.map(|b| b.to_rect()),
+    }
 }
 
 #[derive(Default)]
@@ -377,7 +490,13 @@ pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent
     let state = app.state::<AppState>();
     if matches!(
         event,
-        HelperEvent::Click { .. } | HelperEvent::Key { .. } | HelperEvent::Scroll { .. }
+        HelperEvent::Click { .. }
+            | HelperEvent::Key { .. }
+            | HelperEvent::Scroll { .. }
+            | HelperEvent::Selection { .. }
+            | HelperEvent::TextSelect { .. }
+            | HelperEvent::Zoom { .. }
+            | HelperEvent::Drag { .. }
     ) {
         let paused = state.session.lock().unwrap().paused.load(Ordering::SeqCst);
         if paused {
@@ -507,6 +626,139 @@ pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent
             // 连滚合并会返回 None：不写盘、不通知前端，避免刷新风暴。
             if added.is_none() {
                 return;
+            }
+            let _ = state.store.write_document(&doc);
+            let _ = app.emit("sl://step-added", step_count(&doc));
+        }
+        HelperEvent::Selection { x, y, t, screen_index, scale, frame, frame_bounds, target, items } => {
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            let frame_rect = frame_bounds
+                .map(|r| r.to_rect())
+                .filter(|r| !r.is_empty())
+                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                .unwrap_or_default();
+            let raw = RawSelection {
+                x,
+                y,
+                t_ms: t,
+                items: items
+                    .into_iter()
+                    .map(|it| steplens_core::SelectionItem {
+                        name: it.name,
+                        role: it.role,
+                        state: it.state,
+                    })
+                    .collect(),
+                target: target.map(helper_target_to_target),
+                shot_file: frame,
+                frame_bounds: frame_rect,
+                screen_index,
+                scale_factor: scale,
+                pre_action: true,
+            };
+            {
+                let mut rec = state.recorder.lock().unwrap();
+                rec.push_selection(&mut doc, raw);
+            }
+            let _ = state.store.write_document(&doc);
+            let _ = app.emit("sl://step-added", step_count(&doc));
+        }
+        HelperEvent::TextSelect { x, y, t, screen_index, scale, frame, frame_bounds, target, text, rect } => {
+            if text.trim().is_empty() {
+                return;
+            }
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            let frame_rect = frame_bounds
+                .map(|r| r.to_rect())
+                .filter(|r| !r.is_empty())
+                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                .unwrap_or_default();
+            let raw = RawTextSelect {
+                text,
+                rect: rect.map(|r| r.to_rect()),
+                x,
+                y,
+                t_ms: t,
+                target: target.map(helper_target_to_target),
+                shot_file: frame,
+                frame_bounds: frame_rect,
+                screen_index,
+                scale_factor: scale,
+                pre_action: false,
+            };
+            {
+                let mut rec = state.recorder.lock().unwrap();
+                rec.push_text_select(&mut doc, raw);
+            }
+            let _ = state.store.write_document(&doc);
+            let _ = app.emit("sl://step-added", step_count(&doc));
+        }
+        HelperEvent::Zoom { x, y, t, screen_index, scale, frame, frame_bounds, target, direction, method, delta } => {
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            let frame_rect = frame_bounds
+                .map(|r| r.to_rect())
+                .filter(|r| !r.is_empty())
+                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                .unwrap_or_default();
+            let raw = RawZoom {
+                direction,
+                method,
+                delta,
+                x,
+                y,
+                t_ms: t,
+                target: target.map(helper_target_to_target),
+                shot_file: frame,
+                frame_bounds: frame_rect,
+                screen_index,
+                scale_factor: scale,
+                pre_action: true,
+            };
+            let added = {
+                let mut rec = state.recorder.lock().unwrap();
+                rec.push_zoom(&mut doc, raw)
+            };
+            if added.is_none() {
+                return;
+            }
+            let _ = state.store.write_document(&doc);
+            let _ = app.emit("sl://step-added", step_count(&doc));
+        }
+        HelperEvent::Drag { from_x, from_y, to_x, to_y, t, screen_index, scale, frame, frame_bounds, target } => {
+            let mut doc = match state.store.load(project_id) {
+                Ok(d) => d,
+                Err(_) => return,
+            };
+            let frame_rect = frame_bounds
+                .map(|r| r.to_rect())
+                .filter(|r| !r.is_empty())
+                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                .unwrap_or_default();
+            let raw = RawDrag {
+                from_x,
+                from_y,
+                to_x,
+                to_y,
+                t_ms: t,
+                target: target.map(helper_target_to_target),
+                shot_file: frame,
+                frame_bounds: frame_rect,
+                screen_index,
+                scale_factor: scale,
+                pre_action: false,
+            };
+            {
+                let mut rec = state.recorder.lock().unwrap();
+                rec.push_drag(&mut doc, raw);
             }
             let _ = state.store.write_document(&doc);
             let _ = app.emit("sl://step-added", step_count(&doc));

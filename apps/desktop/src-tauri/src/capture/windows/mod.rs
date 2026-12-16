@@ -10,8 +10,8 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
 
@@ -29,7 +29,12 @@ use windows::Win32::System::Threading::{
     GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationSelectionItemPattern,
+    IUIAutomationSelectionPattern, IUIAutomationTextPattern, IUIAutomationTogglePattern,
+    ToggleState_Indeterminate, ToggleState_On, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
+    UIA_TextPatternId, UIA_TogglePatternId,
+};
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
     MDT_EFFECTIVE_DPI,
@@ -42,13 +47,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowDisplayAffinity, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
     WindowFromPoint, GA_ROOT, HHOOK, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, SM_CXDOUBLECLK,
     SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN,
-    WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
 };
 
 use steplens_core::Rect;
 
 use crate::state::AppState;
-use super::{HelperEvent, HelperRect, HelperScreen, HelperTarget};
+use super::{HelperEvent, HelperRect, HelperScreen, HelperSelectionItem, HelperTarget};
 
 // ---------------------------------------------------------------------------
 // 全局状态
@@ -71,6 +76,13 @@ static LAST_CLICK: Mutex<(u32, i32, i32, u32)> = Mutex::new((0, 0, 0, 0));
 /// 避免为每个消息都做一次截图与步骤写入。
 const WHEEL_COALESCE_MS: u32 = 700;
 static LAST_WHEEL_MS: AtomicU32 = AtomicU32::new(0);
+/// 缩放（Ctrl+滚轮 / 缩放快捷键）去抖窗口，避免高分辨率滚轮刷屏。
+const ZOOM_COALESCE_MS: u32 = 600;
+static LAST_ZOOM_MS: AtomicU32 = AtomicU32::new(0);
+/// 判定拖动的最小位移（像素）。
+const DRAG_THRESHOLD: f64 = 8.0;
+/// 选择状态变化等待选中动作生效的时间。
+const SELECTION_SETTLE_MS: u64 = 140;
 /// 屏幕标注期间暂停录制钩子事件。
 static INPUT_SUPPRESSED: AtomicBool = AtomicBool::new(false);
 /// 录制暂停期间忽略钩子事件。
@@ -83,6 +95,19 @@ pub fn set_input_suppressed(suppressed: bool) {
 pub fn set_paused(paused: bool) {
     RECORDING_PAUSED.store(paused, Ordering::SeqCst);
 }
+
+/// 按下后等待抬起再判定是点击 / 选择 / 文字选中 / 拖动的暂存状态。
+struct PendingLeft {
+    down: POINT,
+    t_ms: u64,
+    kind: String,
+    target: Option<UiaTarget>,
+    ctrl: bool,
+    shift: bool,
+    shot_rx: mpsc::Receiver<Option<Shot>>,
+}
+
+static PENDING_LEFT: Mutex<Option<PendingLeft>> = Mutex::new(None);
 
 // ---------------------------------------------------------------------------
 // 平台接口
@@ -244,8 +269,28 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     }
     let msg = wparam.0 as u32;
     match msg {
-        WM_LBUTTONDOWN | WM_RBUTTONDOWN => handle_click(msg, lparam),
-        WM_MOUSEWHEEL => handle_scroll(lparam),
+        WM_LBUTTONDOWN => {
+            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+            handle_left_down(&info);
+        }
+        WM_LBUTTONUP => {
+            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+            handle_left_up(&info);
+        }
+        WM_RBUTTONDOWN => {
+            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+            handle_right_down(&info);
+        }
+        WM_MOUSEWHEEL => {
+            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+            let delta = ((info.mouseData >> 16) as u16 as i16) as f64;
+            let ctrl = key_down(0x11);
+            if ctrl && delta != 0.0 {
+                handle_zoom_wheel(&info, delta);
+            } else {
+                handle_scroll(lparam);
+            }
+        }
         _ => {}
     }
     CallNextHookEx(None, code, wparam, lparam)
@@ -261,7 +306,12 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     let msg = wparam.0 as u32;
     if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
         let info = *(lparam.0 as *const KBDLLHOOKSTRUCT);
-        handle_key(info.vkCode as u16);
+        let vk = info.vkCode as u16;
+        if let Some(direction) = zoom_shortcut(vk) {
+            handle_zoom_key(direction);
+        } else {
+            handle_key(vk);
+        }
     }
     CallNextHookEx(None, code, wparam, lparam)
 }
@@ -274,57 +324,233 @@ fn backend_snapshot() -> Option<(AppHandle, String, PathBuf)> {
         .map(|b| (b.app.clone(), b.project_id.clone(), b.shots_dir.clone()))
 }
 
-unsafe fn handle_click(msg: u32, lparam: LPARAM) {
-    let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+fn key_down(vk: i32) -> bool {
+    unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
+}
+
+fn zoom_shortcut(vk: u16) -> Option<&'static str> {
+    if !key_down(0x11) || key_down(0x12) || key_down(0x5B) || key_down(0x5C) {
+        return None;
+    }
+    match vk {
+        0xBB | 0x6B => Some("in"),
+        0xBD | 0x6D => Some("out"),
+        0x30 | 0x60 => Some("reset"),
+        _ => None,
+    }
+}
+
+unsafe fn next_left_click_kind(info: &MSLLHOOKSTRUCT, pt: POINT) -> &'static str {
+    let mut last = LAST_CLICK.lock().unwrap();
+    let (lt, lx, ly, count) = *last;
+    let dbl_ms = GetDoubleClickTime();
+    let dx = (pt.x - lx).abs();
+    let dy = (pt.y - ly).abs();
+    let near = dx <= GetSystemMetrics(SM_CXDOUBLECLK) / 2
+        && dy <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+    let within = info.time >= lt && info.time - lt <= dbl_ms;
+    let n = if within && near { count + 1 } else { 1 };
+    *last = (info.time, pt.x, pt.y, n);
+    if n >= 2 { "double" } else { "click" }
+}
+
+fn shot_tuple(shot: Option<Shot>) -> (Option<String>, Option<HelperRect>, u32, f64) {
+    match shot {
+        Some(s) => (Some(s.file), Some(rect_to_helper(s.frame)), s.index, s.scale),
+        None => (None, None, 0u32, 1.0),
+    }
+}
+
+fn target_to_helper(t: &UiaTarget) -> HelperTarget {
+    HelperTarget {
+        role: t.role.clone(),
+        name: t.name.clone(),
+        description: t.description.clone(),
+        path: t.path.clone(),
+        bounds: t.bounds.map(rect_to_helper),
+    }
+}
+
+unsafe fn handle_left_down(info: &MSLLHOOKSTRUCT) {
     let pt = info.pt;
     if is_self_point(pt) {
         return;
     }
-
-    let kind = if msg == WM_RBUTTONDOWN {
-        "right"
-    } else {
-        // 双击判定：时间 + 距离都在系统阈值内则累加。
-        let mut last = LAST_CLICK.lock().unwrap();
-        let (lt, lx, ly, count) = *last;
-        let dbl_ms = GetDoubleClickTime();
-        let dx = (pt.x - lx).abs();
-        let dy = (pt.y - ly).abs();
-        let near = dx <= GetSystemMetrics(SM_CXDOUBLECLK) / 2
-            && dy <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
-        let within = info.time >= lt && info.time - lt <= dbl_ms;
-        let n = if within && near { count + 1 } else { 1 };
-        *last = (info.time, pt.x, pt.y, n);
-        if n >= 2 {
-            "double"
-        } else {
-            "click"
-        }
+    let Some((_app, _project_id, shots_dir)) = backend_snapshot() else {
+        return;
     };
+    let kind = next_left_click_kind(info, pt).to_string();
+    let target = uia_target(pt).map(|t| t.0);
+    let ctrl = key_down(0x11);
+    let shift = key_down(0x10);
+    let (tx, rx) = mpsc::channel::<Option<Shot>>();
+    let x = pt.x;
+    let y = pt.y;
+    std::thread::spawn(move || {
+        let shot = capture_at(&shots_dir, x, y);
+        let _ = tx.send(shot);
+    });
+    *PENDING_LEFT.lock().unwrap() = Some(PendingLeft {
+        down: pt,
+        t_ms: now_ms(),
+        kind,
+        target,
+        ctrl,
+        shift,
+        shot_rx: rx,
+    });
+}
 
+unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
+    let up = info.pt;
+    let pending = PENDING_LEFT.lock().unwrap().take();
+    let Some(pending) = pending else { return };
     let Some((app, project_id, shots_dir)) = backend_snapshot() else {
         return;
     };
+    let dx = (up.x - pending.down.x) as f64;
+    let dy = (up.y - pending.down.y) as f64;
+    let dist = (dx * dx + dy * dy).sqrt();
+    std::thread::spawn(move || {
+        // 拖动：不等待按下帧（“操作前”截图对选区/拖动无意义），直接按当前画面记录。
+        if dist >= DRAG_THRESHOLD {
+            let shot = capture_at(&shots_dir, up.x, up.y);
+            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
+            let target_helper = pending.target.as_ref().map(target_to_helper);
+            let skip_text = pending
+                .target
+                .as_ref()
+                .map(|t| matches!(t.control_type, 50014 | 50015 | 50027))
+                .unwrap_or(false);
+            let selected_text = if skip_text {
+                None
+            } else {
+                query_text_selection(pending.down, up)
+            };
+            if let Some(text) = selected_text {
+                let rect = Rect::new(
+                    pending.down.x.min(up.x) as f64,
+                    pending.down.y.min(up.y) as f64,
+                    dx.abs(),
+                    dy.abs(),
+                );
+                let ev = HelperEvent::TextSelect {
+                    x: pending.down.x as f64,
+                    y: pending.down.y as f64,
+                    t: pending.t_ms,
+                    screen_index,
+                    scale,
+                    frame,
+                    frame_bounds,
+                    target: target_helper,
+                    text,
+                    rect: Some(rect_to_helper(rect)),
+                };
+                super::handle_event(&app, &project_id, ev);
+            } else {
+                let ev = HelperEvent::Drag {
+                    from_x: pending.down.x as f64,
+                    from_y: pending.down.y as f64,
+                    to_x: up.x as f64,
+                    to_y: up.y as f64,
+                    t: pending.t_ms,
+                    screen_index,
+                    scale,
+                    frame,
+                    frame_bounds,
+                    target: target_helper,
+                };
+                super::handle_event(&app, &project_id, ev);
+            }
+            return;
+        }
 
-    // UIA 查询必须在当前钩子线程（已初始化 COM）同步完成，避免菜单等已消失。
-    let target = uia_target(pt);
+        // 选择 / 多选：先独立于截图等待动作生效，再取按下帧与状态快照一起落盘。
+        if let Some(pre) = pending.target.as_ref().and_then(|t| t.selection.clone()) {
+            std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
+            if let Some(items) = query_selection_after(pending.down, &pre) {
+                let pre_shot = pending
+                    .shot_rx
+                    .recv_timeout(Duration::from_secs(10))
+                    .ok()
+                    .flatten();
+                let (frame, frame_bounds, screen_index, scale) = shot_tuple(pre_shot);
+                let ev = HelperEvent::Selection {
+                    x: pending.down.x as f64,
+                    y: pending.down.y as f64,
+                    t: pending.t_ms,
+                    screen_index,
+                    scale,
+                    frame,
+                    frame_bounds,
+                    target: pending.target.as_ref().map(target_to_helper),
+                    items: items
+                        .into_iter()
+                        .map(|it| HelperSelectionItem {
+                            name: it.name,
+                            role: it.role,
+                            state: it.state,
+                        })
+                        .collect(),
+                };
+                super::handle_event(&app, &project_id, ev);
+                return;
+            }
+        }
+
+        // 普通点击 / 双击：等待按下时的“操作前”画面。
+        let pre_shot = pending
+            .shot_rx
+            .recv_timeout(Duration::from_secs(10))
+            .ok()
+            .flatten();
+        let (frame, frame_bounds, screen_index, scale) = shot_tuple(pre_shot);
+        let redact: Vec<HelperRect> = pending
+            .target
+            .as_ref()
+            .filter(|t| t.secure)
+            .and_then(|t| t.bounds)
+            .map(|r| vec![rect_to_helper(r)])
+            .unwrap_or_default();
+        let ev = HelperEvent::Click {
+            kind: pending.kind,
+            x: pending.down.x as f64,
+            y: pending.down.y as f64,
+            t: pending.t_ms,
+            screen_index,
+            scale,
+            frame,
+            frame_bounds,
+            target: pending.target.as_ref().map(target_to_helper),
+            redact,
+        };
+        super::handle_event(&app, &project_id, ev);
+    });
+}
+
+
+unsafe fn handle_right_down(info: &MSLLHOOKSTRUCT) {
+    let pt = info.pt;
+    if is_self_point(pt) {
+        return;
+    }
+    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
+        return;
+    };
+    let target = uia_target(pt).map(|t| t.0);
     let redact: Vec<HelperRect> = target
         .as_ref()
         .filter(|t| t.secure)
         .and_then(|t| t.bounds)
         .map(|r| vec![rect_to_helper(r)])
         .unwrap_or_default();
-
     let x = pt.x;
     let y = pt.y;
     std::thread::spawn(move || {
         let shot = capture_at(&shots_dir, x, y);
-        let (frame, frame_bounds, screen_index, scale) = match shot {
-            Some(s) => (Some(s.file), Some(rect_to_helper(s.frame)), s.index, s.scale),
-            None => (None, None, 0u32, 1.0),
-        };
+        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
         let ev = HelperEvent::Click {
-            kind: kind.to_string(),
+            kind: "right".to_string(),
             x: x as f64,
             y: y as f64,
             t: now_ms(),
@@ -332,14 +558,81 @@ unsafe fn handle_click(msg: u32, lparam: LPARAM) {
             scale,
             frame,
             frame_bounds,
-            target: target.map(|t| HelperTarget {
-                role: t.role,
-                name: t.name,
-                description: t.description,
-                path: t.path,
-                bounds: t.bounds.map(rect_to_helper),
-            }),
+            target: target.as_ref().map(target_to_helper),
             redact,
+        };
+        super::handle_event(&app, &project_id, ev);
+    });
+}
+
+unsafe fn handle_zoom_wheel(info: &MSLLHOOKSTRUCT, delta: f64) {
+    let pt = info.pt;
+    if is_self_point(pt) {
+        return;
+    }
+    let now = info.time;
+    if now.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
+        return;
+    }
+    LAST_ZOOM_MS.store(now, Ordering::Relaxed);
+    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
+        return;
+    };
+    let x = pt.x;
+    let y = pt.y;
+    let direction = if delta > 0.0 { "in" } else { "out" };
+    std::thread::spawn(move || {
+        let shot = capture_at(&shots_dir, x, y);
+        let target = uia_target(POINT { x, y }).map(|t| t.0);
+        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
+        let ev = HelperEvent::Zoom {
+            x: x as f64,
+            y: y as f64,
+            t: now_ms(),
+            screen_index,
+            scale,
+            frame,
+            frame_bounds,
+            target: target.as_ref().map(target_to_helper),
+            direction: direction.to_string(),
+            method: "ctrl+wheel".to_string(),
+            delta,
+        };
+        super::handle_event(&app, &project_id, ev);
+    });
+}
+
+unsafe fn handle_zoom_key(direction: &'static str) {
+    let now = now_ms() as u32;
+    if now.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
+        return;
+    }
+    LAST_ZOOM_MS.store(now, Ordering::Relaxed);
+    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
+        return;
+    };
+    let mut pt = POINT::default();
+    let _ = GetCursorPos(&mut pt);
+    if is_self_point(pt) {
+        return;
+    }
+    let (x, y) = (pt.x, pt.y);
+    std::thread::spawn(move || {
+        let shot = capture_at(&shots_dir, x, y);
+        let target = uia_target(POINT { x, y }).map(|t| t.0);
+        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
+        let ev = HelperEvent::Zoom {
+            x: x as f64,
+            y: y as f64,
+            t: now_ms(),
+            screen_index,
+            scale,
+            frame,
+            frame_bounds,
+            target: target.as_ref().map(target_to_helper),
+            direction: direction.to_string(),
+            method: "shortcut".to_string(),
+            delta: 0.0,
         };
         super::handle_event(&app, &project_id, ev);
     });
@@ -382,6 +675,11 @@ unsafe fn handle_scroll(lparam: LPARAM) {
 }
 
 unsafe fn handle_key(vk: u16) {
+    // Ctrl+A：优先识别为“选中文字”，取不到选中文本时回退为普通快捷键。
+    if vk == 0x41 && key_down(0x11) && !key_down(0x12) && !key_down(0x5B) && !key_down(0x5C) {
+        handle_ctrl_a_select();
+        return;
+    }
     let Some(combo) = build_combo(vk) else {
         return;
     };
@@ -396,10 +694,7 @@ unsafe fn handle_key(vk: u16) {
     let (x, y) = (pt.x, pt.y);
     std::thread::spawn(move || {
         let shot = capture_at(&shots_dir, x, y);
-        let (frame, frame_bounds, screen_index, scale) = match shot {
-            Some(s) => (Some(s.file), Some(rect_to_helper(s.frame)), s.index, s.scale),
-            None => (None, None, 0u32, 1.0),
-        };
+        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
         let ev = HelperEvent::Key {
             combo,
             t: now_ms(),
@@ -409,6 +704,60 @@ unsafe fn handle_key(vk: u16) {
             frame_bounds,
         };
         super::handle_event(&app, &project_id, ev);
+    });
+}
+
+unsafe fn handle_ctrl_a_select() {
+    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
+        return;
+    };
+    let mut pt = POINT::default();
+    let _ = GetCursorPos(&mut pt);
+    if is_self_point(pt) {
+        return;
+    }
+    let (cx, cy) = (pt.x, pt.y);
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
+        if let Some((text, bounds)) = query_focused_selection() {
+            let (px, py, x, y) = match bounds {
+                Some(b) if !b.is_empty() => (
+                    (b.x + b.w / 2.0).round() as i32,
+                    (b.y + b.h / 2.0).round() as i32,
+                    b.x + b.w / 2.0,
+                    b.y + b.h / 2.0,
+                ),
+                _ => (cx, cy, cx as f64, cy as f64),
+            };
+            let shot = capture_at(&shots_dir, px, py);
+            let target = uia_target(POINT { x: px, y: py }).map(|t| t.0);
+            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
+            let ev = HelperEvent::TextSelect {
+                x,
+                y,
+                t: now_ms(),
+                screen_index,
+                scale,
+                frame,
+                frame_bounds,
+                target: target.as_ref().map(target_to_helper),
+                text,
+                rect: bounds.map(rect_to_helper),
+            };
+            super::handle_event(&app, &project_id, ev);
+        } else {
+            let shot = capture_at(&shots_dir, cx, cy);
+            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
+            let ev = HelperEvent::Key {
+                combo: "Ctrl+A".to_string(),
+                t: now_ms(),
+                screen_index,
+                scale,
+                frame,
+                frame_bounds,
+            };
+            super::handle_event(&app, &project_id, ev);
+        }
     });
 }
 
@@ -457,6 +806,17 @@ fn key_name(vk: u16) -> Option<String> {
 // UI Automation
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Debug)]
+struct SelectionPre {
+    kind: String,
+    state: bool,
+    indeterminate: bool,
+    item_name: String,
+    item_role: String,
+    ctype: i32,
+}
+
+#[derive(Clone, Debug)]
 struct UiaTarget {
     role: String,
     name: String,
@@ -464,34 +824,334 @@ struct UiaTarget {
     path: String,
     bounds: Option<Rect>,
     secure: bool,
+    selection: Option<SelectionPre>,
+    control_type: i32,
 }
 
 thread_local! {
     static UIA: std::cell::RefCell<Option<IUIAutomation>> = const { std::cell::RefCell::new(None) };
 }
 
-unsafe fn uia_target(pt: POINT) -> Option<UiaTarget> {
+fn control_type_name(ctype: i32) -> &'static str {
+    match ctype {
+        50000 => "按钮",
+        50002 => "复选框",
+        50004 => "输入框",
+        50006 => "图像",
+        50007 => "列表项",
+        50008 => "列表",
+        50013 => "单选项",
+        50014 => "滚动条",
+        50015 => "滑块",
+        50019 => "标签页",
+        50020 => "文本",
+        50024 => "树项",
+        50027 => "滑块",
+        50028 => "表格",
+        50029 => "数据项",
+        50036 => "表格",
+        _ => "控件",
+    }
+}
+
+unsafe fn with_uia<R>(f: impl FnOnce(&IUIAutomation) -> Option<R>) -> Option<R> {
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     UIA.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
+        if cell.borrow().is_none() {
             let auto: IUIAutomation =
                 CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-            *slot = Some(auto);
+            *cell.borrow_mut() = Some(auto);
         }
-        let auto = slot.as_ref()?;
+        let guard = cell.borrow();
+        let auto = guard.as_ref()?;
+        f(auto)
+    })
+}
 
+fn rect_from_win(r: windows::Win32::Foundation::RECT) -> Rect {
+    Rect::new(
+        r.left as f64,
+        r.top as f64,
+        (r.right - r.left) as f64,
+        (r.bottom - r.top) as f64,
+    )
+}
+
+fn selection_eligible(ctype: i32) -> bool {
+    matches!(ctype, 50002 | 50007 | 50013 | 50019 | 50024 | 50029)
+}
+
+unsafe fn probe_selection(el: &IUIAutomationElement, name: &str, ctype: i32) -> Option<SelectionPre> {
+    if let Ok(tp) = el.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId) {
+        if let Ok(ts) = tp.CurrentToggleState() {
+            return Some(SelectionPre {
+                kind: "toggle".into(),
+                state: ts == ToggleState_On,
+                indeterminate: ts == ToggleState_Indeterminate,
+                item_name: name.to_string(),
+                item_role: control_type_name(ctype).to_string(),
+                ctype,
+            });
+        }
+    }
+    if let Ok(sp) = el.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId) {
+        if let Ok(sel) = sp.CurrentIsSelected() {
+            return Some(SelectionPre {
+                kind: "select".into(),
+                state: sel.as_bool(),
+                indeterminate: false,
+                item_name: name.to_string(),
+                item_role: control_type_name(ctype).to_string(),
+                ctype,
+            });
+        }
+    }
+    None
+}
+
+/// 查询目标点元素的控件信息（必要时向上查找复选框/列表项等模式）。
+unsafe fn uia_target(pt: POINT) -> Option<(UiaTarget, bool)> {
+    with_uia(|auto| {
         let el = auto.ElementFromPoint(pt).ok()?;
-        let name = el.CurrentName().ok().map(bstr_to_string).unwrap_or_default();
-        let ctype = el.CurrentControlType().ok().map(|c| c.0).unwrap_or(0);
-        let bounds = el
-            .CurrentBoundingRectangle()
-            .ok()
-            .map(|r| Rect::new(r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64));
+        let mut name = el.CurrentName().ok().map(bstr_to_string).unwrap_or_default();
+        let mut ctype = el.CurrentControlType().ok().map(|c| c.0).unwrap_or(0);
+        let mut bounds = el.CurrentBoundingRectangle().ok().map(rect_from_win);
         let secure = el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(false);
+
+        let mut selection = None;
+        if selection_eligible(ctype) {
+            selection = probe_selection(&el, &name, ctype);
+        }
+        if selection.is_none() && matches!(ctype, 50020 | 50006 | 50025 | 50033) {
+            let mut item_el = el.clone();
+            for depth in 0..5 {
+                let parent = match auto
+                    .ControlViewWalker()
+                    .ok()
+                    .and_then(|w| w.GetParentElement(&item_el).ok())
+                {
+                    Some(p) => p,
+                    None => break,
+                };
+                let item_name = parent.CurrentName().ok().map(bstr_to_string).unwrap_or_default();
+                let item_ctype = parent.CurrentControlType().ok().map(|c| c.0).unwrap_or(0);
+                let item_bounds = parent.CurrentBoundingRectangle().ok().map(rect_from_win);
+                if selection_eligible(item_ctype) {
+                    if let Some(sel) = probe_selection(&parent, &item_name, item_ctype) {
+                        selection = Some(sel);
+                        name = item_name;
+                        ctype = item_ctype;
+                        bounds = item_bounds;
+                        break;
+                    }
+                }
+                if depth >= 2 || matches!(item_ctype, 50032 | 50030) {
+                    break;
+                }
+                item_el = parent;
+            }
+        }
 
         let role = format!("UIA:{ctype}");
         let path = if name.is_empty() { role.clone() } else { name.clone() };
-        Some(UiaTarget { role, name, description: String::new(), path, bounds, secure })
+        Some((
+            UiaTarget {
+                role,
+                name,
+                description: String::new(),
+                path,
+                bounds,
+                secure,
+                selection,
+                control_type: ctype,
+            },
+            false,
+        ))
+    })
+}
+
+/// 动作生效后比较选择 / 勾选状态，返回选择项列表；无变化时返回 None。
+unsafe fn query_selection_after(pt: POINT, pre: &SelectionPre) -> Option<Vec<steplens_core::SelectionItem>> {
+    with_uia(|auto| {
+        let el = auto.ElementFromPoint(pt).ok()?;
+        let mut cur = el;
+        for _ in 0..6 {
+            if pre.kind == "toggle" {
+                if let Ok(tp) = cur.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId) {
+                    if let Ok(ts) = tp.CurrentToggleState() {
+                        let on = ts == ToggleState_On;
+                        let ind = ts == ToggleState_Indeterminate;
+                        if on == pre.state && ind == pre.indeterminate {
+                            return None;
+                        }
+                        let state = if ind {
+                            "indeterminate"
+                        } else if on {
+                            "checked"
+                        } else {
+                            "unchecked"
+                        };
+                        let name = cur
+                            .CurrentName()
+                            .ok()
+                            .map(bstr_to_string)
+                            .unwrap_or_else(|| pre.item_name.clone());
+                        let ctype = cur.CurrentControlType().ok().map(|c| c.0).unwrap_or(pre.ctype);
+                        return Some(vec![steplens_core::SelectionItem {
+                            name,
+                            role: control_type_name(ctype).to_string(),
+                            state: state.to_string(),
+                        }]);
+                    }
+                }
+            }
+            if pre.kind == "select" {
+                if let Ok(sp) =
+                    cur.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
+                {
+                    if let Ok(sel) = sp.CurrentIsSelected() {
+                        let selected = sel.as_bool();
+                        if selected == pre.state {
+                            return None;
+                        }
+                        let clicked_name = cur
+                            .CurrentName()
+                            .ok()
+                            .map(bstr_to_string)
+                            .filter(|n| !n.trim().is_empty())
+                            .unwrap_or_else(|| pre.item_name.clone());
+                        let clicked_ctype = cur.CurrentControlType().ok().map(|c| c.0).unwrap_or(pre.ctype);
+                        let mut items = vec![steplens_core::SelectionItem {
+                            name: clicked_name.clone(),
+                            role: control_type_name(clicked_ctype).to_string(),
+                            state: if selected { "selected" } else { "deselected" }.to_string(),
+                        }];
+                        if selected {
+                            if let Ok(container) = sp.CurrentSelectionContainer() {
+                                if let Ok(pattern) = container
+                                    .GetCurrentPatternAs::<IUIAutomationSelectionPattern>(UIA_SelectionPatternId)
+                                {
+                                    if let Ok(arr) = pattern.GetCurrentSelection() {
+                                        if let Ok(len) = arr.Length() {
+                                            for i in 0..len.min(12) {
+                                                if let Ok(e) = arr.GetElement(i) {
+                                                    let n = e
+                                                        .CurrentName()
+                                                        .ok()
+                                                        .map(bstr_to_string)
+                                                        .unwrap_or_default();
+                                                    if n.trim().is_empty() || n == clicked_name {
+                                                        continue;
+                                                    }
+                                                    if items.iter().any(|it| it.name == n) {
+                                                        continue;
+                                                    }
+                                                    let role = control_type_name(
+                                                        e.CurrentControlType().ok().map(|c| c.0).unwrap_or(0),
+                                                    )
+                                                    .to_string();
+                                                    items.push(steplens_core::SelectionItem {
+                                                        name: n,
+                                                        role,
+                                                        state: "selected".to_string(),
+                                                    });
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        return Some(items);
+                    }
+                }
+            }
+            let parent = auto
+                .ControlViewWalker()
+                .ok()
+                .and_then(|w| w.GetParentElement(&cur).ok());
+            cur = match parent {
+                Some(p) => p,
+                None => break,
+            };
+            let pt_type = cur.CurrentControlType().ok().map(|c| c.0).unwrap_or(0);
+            if matches!(pt_type, 50032 | 50030) {
+                break;
+            }
+        }
+        None
+    })
+}
+
+unsafe fn selected_text_from(el: &IUIAutomationElement, auto: &IUIAutomation) -> Option<String> {
+    let walker = auto.ControlViewWalker().ok();
+    let mut cur = el.clone();
+    for _ in 0..4 {
+        let cur_type = cur.CurrentControlType().ok().map(|c| c.0).unwrap_or(0);
+        if let Ok(tp) = cur.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
+            if let Ok(ranges) = tp.GetSelection() {
+                if let Ok(len) = ranges.Length() {
+                    let mut parts: Vec<String> = Vec::new();
+                    for i in 0..len.min(16) {
+                        if let Ok(range) = ranges.GetElement(i) {
+                            if let Ok(b) = range.GetText(-1) {
+                                let raw = b.to_string().replace("\r\n", "\n").replace('\r', "\n");
+                                let t = raw.trim_matches(|c: char| c == '\n' || c == ' ' || c == '\t');
+                                if !t.is_empty() {
+                                    parts.push(t.to_string());
+                                }
+                            }
+                        }
+                    }
+                    if !parts.is_empty() {
+                        let mut joined = parts.join("\n");
+                        if joined.chars().count() > 2000 {
+                            let mut cut: String = joined.chars().take(2000).collect();
+                            cut.push('…');
+                            joined = cut;
+                        }
+                        return Some(joined);
+                    }
+                }
+            }
+        }
+        if matches!(cur_type, 50032 | 50040) {
+            break;
+        }
+        let parent = walker.as_ref().and_then(|w| w.GetParentElement(&cur).ok());
+        cur = match parent {
+            Some(p) => p,
+            None => break,
+        };
+    }
+    None
+}
+
+unsafe fn query_text_selection(down: POINT, up: POINT) -> Option<String> {
+    with_uia(|auto| {
+        let _ = down;
+        let mut candidates: Vec<IUIAutomationElement> = Vec::new();
+        if let Ok(e) = auto.ElementFromPoint(up) {
+            candidates.push(e);
+        }
+        if let Ok(e) = auto.GetFocusedElement() {
+            candidates.push(e);
+        }
+        for c in candidates {
+            if let Some(t) = selected_text_from(&c, auto) {
+                return Some(t);
+            }
+        }
+        None
+    })
+}
+
+unsafe fn query_focused_selection() -> Option<(String, Option<Rect>)> {
+    with_uia(|auto| {
+        let el = auto.GetFocusedElement().ok()?;
+        let bounds = el.CurrentBoundingRectangle().ok().map(rect_from_win);
+        let text = selected_text_from(&el, auto)?;
+        Some((text, bounds))
     })
 }
 
