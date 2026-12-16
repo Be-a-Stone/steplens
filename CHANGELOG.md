@@ -7,6 +7,18 @@
 - **测试版（0.x.y）**：`0.1.0` – `0.9.0`。从零到一的功能探索与验证阶段（记录与编辑、圈选/打码/文字标注、HTML/Markdown/Word/PDF 导出、移动端工程、Android 权限与启动引导）。
 - **预览版（1.0.0-preview.N）**：自 `1.0.0-preview.1` 起。桌面端与移动端核心流程均已实现，功能范围达到预览标准；预览期以 `1.0.0-preview.N` 递增，稳定后去掉预发布后缀发布正式版 `1.0.0`。
 
+## [1.0.0-preview.12] - 2026-12-16
+
+### 新增
+- **屏幕操控工具快速安装与自动配置**：环境检测发现 computer-use（`agent-desktop`）或 Windows CLI（`wincli`）缺失/不可用时，检测卡片提供「快速安装并自动配置」入口；设置页实时展示安装阶段、进度条、进度消息、结果与失败原因。安装后自动写入 `%APPDATA%\StepLens\tools.json`、用户环境变量（`STEPLENS_COMPUTER_USE_BIN` / `STEPLENS_WINDOWS_CLI_BIN`）和用户 PATH，并将工具安装到应用数据目录 `tools/`。computer-use 支持 npm / npm registry tarball 两种安装方式；wincli 支持安装 .NET SDK 后从源码 `dotnet publish` 构建，也支持 `STEPLENS_WINCLI_BIN_ARCHIVE_URL` 指定镜像压缩包。
+- **MCP 服务（Agent 接入）**：设置页「屏幕操控」新增 MCP 服务区，提供启动/停止、运行状态、服务地址 `http://127.0.0.1:18756/mcp`、可用工具列表、一键复制连接配置；后端新增 `mcp_status` / `mcp_start` / `mcp_stop` / `mcp_copy_config` 命令与轻量 HTTP MCP 服务（JSON-RPC：`initialize` / `tools/list` / `tools/call` / `ping`，`GET /health`）。暴露 `sl_status`、`sl_screenshot`、`sl_launch_app`、`sl_click_element`、`sl_set_value`、`sl_type_text`、`sl_press_keys`、`sl_wait` 工具，供本机其他 agent 协同操控屏幕和软件。
+
+### 变更
+- 屏幕操控工具路径解析新增 `tools.json` 配置与 `tools/` 安装目录（移除启动时缓存，安装后立即生效）；同步前端 `api.ts` 类型、预览 mock 与设置页样式。
+
+### 说明
+- 预览版迭代：`1.0.0-preview.11` → `1.0.0-preview.12`（SemVer 预发布序号递增），无破坏性变更；已实测 computer-use 快速安装（npm）与环境变量/PATH 自动配置、Windows CLI 安装流程（本地镜像归档验证下载/解压/校验/配置）、MCP 服务启动/initialize/tools-list/tools-call/截图/复制配置/停止。
+
 ## [1.0.0-preview.11] - 2026-12-16
 
 ### 新增

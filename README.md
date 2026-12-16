@@ -22,9 +22,9 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 
 核心用 **Rust** 编写，桌面壳基于 **Tauri 2 + React**：同一份跨平台核心，启动快、常驻录制时内存占用低。步骤文案还可交给 **可配置的 AI（默认 DeepSeek）** 优化，接口不可用时自动回退本地规则文案。
 
-> 状态：**1.0.0-preview.11 · 预览版**（桌面端 macOS / Windows 与 Android 预览版；录制 → 自动圈选 → 编辑 → 导出 HTML/Markdown/Word/PDF 已跑通）
+> 状态：**1.0.0-preview.12 · 预览版**（桌面端 macOS / Windows 与 Android 预览版；录制 → 自动圈选 → 编辑 → 导出 HTML/Markdown/Word/PDF 已跑通）
 >
-> 版本说明：`0.1.0`–`0.9.0` 为**测试版**；自 `1.0.0-preview.1` 起进入**预览版**（`1.0.0-preview.N`），当前为 `1.0.0-preview.11`，稳定后发布正式版 `1.0.0`。
+> 版本说明：`0.1.0`–`0.9.0` 为**测试版**；自 `1.0.0-preview.1` 起进入**预览版**（`1.0.0-preview.N`），当前为 `1.0.0-preview.12`，稳定后发布正式版 `1.0.0`。
 >
 > 「AI 自动生成教程」为 **Windows 预览**：需配置 AI Key，经用户确认后真实执行并生成文档；macOS 暂不支持。
 
@@ -109,6 +109,18 @@ cd apps/desktop && npm run package:win
 ```
 
 数据位置：macOS 为 `~/Library/Application Support/StepLens/`，Windows 为 `%APPDATA%\StepLens\`。
+
+### 屏幕操控工具快速安装与 MCP 服务（设置 → 屏幕操控）
+
+- **快速安装与自动配置**：环境检测到 computer-use（agent-desktop）或 Windows CLI（wincli）缺失/不可用时，可在检测卡片内点击「快速安装并自动配置」：
+  - computer-use：优先通过 npm 安装 `agent-desktop`，或将 npm registry 的 tarball 下载解压出 Windows 可执行文件，安装到 `%APPDATA%\StepLens\tools\agent-desktop\`。
+  - Windows CLI：官方 Release 不包含 wincli，按其官方方式安装 .NET 10 SDK 并从源码 `dotnet publish` 构建到 `%APPDATA%\StepLens\tools\wincli\`（支持通过 `STEPLENS_WINCLI_BIN_ARCHIVE_URL` 指定包含 `wincli.exe` 的压缩包镜像）。
+  - 安装过程在设置页实时展示阶段、百分比、进度消息与失败原因；成功后自动写入 `tools.json`、用户环境变量（`STEPLENS_COMPUTER_USE_BIN` / `STEPLENS_WINDOWS_CLI_BIN`）并把工具目录追加到用户 PATH。
+- **MCP 服务**：在「屏幕操控」页下方可启动/停止 StepLens 内置的 HTTP MCP 服务（默认 `http://127.0.0.1:18756/mcp`，仅监听本机回环地址），查看运行状态与可用工具，并一键复制连接配置：
+  ```json
+  { "mcpServers": { "stepslens": { "type": "http", "url": "http://127.0.0.1:18756/mcp" } } }
+  ```
+  提供 `sl_status`、`sl_screenshot`、`sl_launch_app`、`sl_click_element`、`sl_set_value`、`sl_type_text`、`sl_press_keys`、`sl_wait` 工具，其他 agent 可经 MCP 截图并协同操控本机屏幕与软件。
 
 ### 版本检测（设置 → 版本检测）
 
