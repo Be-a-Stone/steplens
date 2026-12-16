@@ -125,6 +125,22 @@ export type Theme = "system" | "light" | "dark";
 
 export type ExportFormat = "html" | "markdown" | "both" | "docx" | "pdf";
 
+export type BrowserSolution = "builtin" | "system";
+
+export type EnvCheck = {
+  available: boolean;
+  name: string;
+  path: string | null;
+  version: string | null;
+  message: string;
+  hint: string | null;
+};
+
+export type ScreenControlEnv = {
+  computerUse: EnvCheck;
+  windowsCli: EnvCheck;
+};
+
 export type UpdateNotice = { version: string; body: string };
 
 export type AutoActionType =
@@ -160,6 +176,7 @@ export type Settings = {
   theme: Theme;
   exportDir: string;
   exportFormat: ExportFormat;
+  browser: BrowserSolution;
 };
 
 export const api = {
@@ -176,6 +193,9 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   setHotkeysSuspended: (suspended: boolean) =>
     invoke<void>("set_hotkeys_suspended", { suspended }),
+  checkScreenControlEnv: () => invoke<ScreenControlEnv>("check_screen_control_env"),
+  checkBrowserControl: (browser: BrowserSolution) =>
+    invoke<EnvCheck>("check_browser_control", { browser }),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
   planAutoGenerate: (requirement: string) =>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type ExportFormat, type Settings, type Theme } from "../api";
+import { api, type BrowserSolution, type EnvCheck, type ExportFormat, type ScreenControlEnv, type Settings, type Theme } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder from "./HotkeyRecorder";
 import Icon from "./Icon";
@@ -27,11 +27,57 @@ const EXPORT_FORMAT_OPTIONS: [ExportFormat, string][] = [
   ["pdf", "PDF（.pdf）"],
 ];
 
+const BROWSER_OPTIONS: [BrowserSolution, string][] = [
+  ["builtin", "内置浏览器"],
+  ["system", "系统默认浏览器"],
+];
+
+/// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示。
+function EnvCard({ check }: { check: EnvCheck }) {
+  return (
+    <div className={`env-card ${check.available ? "ok" : "bad"}`}>
+      <div className="env-card-head">
+        <span className="env-dot">
+          <Icon name={check.available ? "check" : "warning"} size={13} />
+        </span>
+        <strong>{check.name}</strong>
+        <span className={`env-badge ${check.available ? "ok" : "bad"}`}>
+          {check.available ? "可用" : "不可用"}
+        </span>
+      </div>
+      <p className="env-msg">{check.message}</p>
+      {(check.path || check.version) && (
+        <div className="env-meta">
+          {check.path && (
+            <span>
+              <b>路径</b>
+              <code>{check.path}</code>
+            </span>
+          )}
+          {check.version && (
+            <span>
+              <b>版本</b>
+              <code>{check.version}</code>
+            </span>
+          )}
+        </div>
+      )}
+      {!check.available && check.hint && <p className="env-hint">提示：{check.hint}</p>}
+    </div>
+  );
+}
+
 /// 设置详情：只显示当前分类；同一组件内维护整份 Settings，切换分类保留未保存输入。
 export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [s, setS] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [env, setEnv] = useState<ScreenControlEnv | null>(null);
+  const [envBusy, setEnvBusy] = useState(false);
+  const [envError, setEnvError] = useState<string | null>(null);
+  const [browserCheck, setBrowserCheck] = useState<EnvCheck | null>(null);
+  const [browserCheckBusy, setBrowserCheckBusy] = useState(false);
+  const [browserCheckError, setBrowserCheckError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -47,6 +93,56 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const checkEnv = useCallback(() => {
+    setEnvBusy(true);
+    setEnvError(null);
+    api
+      .checkScreenControlEnv()
+      .then(setEnv)
+      .catch((e) => {
+        setEnvError(String(e));
+        toast(`环境检测失败：${e}`);
+      })
+      .finally(() => setEnvBusy(false));
+  }, [toast]);
+
+  useEffect(() => {
+    if (category === "screen") checkEnv();
+  }, [category, checkEnv]);
+
+  useEffect(() => {
+    if (category !== "ai" || !s) return;
+    let cancelled = false;
+    setBrowserCheck(null);
+    setBrowserCheckError(null);
+    setBrowserCheckBusy(true);
+    api
+      .checkBrowserControl(s.browser)
+      .then((res) => {
+        if (!cancelled) setBrowserCheck(res);
+      })
+      .catch((e) => {
+        if (!cancelled) setBrowserCheckError(String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setBrowserCheckBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [category, s?.browser]);
+
+  const recheckBrowser = useCallback(() => {
+    if (!s) return;
+    setBrowserCheckBusy(true);
+    setBrowserCheckError(null);
+    api
+      .checkBrowserControl(s.browser)
+      .then(setBrowserCheck)
+      .catch((e) => setBrowserCheckError(String(e)))
+      .finally(() => setBrowserCheckBusy(false));
+  }, [s]);
 
   if (!s) {
     return (
@@ -247,6 +343,45 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           </div>
           <div className="settings-subsec">
             <div className="settings-sec-head">
+              <Icon name="app" size={15} />
+              <h4>浏览器</h4>
+              <button
+                className="btn small ghost with-icon env-recheck"
+                onClick={recheckBrowser}
+                disabled={browserCheckBusy}
+              >
+                <Icon name="refresh" size={14} />
+                {browserCheckBusy ? "检测中…" : "重新检测"}
+              </button>
+            </div>
+            <div className="seg-inline">
+              {BROWSER_OPTIONS.map(([value, label]) => (
+                <label key={value} className={s.browser === value ? "on" : ""}>
+                  <input
+                    type="radio"
+                    checked={s.browser === value}
+                    onChange={() => setS({ ...s, browser: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {browserCheckError ? (
+              <p className="env-error">控制插件检测失败：{browserCheckError}</p>
+            ) : !browserCheck ? (
+              <p className="settings-hint">正在检测当前方案的控制插件…</p>
+            ) : (
+              <div className="env-card-wrap">
+                <EnvCard check={browserCheck} />
+              </div>
+            )}
+            <p className="settings-hint">
+              网页步骤将使用所选浏览器执行；系统默认浏览器需要安装对应的 StepLens
+              浏览器控制扩展才能被自动操控。
+            </p>
+          </div>
+          <div className="settings-subsec">
+            <div className="settings-sec-head">
               <Icon name="doc" size={15} />
               <h4>提示词模板</h4>
             </div>
@@ -266,6 +401,49 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。
             </p>
           </div>
+        </section>
+      );
+      break;
+
+    case "screen":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="monitor" size={15} />
+            <h4>屏幕操控环境</h4>
+            <button
+              className="btn small ghost with-icon env-recheck"
+              onClick={checkEnv}
+              disabled={envBusy}
+            >
+              <Icon name="refresh" size={14} />
+              {envBusy ? "检测中…" : "重新检测"}
+            </button>
+          </div>
+          <p className="settings-hint env-intro">
+            AI 自动生成的桌面步骤按优先级执行：computer-use（agent-desktop）→ Windows CLI（wincli）→
+            内置 Windows UI Automation 兜底。
+          </p>
+          {envError ? (
+            <div className="settings-error env-error">
+              <Icon name="warning" size={18} />
+              <p>环境检测失败：{envError}</p>
+              <button className="btn small" onClick={checkEnv} disabled={envBusy}>
+                重试
+              </button>
+            </div>
+          ) : !env ? (
+            <div className="settings-loading">正在检测屏幕操控环境…</div>
+          ) : (
+            <div className="env-list">
+              <EnvCard check={env.computerUse} />
+              <EnvCard check={env.windowsCli} />
+            </div>
+          )}
+          <p className="settings-hint">
+            computer-use 可通过环境变量 STEPLENS_COMPUTER_USE_BIN 指定路径；Windows CLI 可通过
+            STEPLENS_WINDOWS_CLI_BIN 指定路径。环境检测结果不会写入设置文件，切换页面或点击「重新检测」即可刷新。
+          </p>
         </section>
       );
       break;

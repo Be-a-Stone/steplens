@@ -108,6 +108,7 @@ const defaultSettings: Settings = {
   theme: "light",
   exportDir: "~/Downloads",
   exportFormat: "html",
+  browser: "builtin",
 };
 
 let settings: Settings = structuredClone(defaultSettings);
@@ -149,6 +150,44 @@ function handle(cmd: string, args: any): unknown {
     case "save_settings":
       settings = structuredClone(args.settings);
       return null;
+    case "check_screen_control_env":
+      return {
+        computerUse: {
+          available: true,
+          name: "computer-use（agent-desktop）",
+          path: "C:\\Tools\\agent-desktop.exe",
+          version: "1.0.2",
+          message: "computer-use CLI 可用（windows），桌面步骤将优先通过它执行",
+          hint: null,
+        },
+        windowsCli: {
+          available: false,
+          name: "Windows CLI（wincli）",
+          path: null,
+          version: null,
+          message: "未检测到 Windows CLI（wincli）",
+          hint: "请安装 wincli（Windows automation CLI）并加入 PATH，或通过环境变量 STEPLENS_WINDOWS_CLI_BIN 指定可执行文件路径",
+        },
+      };
+    case "check_browser_control":
+      if (args?.browser === "system") {
+        return {
+          available: false,
+          name: "系统默认浏览器控制扩展",
+          path: null,
+          version: null,
+          message: "未检测到系统默认浏览器的控制扩展",
+          hint: "请在默认浏览器（Chrome / Edge）中安装 StepLens 浏览器控制扩展后重新检测，或改用内置浏览器",
+        };
+      }
+      return {
+        available: true,
+        name: "内置浏览器控制脚本",
+        path: "内置（随 StepLens 应用提供）",
+        version: "1.0.0-preview.10",
+        message: "内置浏览器控制脚本已就绪，无需额外安装",
+        hint: null,
+      };
     case "get_update_notice":
       return null;
     case "ack_update":
