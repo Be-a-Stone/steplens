@@ -1,4 +1,5 @@
 mod ai;
+mod annotation;
 mod automation;
 mod capture;
 mod commands;
@@ -74,6 +75,10 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+            } else if window.label() == "annotator" {
+                if let WindowEvent::CloseRequested { .. } = event {
+                    annotation::on_window_closed();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -94,6 +99,10 @@ pub fn run() {
             commands::mcp_stop,
             commands::mcp_copy_config,
             commands::copy_text,
+            commands::open_annotation,
+            commands::get_annotation_context,
+            commands::save_annotation,
+            commands::cancel_annotation,
             commands::generate_ai_copy,
             commands::plan_auto_generate,
             commands::run_auto_generate,
@@ -180,6 +189,7 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
         ("new_doc", "新建录制文档", hotkeys.new_doc.as_str()),
         ("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()),
         ("toggle_window", "显示/隐藏主窗口", hotkeys.toggle_window.as_str()),
+        ("annotate", "屏幕标注", hotkeys.annotate.as_str()),
     ];
     let mut parsed: Vec<(&str, &str, String, Shortcut)> = Vec::new();
     for (action, label, raw) in pairs {
@@ -216,7 +226,28 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
         let action = action.to_string();
         gs.on_shortcut(shortcut, move |_app, _sc, event| {
             if event.state() == ShortcutState::Pressed {
-                let _ = app2.emit("sl://hotkey", serde_json::json!({ "action": action }));
+                if action == "annotate" {
+                    // 录制中主窗口隐藏，标注快捷键直接在后端打开标注窗口，避免依赖隐藏窗口的 JS。
+                    // 创建 WebView 窗口统一放到主线程执行。
+                    let app3 = app2.clone();
+                    let app4 = app2.clone();
+                    if let Err(e) = app2.run_on_main_thread(move || {
+                        let st = app3.state::<AppState>();
+                        if let Err(e) = crate::annotation::open(&app3, &st) {
+                            let _ = app3.emit(
+                                "sl://annotation-status",
+                                serde_json::json!({ "type": "error", "message": e }),
+                            );
+                        }
+                    }) {
+                        let _ = app4.emit(
+                            "sl://annotation-status",
+                            serde_json::json!({ "type": "error", "message": e.to_string() }),
+                        );
+                    }
+                } else {
+                    let _ = app2.emit("sl://hotkey", serde_json::json!({ "action": action }));
+                }
             }
         })
         .map_err(|e| format!("注册「{label}」快捷键「{accel}」失败：{e}"))?;

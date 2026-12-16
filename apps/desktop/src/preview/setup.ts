@@ -110,6 +110,7 @@ const defaultSettings: Settings = {
     newDoc: "Ctrl+Shift+F8",
     newAi: "Ctrl+Shift+F7",
     toggleWindow: "Ctrl+Shift+F11",
+    annotate: "Ctrl+Shift+F6",
   },
   theme: "light",
   exportDir: "~/Downloads",
@@ -132,7 +133,7 @@ function previewMcpStatus() {
       2,
     ),
     tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
-    version: "1.0.0-preview.15",
+    version: "1.0.0-preview.16",
   };
 }
 
@@ -207,7 +208,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-preview.15",
+        version: "1.0.0-preview.16",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -216,17 +217,17 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-preview.15", edition: "installer" };
+      return { currentVersion: "1.0.0-preview.16", edition: "installer" };
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-preview.15",
-        latestVersion: "1.0.0-preview.16",
+        currentVersion: "1.0.0-preview.16",
+        latestVersion: "1.0.0-preview.17",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.16/StepLens_1.0.0-preview.16_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-preview.16_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.16",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.17/StepLens_1.0.0-preview.17_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-preview.17_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.17",
         message: null,
       };
     case "download_update":
@@ -252,6 +253,14 @@ function handle(cmd: string, args: any): unknown {
     case "mcp_copy_config":
       return null;
     case "copy_text":
+      return null;
+    case "open_annotation":
+      throw new Error("浏览器预览不支持屏幕标注");
+    case "get_annotation_context":
+      throw new Error("浏览器预览不支持屏幕标注");
+    case "save_annotation":
+      return { stepIndex: 0, stepCount: 1, visibleSteps: 1, title: "屏幕标注" };
+    case "cancel_annotation":
       return null;
 
     // ---- 项目 / 文档 ----

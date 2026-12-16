@@ -109,6 +109,16 @@ export default function App() {
     };
   }, [toast]);
 
+  // 屏幕标注保存结果提示。
+  useEffect(() => {
+    const un = listen<{ type: string; message?: string }>("sl://annotation-status", (e) => {
+      if (e.payload.message) toast(e.payload.message);
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, [toast]);
+
   // AI 自动生成：进度与结果状态。
   useEffect(() => {
     const un = listen<{ type: string; message?: string; kind?: string }>(

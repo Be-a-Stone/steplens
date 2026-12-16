@@ -276,6 +276,11 @@ pub struct AutomationShot {
     pub window: Option<CapturedWindow>,
 }
 
+/// 临时暂停录制输入事件（屏幕标注编辑期间避免把标注手势录入为步骤）。
+pub fn set_input_suppressed(suppressed: bool) {
+    platform::set_input_suppressed(suppressed);
+}
+
 /// 当前前台窗口句柄（根窗口）；无可用窗口时返回 None。
 pub fn foreground_window_hwnd() -> Option<isize> {
     platform::foreground_window_hwnd()

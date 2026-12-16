@@ -187,6 +187,8 @@ pub struct HotkeySettings {
     pub new_ai: String,
     /// 快速显示或隐藏 StepLens 主窗口。
     pub toggle_window: String,
+    /// 录制中启动当前屏幕标注编辑。
+    pub annotate: String,
 }
 
 impl Default for HotkeySettings {
@@ -197,6 +199,7 @@ impl Default for HotkeySettings {
             new_doc: "Ctrl+Shift+F8".into(),
             new_ai: "Ctrl+Shift+F7".into(),
             toggle_window: "Ctrl+Shift+F11".into(),
+            annotate: "Ctrl+Shift+F6".into(),
         }
     }
 }
@@ -335,9 +338,10 @@ mod tests {
         assert_eq!(s.hotkeys.new_doc, d.new_doc);
         assert_eq!(s.hotkeys.new_ai, d.new_ai);
         assert_eq!(s.hotkeys.toggle_window, d.toggle_window);
+        assert_eq!(s.hotkeys.annotate, d.annotate);
 
         // 默认快捷键互不冲突且均可解析所需格式。
-        let vals = [&d.start, &d.stop, &d.new_doc, &d.new_ai, &d.toggle_window];
+        let vals = [&d.start, &d.stop, &d.new_doc, &d.new_ai, &d.toggle_window, &d.annotate];
         let mut set = std::collections::HashSet::new();
         for v in vals {
             assert!(set.insert(v.to_lowercase()), "默认快捷键冲突：{v}");
@@ -347,10 +351,12 @@ mod tests {
         assert!(json.contains("\"newDoc\":\"Ctrl+Shift+F8\""));
         assert!(json.contains("\"newAi\":\"Ctrl+Shift+F7\""));
         assert!(json.contains("\"toggleWindow\":\"Ctrl+Shift+F11\""));
+        assert!(json.contains("\"annotate\":\"Ctrl+Shift+F6\""));
         let back: Settings = serde_json::from_str(&json).unwrap();
         assert_eq!(back.hotkeys.new_doc, d.new_doc);
         assert_eq!(back.hotkeys.new_ai, d.new_ai);
         assert_eq!(back.hotkeys.toggle_window, d.toggle_window);
+        assert_eq!(back.hotkeys.annotate, d.annotate);
     }
 
     #[test]

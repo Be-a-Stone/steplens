@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
 import Overlay from "./components/Overlay";
+import Annotator from "./components/Annotator";
 import "./styles.css";
 
 async function boot() {
@@ -13,15 +14,18 @@ async function boot() {
     await setupBrowserPreview();
   }
 
-  let isOverlay = false;
+  let windowLabel = "main";
   try {
-    isOverlay = getCurrentWindow().label === "overlay";
+    windowLabel = getCurrentWindow().label;
   } catch {
     /* 非 Tauri 且未安装 mock 时按主界面处理 */
   }
 
+  const root =
+    windowLabel === "overlay" ? <Overlay /> : windowLabel === "annotator" ? <Annotator /> : <App />;
+
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-    <React.StrictMode>{isOverlay ? <Overlay /> : <App />}</React.StrictMode>,
+    <React.StrictMode>{root}</React.StrictMode>,
   );
 }
 

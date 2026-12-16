@@ -41,6 +41,7 @@ const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string }[] = [
   { key: "newDoc", label: "新建录制文档", placeholder: "Ctrl+Shift+F8" },
   { key: "newAi", label: "新建 AI 文档", placeholder: "Ctrl+Shift+F7" },
   { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11" },
+  { key: "annotate", label: "屏幕标注", placeholder: "Ctrl+Shift+F6" },
 ];
 
 /// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示；缺失时提供快速安装。
@@ -878,6 +879,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             <p><b>新建录制文档</b>：任意页面新建「未命名文档」并进入编辑器；录制进行中时提示先结束录制。</p>
             <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
             <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
+            <p><b>屏幕标注</b>：仅在录制中可用；按下后截取当前屏幕并进入标注编辑，保存后作为当前文档的新步骤（屏幕标注）。未录制时按下会给出提示。</p>
           </div>
         </section>
       );

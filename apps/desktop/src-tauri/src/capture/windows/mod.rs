@@ -71,6 +71,12 @@ static LAST_CLICK: Mutex<(u32, i32, i32, u32)> = Mutex::new((0, 0, 0, 0));
 /// 避免为每个消息都做一次截图与步骤写入。
 const WHEEL_COALESCE_MS: u32 = 700;
 static LAST_WHEEL_MS: AtomicU32 = AtomicU32::new(0);
+/// 屏幕标注期间暂停录制钩子事件。
+static INPUT_SUPPRESSED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_input_suppressed(suppressed: bool) {
+    INPUT_SUPPRESSED.store(suppressed, Ordering::SeqCst);
+}
 
 // ---------------------------------------------------------------------------
 // 平台接口
@@ -226,6 +232,9 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     if code < 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
+    if INPUT_SUPPRESSED.load(Ordering::SeqCst) {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
     let msg = wparam.0 as u32;
     match msg {
         WM_LBUTTONDOWN | WM_RBUTTONDOWN => handle_click(msg, lparam),
@@ -237,6 +246,9 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
 
 unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code < 0 {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+    if INPUT_SUPPRESSED.load(Ordering::SeqCst) {
         return CallNextHookEx(None, code, wparam, lparam);
     }
     let msg = wparam.0 as u32;

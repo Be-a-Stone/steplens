@@ -3355,3 +3355,123 @@ select:focus-visible {
     grid-row: auto;
   }
 }
+
+/* ---------------- 屏幕标注窗口 ---------------- */
+.annotator {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+.annotator-canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: crosshair;
+  touch-action: none;
+}
+.annotator-toolbar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(24, 28, 26, 0.88);
+  color: #fff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  z-index: 10;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.annotator-tools,
+.annotator-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.annotator-tool {
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  cursor: pointer;
+}
+.annotator-tool:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.annotator-tool.on {
+  border-color: #46b8a5;
+  background: rgba(70, 184, 165, 0.25);
+  color: #fff;
+  font-weight: 600;
+}
+.annotator-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.annotator-color {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.annotator-color.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(70, 184, 165, 0.8);
+}
+.annotator-btn {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.annotator-btn:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+.annotator-btn.primary {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+.annotator-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.annotator-loading,
+.annotator-error {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgba(24, 28, 26, 0.88);
+  color: #fff;
+  font-size: 13px;
+  z-index: 20;
+}
+.annotator-error {
+  background: rgba(168, 54, 44, 0.92);
+}
+.annotator-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(24, 28, 26, 0.72);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  z-index: 10;
+  pointer-events: none;
+}

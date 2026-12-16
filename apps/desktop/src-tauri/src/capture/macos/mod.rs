@@ -166,6 +166,9 @@ pub fn capture_for_automation(
     None
 }
 
+/// macOS 预留：暂停输入事件。
+pub fn set_input_suppressed(_suppressed: bool) {}
+
 /// AI 自动生成暂不支持 macOS。
 pub fn foreground_window_hwnd() -> Option<isize> {
     None

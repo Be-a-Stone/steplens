@@ -345,6 +345,38 @@ pub fn copy_text(text: String) -> R<()> {
     crate::mcp::copy_text(&text)
 }
 
+/// 录制中打开屏幕标注窗口：截取当前屏幕并返回标注上下文。
+#[tauri::command]
+pub fn open_annotation(
+    app: AppHandle,
+    state: State<AppState>,
+) -> R<crate::annotation::AnnotationContext> {
+    crate::annotation::open(&app, &state)
+}
+
+/// 标注窗口读取当前标注图片与屏幕元数据。
+#[tauri::command]
+pub fn get_annotation_context() -> R<crate::annotation::AnnotationContext> {
+    crate::annotation::get_context()
+}
+
+/// 保存标注画面为当前录制文档的新步骤。
+#[tauri::command]
+pub fn save_annotation(
+    app: AppHandle,
+    state: State<AppState>,
+    data_url: String,
+) -> R<crate::annotation::AnnotationSaveResult> {
+    crate::annotation::save(&app, &state, &data_url)
+}
+
+/// 取消屏幕标注并关闭标注窗口。
+#[tauri::command]
+pub fn cancel_annotation(app: AppHandle) -> R<()> {
+    crate::annotation::cancel(&app);
+    Ok(())
+}
+
 /// 版本检测页：返回当前版本号与运行形态（安装版 / 便携版）。
 #[tauri::command]
 pub fn get_app_version() -> crate::update::AppVersionInfo {
@@ -502,6 +534,7 @@ pub fn start_recording(app: AppHandle, state: State<AppState>, project_id: Strin
 
 #[tauri::command]
 pub fn stop_recording(app: AppHandle) -> R<()> {
+    crate::annotation::cancel(&app);
     capture::stop(&app);
     crate::exit_recording_ui(&app);
     // AI 文案：录制结束后按配置后台生成，失败时规则文案兜底，不打断。

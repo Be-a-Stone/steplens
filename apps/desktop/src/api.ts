@@ -125,6 +125,7 @@ export type HotkeySettings = {
   newDoc: string;
   newAi: string;
   toggleWindow: string;
+  annotate: string;
 };
 
 export type Theme = "system" | "light" | "dark";
@@ -197,6 +198,22 @@ export type McpStatus = {
 
 export type UpdateNotice = { version: string; body: string };
 
+export type AnnotationContext = {
+  imageDataUrl: string;
+  width: number;
+  height: number;
+  frame: Rect;
+  screenIndex: number;
+  scaleFactor: number;
+};
+
+export type AnnotationSaveResult = {
+  stepIndex: number;
+  stepCount: number;
+  visibleSteps: number;
+  title: string;
+};
+
 export type AutoActionType =
   | "open_url"
   | "launch_app"
@@ -261,6 +278,11 @@ export const api = {
   mcpStop: () => invoke<McpStatus>("mcp_stop"),
   mcpCopyConfig: () => invoke<void>("mcp_copy_config"),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
+  openAnnotation: () => invoke<AnnotationContext>("open_annotation"),
+  getAnnotationContext: () => invoke<AnnotationContext>("get_annotation_context"),
+  saveAnnotation: (dataUrl: string) =>
+    invoke<AnnotationSaveResult>("save_annotation", { dataUrl }),
+  cancelAnnotation: () => invoke<void>("cancel_annotation"),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
   planAutoGenerate: (requirement: string) =>
