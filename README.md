@@ -13,7 +13,7 @@
 ![Core](https://img.shields.io/badge/core-Rust-1b7568?logo=rust&logoColor=white)
 ![Shell](https://img.shields.io/badge/shell-Tauri%202-24C8DB?logo=tauri&logoColor=white)
 ![UI](https://img.shields.io/badge/UI-React%2019-2f72a8?logo=react&logoColor=white)
-![Local first](https://img.shields.io/badge/local--first-100%25-b7791f)
+![Fully local](https://img.shields.io/badge/fully--local-100%25-b7791f)
 ![AI auto](https://img.shields.io/badge/AI%20auto-Windows%20preview-8b94a3)
 
 </div>
@@ -41,7 +41,7 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 
 - **Rust 共享核心，轻量低内存**：文档模型、事件合并、脱敏、导出全在一份跨平台 Rust 里，没有 Electron 级别的常驻开销。
 - **控件级自动圈选**：点击即记录，高亮位置来自系统无障碍树/UI Automation 的控件外框，而不是靠 AI 猜坐标。
-- **本地优先**：录制、截图、脱敏、编排、导出全部留在本机；AI 文案是可选项，默认走规则模板。
+- **纯本地操作**：录制、截图、脱敏、编排、导出全部留在本机；AI 文案是可选项，默认走规则模板。
 - **可配置 AI 文案**：支持 OpenAI 兼容接口（默认预设 DeepSeek），失败自动回退规则文案，不中断。
 - **双模式工作台**：手动录制（可用）与 AI 自动生成（Windows 预览，需 AI Key + 确认）在首页清晰分区，并配可收缩插件栏。
 - **文档分享**：最近文档卡片在保留「打开」的同时提供「分享」，一键把结构化操作步骤（标题、说明、目标控件、按键与执行提示）复制到剪贴板，便于直接粘贴给任意 agent 按步骤操作。

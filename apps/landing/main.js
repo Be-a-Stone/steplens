@@ -361,7 +361,7 @@
   const UI = {
     zh: {
       title: "StepLens — 把每一次操作，变成清晰的分步文档",
-      desc: "StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。本地优先。",
+      desc: "StepLens 在你正常操作软件时安静地记录每一次点击，自动圈出被点中的控件并生成说明文字；支持导出 HTML、Markdown、Word 与 PDF。纯本地操作。",
       brandAria: "StepLens 首页",
       repoLabel: `GitHub 仓库：${REPO_URL}`,
       switchLang: "切换语言",
@@ -379,7 +379,7 @@
     },
     en: {
       title: "StepLens — Turn every interaction into a clear step-by-step guide",
-      desc: "StepLens quietly records clicks, shortcuts and scrolling while you work, highlights the control you used and writes the description. Export to HTML, Markdown, Word or PDF. Local-first.",
+      desc: "StepLens quietly records clicks, shortcuts and scrolling while you work, highlights the control you used and writes the description. Export to HTML, Markdown, Word or PDF. Fully local.",
       brandAria: "StepLens home",
       repoLabel: `GitHub repository: ${REPO_URL}`,
       switchLang: "Switch language",
@@ -405,8 +405,8 @@
     "下载": "Download",
     "正常操作软件时安静记录点击、快捷键与滚动，自动圈出被点中的控件并生成说明文字。":
       "Quietly records clicks, shortcuts and scrolling while you work, highlighting the control you used and writing the description.",
-    "Rust 本地优先，文档与截图留在本机，可导出 HTML、Markdown、Word 与 PDF。":
-      "Local-first Rust core: documents and screenshots stay on your machine. Export to HTML, Markdown, Word or PDF.",
+    "Rust 纯本地操作，文档与截图留在本机，可导出 HTML、Markdown、Word 与 PDF。":
+      "Rust 100% local: documents and screenshots stay on your machine. Export to HTML, Markdown, Word or PDF.",
     "下载 · x64 安装包": "Download · x64 installer",
     "下载 · 选择版本": "Download · choose version",
     "安装包": "Installer",
@@ -436,7 +436,7 @@
     "在弹窗中选择本月报表。": "Choose this month's report in the dialog.",
     "使用快捷键保存当前文档。": "Save the current document with a shortcut.",
     "向下滚动查看其余内容。": "Scroll down to see the rest of the content.",
-    "自动圈选 · 本地优先": "Auto highlight · Local-first",
+    "自动圈选 · 纯本地操作": "Auto highlight · Fully local",
     "标注来自控件外框；文档与截图保存在本机，不经过云端。":
       "Highlights come from control bounds; documents and screenshots stay on this device.",
     "步骤 1": "Step 1",
@@ -489,7 +489,7 @@
     "标题与说明，也可以交给 AI": "Let AI polish titles and descriptions",
     "支持可配置的 OpenAI 兼容接口（默认 DeepSeek）：可「优化全文」覆盖文档标题与全部文案，或「在原基础上优化」保留原意润色； 未启用或调用失败时回退本地规则文案，不中断。":
       "Works with any configurable OpenAI-compatible API (DeepSeek by default). Choose “Rewrite all” to replace the document title and every description, or “Refine” to polish while keeping the original meaning. If disabled or the request fails, it falls back to local rule-based copy without interrupting you.",
-    "本地优先": "Local-first",
+    "纯本地操作": "Fully local",
     "你的操作，只留在你的电脑": "Your work stays on your machine",
     "文档就是本地的一个文件夹：": "A document is just a local folder: ",
     "加": "plus",
@@ -523,7 +523,7 @@
       "1.0.0-preview.19 Preview · 0.1.0–0.9.0 were test builds",
     "查看完整 Release 说明": "View full release notes",
     "GitHub 源码与 README": "GitHub source & README",
-    "© 2026 StepLens · 本地优先": "© 2026 StepLens · Local-first",
+    "© 2026 StepLens · 纯本地操作": "© 2026 StepLens · Fully local",
     "1.0.0-preview.19 预览版": "1.0.0-preview.19 Preview",
     "在真实操作中，自动产出图文并茂的分步文档。":
       "Turn real work into clear, illustrated step-by-step guides.",
@@ -543,7 +543,7 @@
     "免费": "Free",
     "安装版与免安装便携版": "Installer and portable builds",
     "应用内自动检查更新与安装": "In-app update checks and automatic install",
-    "全部功能本地运行，本地优先": "Every feature runs locally, local-first",
+    "全部功能本地运行，纯本地操作": "Every feature runs locally, fully local",
     "录制、自动圈选、悬浮球与屏幕标注": "Recording, auto-highlight, floating ball and screen annotation",
     "多选、选中文字、缩放等操作识别增强": "Richer action capture: multi-select, text selection, zoom and more",
     "AI 文案、AI 自动生成与内置浏览器": "AI copy, AI auto-generate and built-in browser",
@@ -552,7 +552,7 @@
     "macOS 13+ · Apple Silicon / Intel": "macOS 13+ · Apple Silicon / Intel",
     "DMG · Universal 预览版": "DMG · Universal preview",
     "录制 → 自动圈选 → 编辑 → 导出": "Record → auto-highlight → edit → export",
-    "本地优先，文档与截图留在本机": "Local-first: documents and screenshots stay on your device",
+    "纯本地操作，文档与截图留在本机": "Fully local: documents and screenshots stay on your device",
     "录制、悬浮球、屏幕标注与操作识别增强": "Recording, floating ball, screen annotation and richer action capture",
     "AI 文案与多格式导出": "AI copy and multi-format export",
     "AI 自动生成暂不支持 macOS": "AI auto-generate is not available on macOS yet",
