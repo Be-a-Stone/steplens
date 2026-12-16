@@ -6,6 +6,9 @@
 //!   生成结果可直接在编辑器里查看、编辑与导出。
 //! - 平台能力全部隔离在 `platform` 子模块；非 Windows 明确返回“不支持”。
 
+pub mod browser;
+#[cfg(target_os = "windows")]
+mod computer_use;
 pub mod planner;
 
 #[cfg(target_os = "windows")]
@@ -21,11 +24,23 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use steplens_core::automation::AutoPlan;
+use steplens_core::automation::{AutoAction, AutoPlan};
 use steplens_core::events::{RawClick, StepRecorder};
 use steplens_core::{Rect, StepKind, TargetInfo};
 
 use crate::state::AppState;
+
+/// 桌面步骤执行期间共享的上下文（当前由 computer-use 工具驱动的应用）。
+#[derive(Default)]
+pub struct DesktopState {
+    pub active_app: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StepContext {
+    Desktop,
+    Web,
+}
 
 /// 平台单一动作的执行结果。
 pub struct Outcome {
@@ -66,8 +81,10 @@ pub fn execute_plan(app: AppHandle, project_id: String, plan: AutoPlan) {
     AUTOMATION_RUNNING.store(true, Ordering::SeqCst);
     thread::spawn(move || {
         let result = run_plan(&app, &project_id, &plan);
+        browser::close(&app);
         AUTOMATION_RUNNING.store(false, Ordering::SeqCst);
         if let Err(err) = result {
+            eprintln!("自动生成失败：{}（{}）", err.message, err.kind);
             let _ = app.emit(
                 "sl://auto-status",
                 serde_json::json!({
@@ -102,6 +119,11 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
 
     let mut recorder = StepRecorder::new();
     let total = plan.steps.len();
+    // 每次任务从干净的内置浏览器开始。
+    browser::close(app);
+    std::thread::sleep(std::time::Duration::from_millis(180));
+    let mut desktop = DesktopState::default();
+    let mut context = StepContext::Desktop;
     let _ = app.emit(
         "sl://auto-status",
         serde_json::json!({ "type": "started", "total": total, "projectId": project_id }),
@@ -120,7 +142,40 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
             }),
         );
 
-        let outcome = platform::perform(&step.action).map_err(|e| {
+        let outcome = match &step.action {
+            AutoAction::OpenUrl { url } => {
+                context = StepContext::Web;
+                browser::open(app, url)
+            }
+            AutoAction::LaunchApp { .. } => {
+                context = StepContext::Desktop;
+                platform::perform(&step.action, &mut desktop)
+            }
+            AutoAction::ClickElement { name } if context == StepContext::Web => {
+                browser::click(app, name)
+            }
+            AutoAction::SetValue { name, value } if context == StepContext::Web => {
+                browser::set_value(app, name, value)
+            }
+            AutoAction::TypeText { text } if context == StepContext::Web => {
+                browser::focus_window(app).and_then(|_| {
+                    platform::type_text_raw(text)?;
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    browser::settle(app);
+                    Ok(browser::active_element_outcome(app))
+                })
+            }
+            AutoAction::PressKeys { keys } if context == StepContext::Web => {
+                browser::focus_window(app).and_then(|_| {
+                    platform::press_keys_raw(keys)?;
+                    std::thread::sleep(std::time::Duration::from_millis(450));
+                    browser::settle(app);
+                    Ok(browser::active_element_outcome(app))
+                })
+            }
+            _ => platform::perform(&step.action, &mut desktop),
+        }
+        .map_err(|e| {
             ExecError::new(
                 e.kind,
                 format!("第 {} 步「{}」执行失败：{}", i + 1, step.title, e.message),
@@ -171,6 +226,8 @@ fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), Ex
         }
     }
 
+    browser::close(app);
+    std::thread::sleep(std::time::Duration::from_millis(150));
     let _ = app.emit(
         "sl://auto-status",
         serde_json::json!({ "type": "done", "projectId": project_id, "total": total }),

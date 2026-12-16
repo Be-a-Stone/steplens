@@ -23,20 +23,31 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{SetCursorPos, SW_SHOWNORMAL};
 
-use super::{ExecError, Outcome};
+use super::computer_use;
+use super::{DesktopState, ExecError, Outcome};
 
 pub fn supported() -> bool {
     true
 }
 
-pub fn perform(action: &AutoAction) -> Result<Outcome, ExecError> {
+pub fn perform(action: &AutoAction, state: &mut DesktopState) -> Result<Outcome, ExecError> {
     match action {
         AutoAction::OpenUrl { url } => {
             shell_open(url)?;
             Ok(no_outcome())
         }
         AutoAction::LaunchApp { exe } => {
+            if computer_use::available() {
+                match computer_use::launch_app(exe) {
+                    Ok(()) => {
+                        state.active_app = None;
+                        return Ok(no_outcome());
+                    }
+                    Err(e) => eprintln!("computer-use 启动「{exe}」失败，回退 ShellExecute：{}", e.message),
+                }
+            }
             shell_open(exe)?;
+            state.active_app = None;
             Ok(no_outcome())
         }
         AutoAction::Wait { ms } => {
@@ -44,15 +55,41 @@ pub fn perform(action: &AutoAction) -> Result<Outcome, ExecError> {
             Ok(no_outcome())
         }
         AutoAction::TypeText { text } => {
-            type_text(text)?;
+            if computer_use::available() {
+                match computer_use::type_text(text, state.active_app.as_deref()) {
+                    Ok(Some(o)) => return Ok(o),
+                    Ok(None) => {}
+                    Err(e) => eprintln!("computer-use 输入文本失败，回退 SendInput：{}", e.message),
+                }
+            }
+            type_text_raw(text)?;
             Ok(no_outcome())
         }
         AutoAction::PressKeys { keys } => {
-            press_keys(keys)?;
+            if computer_use::available() && computer_use::press_keys(keys).is_ok() {
+                return Ok(no_outcome());
+            }
+            press_keys_raw(keys)?;
             Ok(no_outcome())
         }
-        AutoAction::ClickElement { name } => click_element(name),
-        AutoAction::SetValue { name, value } => set_value(name, value),
+        AutoAction::ClickElement { name } => {
+            if computer_use::available() {
+                match computer_use::click_element(name, state.active_app.as_deref()) {
+                    Ok(o) => return Ok(o),
+                    Err(e) => eprintln!("computer-use 点击「{name}」失败，回退 UI Automation：{}", e.message),
+                }
+            }
+            click_element(name)
+        }
+        AutoAction::SetValue { name, value } => {
+            if computer_use::available() {
+                match computer_use::set_value(name, value, state.active_app.as_deref()) {
+                    Ok(o) => return Ok(o),
+                    Err(e) => eprintln!("computer-use 填写「{name}」失败，回退 UI Automation：{}", e.message),
+                }
+            }
+            set_value(name, value)
+        }
         AutoAction::Download { url, file } => download(url, file),
     }
 }
@@ -108,7 +145,7 @@ fn send_inputs(inputs: &[INPUT]) -> Result<(), ExecError> {
     }
 }
 
-fn type_text(text: &str) -> Result<(), ExecError> {
+pub(super) fn type_text_raw(text: &str) -> Result<(), ExecError> {
     let mut inputs = Vec::new();
     for unit in text.encode_utf16() {
         inputs.push(key_input(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE));
@@ -121,7 +158,7 @@ fn type_text(text: &str) -> Result<(), ExecError> {
     send_inputs(&inputs)
 }
 
-fn press_keys(keys: &str) -> Result<(), ExecError> {
+pub(super) fn press_keys_raw(keys: &str) -> Result<(), ExecError> {
     let parts: Vec<String> = keys
         .split('+')
         .map(|s| s.trim().to_ascii_lowercase())
@@ -265,8 +302,8 @@ fn set_value(name: &str, value: &str) -> Result<Outcome, ExecError> {
     let rect = element_rect(&el)
         .ok_or_else(|| ExecError::new("not_found", format!("控件「{name}」没有可点击区域")))?;
     let point = click_rect(&rect)?;
-    press_keys("ctrl+a")?;
-    type_text(value)?;
+    press_keys_raw("ctrl+a")?;
+    type_text_raw(value)?;
     Ok(Outcome {
         bounds: Some(rect),
         point: Some(point),
@@ -316,9 +353,13 @@ mod live_tests {
     #[test]
     #[ignore = "会真实打开并关闭计算器以验证 Windows 执行器"]
     fn live_safe_smoke() {
-        perform(&AutoAction::LaunchApp {
-            exe: "calc".into(),
-        })
+        let mut state = DesktopState::default();
+        perform(
+            &AutoAction::LaunchApp {
+                exe: "calc".into(),
+            },
+            &mut state,
+        )
         .expect("启动计算器");
         std::thread::sleep(Duration::from_millis(1400));
 
@@ -329,9 +370,12 @@ mod live_tests {
         assert!(dir.join(&file).exists(), "截图文件应存在");
         assert!(frame.w > 0.0 && frame.h > 0.0);
 
-        perform(&AutoAction::PressKeys {
-            keys: "alt+f4".into(),
-        })
+        perform(
+            &AutoAction::PressKeys {
+                keys: "alt+f4".into(),
+            },
+            &mut state,
+        )
         .expect("关闭计算器");
         std::thread::sleep(Duration::from_millis(500));
         eprintln!("SMOKE_OK shot={file}");

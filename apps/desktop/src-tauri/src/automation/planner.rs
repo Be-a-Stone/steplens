@@ -3,21 +3,25 @@
 use steplens_core::automation::AutoPlan;
 use steplens_core::settings::AiSettings;
 
-const SYSTEM_PROMPT: &str = r#"你是 Windows 桌面操作的自动化规划器。把用户需求转换成严格的 JSON 计划，只输出 JSON，不要任何解释或 Markdown 代码块以外的文字。
+const SYSTEM_PROMPT: &str = r#"你是 Windows 桌面操作的自动化规划器。根据用户需求生成严格的 JSON 计划，只输出 JSON，不要解释。
 可用动作（action.type）：
-- open_url {url}：用默认浏览器打开 http/https 页面
-- launch_app {exe}：启动程序（如 "notepad"）
+- open_url {url}：在 StepLens 内置浏览器中打开 http/https 页面（网页任务的第一步必须用它；禁止用 launch_app 打开浏览器）
+- launch_app {exe}：用 computer-use 工具启动本机程序（如 "notepad"、"calc"、"mspaint"；本机桌面任务的第一步必须用它）
 - wait {ms}：等待，最多 30000
-- type_text {text}：键入文本
-- press_keys {keys}：按键，如 "enter"、"tab"、"ctrl+a"
-- click_element {name}：按无障碍名称点击控件
-- set_value {name, value}：聚焦并填写输入框
+- type_text {text}：向当前焦点键入文本
+- press_keys {keys}：按键，如 "enter"、"tab"、"ctrl+a"、"ctrl+s"
+- click_element {name}：按可见文字/占位符/无障碍名称点击控件
+- set_value {name, value}：按标签/占位符/无障碍名称定位输入框并填写
 - download {url, file}：下载文件到系统下载目录（高风险；file 只能是纯文件名）
-约束：
-1) 最多 20 步；每步包含 title（简短中文动作标题）与可选 description。
-2) 只允许上述动作；禁止任何 shell、注册表或系统命令。
-3) 需要下载或启动程序时如实使用对应动作（用户会被要求确认）。
-4) 输出格式：{"title":"文档标题","steps":[{"title":"步骤标题","description":"说明","action":{"type":"open_url","url":"https://example.com"}}]}"#;
+上下文规则：
+1) open_url 之后的 click_element / set_value / type_text / press_keys 在内置浏览器网页中执行；name 用页面上可见的文字（按钮、链接、输入框标签或占位符；中文站点用中文）。
+2) launch_app 之后的 click_element / set_value / type_text / press_keys 由 computer-use 工具在本机桌面应用中执行；name 用控件的可访问名称。
+3) 纯网页任务不要调用 launch_app；纯本机任务不要调用 open_url；混排任务按实际顺序切换上下文。
+4) 网页流程示例：open_url → set_value(输入框名称) → click_element(搜索/提交按钮) → wait。页面跳转后可加 wait {ms:800}。
+5) 本机流程示例：launch_app("notepad") → type_text → press_keys("ctrl+s") → set_value("文件名", "note.txt") → click_element("保存")。
+6) 最多 20 步；每步包含 title（简短中文动作标题）与可选 description（一句话说明）。
+7) 只允许上述动作；禁止任何 shell、注册表或系统命令。需要下载或启动程序时如实使用对应动作（用户会被要求确认）。
+8) 输出格式：{"title":"文档标题","steps":[{"title":"步骤标题","description":"说明","action":{"type":"open_url","url":"https://example.com"}}]}"#;
 
 pub fn plan(requirement: &str, ai: &AiSettings) -> Result<AutoPlan, String> {
     let req = requirement.trim();
@@ -83,14 +87,14 @@ mod tests {
         let text = std::fs::read_to_string(&path).expect("读取 settings.json");
         let settings: steplens_core::Settings =
             serde_json::from_str(&text).expect("解析 settings.json");
-        let plan = super::plan("生成一个 Java 环境配置教程", &settings.ai).expect("AI 规划应成功");
+        let req = std::env::var("STEPLENS_LIVE_REQ")
+            .unwrap_or_else(|_| "生成一个 Java 环境配置教程".to_string());
+        let plan = super::plan(&req, &settings.ai).expect("AI 规划应成功");
         plan.validate().expect("计划应通过校验");
         assert!(!plan.steps.is_empty());
-        eprintln!(
-            "LIVE_PLAN title={:?} steps={} first={:?}",
-            plan.title,
-            plan.steps.len(),
-            plan.steps[0].action
-        );
+        eprintln!("LIVE_PLAN title={:?} steps={}", plan.title, plan.steps.len());
+        for (i, step) in plan.steps.iter().enumerate() {
+            eprintln!("  {}. {} -> {:?}", i + 1, step.title, step.action);
+        }
     }
 }

@@ -64,10 +64,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 关闭窗口时收起而非退出，方便拖拽操作时随时回看。
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            // 仅主窗口：关闭时收起而非退出，方便拖拽操作时随时回看。
+            // 内置浏览器与悬浮窗等辅助窗口允许正常关闭。
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
