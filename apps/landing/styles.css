@@ -2421,3 +2421,277 @@ html[data-theme="dark"] .dl-channel.pending:hover {
     padding: 13px 14px;
   }
 }
+
+/* ---------------- 下载方案卡片（定价表样式） ---------------- */
+.cta-kicker {
+  margin-bottom: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgba(8, 36, 52, 0.35);
+}
+.cta .cta-sub {
+  max-width: 640px;
+}
+.plan-card {
+  width: min(1120px, 100%);
+  margin: clamp(26px, 4vh, 40px) auto 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 34px 80px -26px rgba(6, 34, 48, 0.55), 0 12px 28px -14px rgba(6, 34, 48, 0.3);
+  color: var(--ink);
+  text-align: left;
+}
+.plan-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid rgba(20, 40, 50, 0.1);
+}
+.plan-col:last-child {
+  border-right: 0;
+}
+.plan-head {
+  padding: 28px 30px 22px;
+}
+.plan-head h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+.cta .plan-desc {
+  margin: 6px 0 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  text-shadow: none;
+}
+.plan-price {
+  margin-top: 22px;
+  color: var(--ink);
+  font-size: clamp(34px, 3.4vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.cta .plan-note {
+  margin: 7px 0 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  text-shadow: none;
+}
+.plan-divider {
+  height: 1px;
+  background: rgba(20, 40, 50, 0.1);
+}
+.plan-features {
+  list-style: none;
+  margin: 0;
+  padding: 22px 30px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+.plan-features li {
+  position: relative;
+  padding-left: 24px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+.plan-features li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.plan-action {
+  position: relative;
+  margin-top: auto;
+  min-height: 134px;
+  padding: 22px 30px 26px;
+  border-top: 1px solid rgba(20, 40, 50, 0.1);
+}
+.plan-popular {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #141615;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.plan-btn {
+  width: 100%;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border: 1px solid rgba(20, 40, 50, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+.plan-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(20, 40, 50, 0.32);
+  box-shadow: 0 8px 18px -10px rgba(8, 40, 60, 0.4);
+}
+.plan-btn:active {
+  transform: translateY(0);
+}
+.plan-btn.primary {
+  background: #141615;
+  border-color: #141615;
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(8, 20, 18, 0.7);
+}
+.plan-btn.primary:hover {
+  background: #000;
+  border-color: #000;
+}
+.plan-btn .plan-os-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+}
+.plan-alt {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: rgba(93, 104, 100, 0.35);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.plan-alt:hover {
+  color: var(--ink);
+}
+.cta .more {
+  position: relative;
+  z-index: 1;
+}
+html[data-theme="dark"] .plan-card {
+  background: rgba(15, 20, 23, 0.9);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 34px 80px -26px rgba(0, 0, 0, 0.75), 0 12px 28px -14px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .plan-col {
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dark"] .plan-divider {
+  background: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dark"] .plan-action {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dark"] .plan-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+html[data-theme="dark"] .plan-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .plan-btn.primary {
+  background: #f3f6f6;
+  border-color: #f3f6f6;
+  color: #101417;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.7);
+}
+html[data-theme="dark"] .plan-btn.primary:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+html[data-theme="dark"] .plan-popular {
+  background: #f3f6f6;
+  color: #101417;
+}
+html[data-theme="dark"] .plan-alt {
+  color: var(--muted);
+  text-decoration-color: rgba(164, 176, 178, 0.4);
+}
+html[data-theme="dark"] .plan-alt:hover {
+  color: var(--ink);
+}
+@media (max-width: 960px) {
+  .plan-card {
+    grid-template-columns: 1fr;
+  }
+  .plan-col {
+    border-right: 0;
+    border-bottom: 1px solid rgba(20, 40, 50, 0.1);
+  }
+  .plan-col:last-child {
+    border-bottom: 0;
+  }
+  html[data-theme="dark"] .plan-col {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+  .plan-action {
+    margin-top: 0;
+    min-height: 0;
+  }
+}
+@media (max-width: 640px) {
+  .plan-head {
+    padding: 24px 22px 18px;
+  }
+  .plan-price {
+    margin-top: 18px;
+  }
+  .plan-features {
+    padding: 18px 22px 20px;
+    gap: 10px;
+  }
+  .plan-action {
+    padding: 18px 22px 22px;
+  }
+}
