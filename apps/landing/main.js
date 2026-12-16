@@ -165,12 +165,25 @@
     const targets = DOWNLOAD_CONFIG.targets || {};
     const target = targets[targetId] || {};
     const targetName = (lang === "en" ? target.en : target.zh) || targetId;
-    const file = target.file ? ` · ${target.file}` : "";
     if (dlModalTitle) {
       dlModalTitle.textContent = lang === "en" ? "Choose a download source" : "选择下载途径";
     }
     if (dlModalTarget) {
-      dlModalTarget.textContent = `${targetName}${file}`;
+      dlModalTarget.innerHTML = "";
+      const nameEl = document.createElement("span");
+      nameEl.className = "dl-target-name";
+      nameEl.textContent = targetName;
+      dlModalTarget.append(nameEl);
+      if (target.file) {
+        const sep = document.createElement("span");
+        sep.className = "dl-target-sep";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "·";
+        const fileEl = document.createElement("span");
+        fileEl.className = "dl-target-file";
+        fileEl.textContent = target.file;
+        dlModalTarget.append(sep, fileEl);
+      }
     }
     if (dlModalClose) {
       dlModalClose.setAttribute("aria-label", lang === "en" ? "Close" : "关闭");
