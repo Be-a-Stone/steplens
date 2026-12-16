@@ -2808,6 +2808,66 @@ select:focus-visible {
   font-size: 13px;
   line-height: 1.7;
 }
+.install-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.install-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.install-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.install-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width var(--motion-base) ease;
+}
+.mcp-subsec {
+  margin-top: 22px;
+}
+.mcp-card {
+  margin-bottom: 2px;
+}
+.mcp-tools {
+  flex: 1;
+  min-width: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-family: var(--mono);
+  line-height: 1.7;
+  word-break: break-all;
+}
+.mcp-config {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre;
+}
 .hotkey-field {
   width: 100%;
   min-width: 0;

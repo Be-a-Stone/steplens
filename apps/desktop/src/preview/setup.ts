@@ -112,6 +112,23 @@ const defaultSettings: Settings = {
 };
 
 let settings: Settings = structuredClone(defaultSettings);
+let mcpRunning = false;
+function previewMcpStatus() {
+  const url = "http://127.0.0.1:18756/mcp";
+  return {
+    running: mcpRunning,
+    host: "127.0.0.1",
+    port: 18756,
+    url,
+    configJson: JSON.stringify(
+      { mcpServers: { stepslens: { type: "http", url } } },
+      null,
+      2,
+    ),
+    tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
+    version: "1.0.0-preview.12",
+  };
+}
 
 const DOC_STORAGE_KEY = "steplens.preview.doc";
 
@@ -184,7 +201,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-preview.11",
+        version: "1.0.0-preview.12",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -193,21 +210,41 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-preview.11", edition: "installer" };
+      return { currentVersion: "1.0.0-preview.12", edition: "installer" };
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-preview.11",
-        latestVersion: "1.0.0-preview.12",
+        currentVersion: "1.0.0-preview.12",
+        latestVersion: "1.0.0-preview.13",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.12/StepLens_1.0.0-preview.12_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-preview.12_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.12",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.13/StepLens_1.0.0-preview.13_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-preview.13_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.13",
         message: null,
       };
     case "download_update":
       return `~/Downloads/${args?.fileName ?? "StepLens-setup.exe"}`;
+    case "install_screen_tool": {
+      const tool = String(args?.tool ?? "");
+      return {
+        tool,
+        available: true,
+        path: tool === "windows_cli" ? "C:\\Tools\\wincli\\wincli.exe" : "C:\\Tools\\agent-desktop\\agent-desktop.exe",
+        version: "预览模拟版本",
+        message: "工具已安装并自动配置（预览模拟）",
+      };
+    }
+    case "mcp_status":
+      return previewMcpStatus();
+    case "mcp_start":
+      mcpRunning = true;
+      return previewMcpStatus();
+    case "mcp_stop":
+      mcpRunning = false;
+      return previewMcpStatus();
+    case "mcp_copy_config":
+      return null;
 
     // ---- 项目 / 文档 ----
     case "list_projects":

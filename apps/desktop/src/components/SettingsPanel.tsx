@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck } from "../api";
+import { listen } from "@tauri-apps/api/event";
+import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder from "./HotkeyRecorder";
 import Icon from "./Icon";
@@ -32,8 +33,22 @@ const BROWSER_OPTIONS: [BrowserSolution, string][] = [
   ["system", "系统默认浏览器"],
 ];
 
-/// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示。
-function EnvCard({ check }: { check: EnvCheck }) {
+/// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示；缺失时提供快速安装。
+function EnvCard({
+  check,
+  toolKey,
+  progress,
+  result,
+  installing,
+  onInstall,
+}: {
+  check: EnvCheck;
+  toolKey?: "computer_use" | "windows_cli";
+  progress?: InstallProgress;
+  result?: InstallResult;
+  installing?: boolean;
+  onInstall?: (tool: "computer_use" | "windows_cli") => void;
+}) {
   return (
     <div className={`env-card ${check.available ? "ok" : "bad"}`}>
       <div className="env-card-head">
@@ -63,6 +78,38 @@ function EnvCard({ check }: { check: EnvCheck }) {
         </div>
       )}
       {!check.available && check.hint && <p className="env-hint">提示：{check.hint}</p>}
+      {!check.available && toolKey && onInstall && (
+        <div className="install-box">
+          {installing && progress && !progress.done && (
+            <div className="install-progress">
+              <div className="install-progress-track">
+                <span style={{ width: `${Math.max(4, Math.min(100, progress.percent))}%` }} />
+              </div>
+              <span>
+                {progress.message}
+                {progress.percent > 0 ? `（${progress.percent}%）` : ""}
+              </span>
+            </div>
+          )}
+          {!installing && result && !result.available && (
+            <p className="env-error">安装/配置失败：{result.message}</p>
+          )}
+          {!installing && result && result.available && (
+            <p className="version-downloaded">
+              已安装并自动配置：<code>{result.path}</code>
+              {result.version ? `（版本 ${result.version}）` : ""}
+            </p>
+          )}
+          <button
+            className="btn small primary with-icon"
+            onClick={() => onInstall(toolKey)}
+            disabled={installing}
+          >
+            <Icon name="download" size={14} />
+            {installing ? "正在安装并配置…" : "快速安装并自动配置"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -85,6 +132,12 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadedPath, setDownloadedPath] = useState<string | null>(null);
   const [portableAsk, setPortableAsk] = useState<UpdateCheck | null>(null);
+  const [toolProgress, setToolProgress] = useState<Record<string, InstallProgress>>({});
+  const [toolResults, setToolResults] = useState<Record<string, InstallResult>>({});
+  const [installBusy, setInstallBusy] = useState<string | null>(null);
+  const [mcp, setMcp] = useState<McpStatus | null>(null);
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const [mcpError, setMcpError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -115,8 +168,108 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }, [toast]);
 
   useEffect(() => {
-    if (category === "screen") checkEnv();
-  }, [category, checkEnv]);
+    const un = listen<InstallProgress>("sl://tool-install-progress", (e) => {
+      const p = e.payload;
+      setToolProgress((prev) => ({ ...prev, [p.tool]: p }));
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  const refreshMcp = useCallback(() => {
+    setMcpError(null);
+    api
+      .mcpStatus()
+      .then(setMcp)
+      .catch((e) => setMcpError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    if (category === "screen") {
+      checkEnv();
+      refreshMcp();
+    }
+  }, [category, checkEnv, refreshMcp]);
+
+  const installTool = async (tool: "computer_use" | "windows_cli") => {
+    setInstallBusy(tool);
+    setToolResults((prev) => {
+      const next = { ...prev };
+      delete next[tool];
+      return next;
+    });
+    setToolProgress((prev) => ({
+      ...prev,
+      [tool]: {
+        tool,
+        phase: "checking",
+        message: "准备安装…",
+        percent: 2,
+        done: false,
+        ok: null,
+        path: null,
+        version: null,
+        error: null,
+      },
+    }));
+    try {
+      const res = await api.installScreenTool(tool);
+      setToolResults((prev) => ({ ...prev, [tool]: res }));
+      toast(res.message);
+      await checkEnv();
+    } catch (e) {
+      const msg = String(e);
+      setToolResults((prev) => ({
+        ...prev,
+        [tool]: { tool, available: false, path: null, version: null, message: msg },
+      }));
+      setToolProgress((prev) => {
+        const old = prev[tool];
+        return {
+          ...prev,
+          [tool]: {
+            tool,
+            phase: "error",
+            message: msg,
+            percent: old?.percent ?? 0,
+            done: true,
+            ok: false,
+            path: null,
+            version: null,
+            error: msg,
+          },
+        };
+      });
+      toast(`安装失败：${msg}`);
+    } finally {
+      setInstallBusy(null);
+    }
+  };
+
+  const toggleMcp = async (action: "start" | "stop") => {
+    setMcpBusy(true);
+    setMcpError(null);
+    try {
+      const res = action === "start" ? await api.mcpStart() : await api.mcpStop();
+      setMcp(res);
+      toast(action === "start" ? "MCP 服务已启动" : "MCP 服务已停止");
+    } catch (e) {
+      setMcpError(String(e));
+      toast(`MCP 服务操作失败：${e}`);
+    } finally {
+      setMcpBusy(false);
+    }
+  };
+
+  const copyMcpConfig = async () => {
+    try {
+      await api.mcpCopyConfig();
+      toast("MCP 连接配置已复制到剪贴板");
+    } catch (e) {
+      toast(`复制失败：${e}`);
+    }
+  };
 
   useEffect(() => {
     if (category !== "ai" || !s) return;
@@ -495,14 +648,99 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             <div className="settings-loading">正在检测屏幕操控环境…</div>
           ) : (
             <div className="env-list">
-              <EnvCard check={env.computerUse} />
-              <EnvCard check={env.windowsCli} />
+              <EnvCard
+                check={env.computerUse}
+                toolKey="computer_use"
+                progress={toolProgress.computer_use}
+                result={toolResults.computer_use}
+                installing={installBusy === "computer_use"}
+                onInstall={installTool}
+              />
+              <EnvCard
+                check={env.windowsCli}
+                toolKey="windows_cli"
+                progress={toolProgress.windows_cli}
+                result={toolResults.windows_cli}
+                installing={installBusy === "windows_cli"}
+                onInstall={installTool}
+              />
             </div>
           )}
           <p className="settings-hint">
             computer-use 可通过环境变量 STEPLENS_COMPUTER_USE_BIN 指定路径；Windows CLI 可通过
-            STEPLENS_WINDOWS_CLI_BIN 指定路径。环境检测结果不会写入设置文件，切换页面或点击「重新检测」即可刷新。
+            STEPLENS_WINDOWS_CLI_BIN 指定路径。快速安装会将工具安装到应用数据目录并自动写入环境变量与用户
+            PATH。环境检测结果不会写入设置文件，切换页面或点击「重新检测」即可刷新。
           </p>
+
+          <div className="settings-subsec mcp-subsec">
+            <div className="settings-sec-head">
+              <Icon name="app" size={15} />
+              <h4>MCP 服务（Agent 接入）</h4>
+              <button
+                className="btn small ghost with-icon env-recheck"
+                onClick={refreshMcp}
+                disabled={mcpBusy}
+              >
+                <Icon name="refresh" size={14} />
+                刷新状态
+              </button>
+            </div>
+            <p className="settings-hint env-intro">
+              开启后，本机其他 agent 可通过 MCP（HTTP）连接 StepLens，调用屏幕截图与本机软件操控工具。
+            </p>
+            {mcpError && <p className="env-error">MCP 服务错误：{mcpError}</p>}
+            {!mcp ? (
+              <div className="settings-loading">正在读取 MCP 服务状态…</div>
+            ) : (
+              <>
+                <div className="version-card mcp-card">
+                  <div className="version-row">
+                    <span>服务状态</span>
+                    <span className={`version-badge ${mcp.running ? "ok" : "idle"}`}>
+                      {mcp.running ? "运行中" : "已停止"}
+                    </span>
+                  </div>
+                  <div className="version-row">
+                    <span>服务地址</span>
+                    <code>{mcp.url}</code>
+                  </div>
+                  <div className="version-row">
+                    <span>可用工具</span>
+                    <span className="mcp-tools">{mcp.tools.join(" · ")}</span>
+                  </div>
+                </div>
+                <div className="version-actions">
+                  {mcp.running ? (
+                    <button
+                      className="btn small ghost"
+                      onClick={() => toggleMcp("stop")}
+                      disabled={mcpBusy}
+                    >
+                      {mcpBusy ? "处理中…" : "停止服务"}
+                    </button>
+                  ) : (
+                    <button
+                      className="btn small primary with-icon"
+                      onClick={() => toggleMcp("start")}
+                      disabled={mcpBusy}
+                    >
+                      <Icon name="play" size={14} />
+                      {mcpBusy ? "启动中…" : "启动服务"}
+                    </button>
+                  )}
+                  <button className="btn small with-icon" onClick={copyMcpConfig}>
+                    <Icon name="doc" size={14} />
+                    复制连接配置
+                  </button>
+                </div>
+                <pre className="mcp-config">{mcp.configJson}</pre>
+                <p className="settings-hint">
+                  连接配置可直接用于支持 HTTP MCP 的客户端（例如 Claude Code：claude mcp add --transport
+                  http stepslens {mcp.url}）。服务仅监听 127.0.0.1，停止服务后端口立即释放。
+                </p>
+              </>
+            )}
+          </div>
         </section>
       );
       break;

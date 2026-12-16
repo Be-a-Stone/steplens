@@ -159,6 +159,36 @@ export type UpdateCheck = {
   message: string | null;
 };
 
+export type InstallProgress = {
+  tool: string;
+  phase: string;
+  message: string;
+  percent: number;
+  done: boolean;
+  ok: boolean | null;
+  path: string | null;
+  version: string | null;
+  error: string | null;
+};
+
+export type InstallResult = {
+  tool: string;
+  available: boolean;
+  path: string | null;
+  version: string | null;
+  message: string;
+};
+
+export type McpStatus = {
+  running: boolean;
+  host: string;
+  port: number;
+  url: string;
+  configJson: string;
+  tools: string[];
+  version: string;
+};
+
 export type UpdateNotice = { version: string; body: string };
 
 export type AutoActionType =
@@ -218,6 +248,12 @@ export const api = {
   checkScreenControlEnv: () => invoke<ScreenControlEnv>("check_screen_control_env"),
   checkBrowserControl: (browser: BrowserSolution) =>
     invoke<EnvCheck>("check_browser_control", { browser }),
+  installScreenTool: (tool: "computer_use" | "windows_cli") =>
+    invoke<InstallResult>("install_screen_tool", { tool }),
+  mcpStatus: () => invoke<McpStatus>("mcp_status"),
+  mcpStart: () => invoke<McpStatus>("mcp_start"),
+  mcpStop: () => invoke<McpStatus>("mcp_stop"),
+  mcpCopyConfig: () => invoke<void>("mcp_copy_config"),
   generateAiCopy: (projectId: string, mode: "overwrite" | "refine") =>
     invoke<number>("generate_ai_copy", { projectId, mode }),
   planAutoGenerate: (requirement: string) =>
