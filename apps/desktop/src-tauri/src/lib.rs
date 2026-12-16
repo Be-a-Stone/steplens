@@ -168,21 +168,27 @@ pub(crate) fn exit_recording_ui(app: &tauri::AppHandle) {
     show_main(app);
 }
 
-/// 重新注册开始/停止录制的全局快捷键；按设置热键字符串解析。
-/// 先校验全部字符串，再注销旧快捷键并注册；失败时返回可展示给用户的错误信息。
+/// 重新注册全部全局快捷键（开始/结束录制、新建录制文档、新建 AI 文档、显示/隐藏主窗口）；
+/// 按设置热键字符串解析。先校验全部字符串与冲突，再注销旧快捷键并注册；失败时返回可展示给用户的错误信息。
 pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) -> Result<(), String> {
     use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
-    let pairs = [("start", hotkeys.start.as_str()), ("stop", hotkeys.stop.as_str())];
-    let mut parsed: Vec<(&str, String, Shortcut)> = Vec::new();
-    for (action, raw) in pairs {
+    let pairs = [
+        ("start", "开始录制", hotkeys.start.as_str()),
+        ("stop", "结束录制", hotkeys.stop.as_str()),
+        ("new_doc", "新建录制文档", hotkeys.new_doc.as_str()),
+        ("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()),
+        ("toggle_window", "显示/隐藏主窗口", hotkeys.toggle_window.as_str()),
+    ];
+    let mut parsed: Vec<(&str, &str, String, Shortcut)> = Vec::new();
+    for (action, label, raw) in pairs {
         let accel = raw.trim();
         if accel.is_empty() {
             continue;
         }
         let shortcut = accel
             .parse::<Shortcut>()
-            .map_err(|_| format!("无法识别快捷键「{accel}」，请重新录制"))?;
+            .map_err(|_| format!("无法识别「{label}」的快捷键「{accel}」，请重新录制"))?;
         // 裸字母/数字会抢占系统输入，只允许带修饰键或功能键。
         let has_modifier = !shortcut.mods.is_empty();
         let is_function_key = matches!(
@@ -193,18 +199,18 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
                 | Code::F23 | Code::F24
         );
         if !has_modifier && !is_function_key {
-            return Err(format!("快捷键「{accel}」需包含 Ctrl / Alt / Shift / Win 修饰键"));
+            return Err(format!("「{label}」的快捷键「{accel}」需包含 Ctrl / Alt / Shift / Win 修饰键"));
         }
-        if parsed.iter().any(|(_, _, existing)| existing.id() == shortcut.id()) {
-            return Err(format!("开始与结束录制的快捷键不能相同：{accel}"));
+        if let Some((_, prev_label, _, _)) = parsed.iter().find(|(_, _, _, existing)| existing.id() == shortcut.id()) {
+            return Err(format!("快捷键冲突：「{prev_label}」与「{label}」不能使用相同的组合（{accel}）"));
         }
-        parsed.push((action, accel.to_string(), shortcut));
+        parsed.push((action, label, accel.to_string(), shortcut));
     }
 
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
-    for (action, accel, shortcut) in parsed {
+    for (action, label, accel, shortcut) in parsed {
         let app2 = app.clone();
         let action = action.to_string();
         gs.on_shortcut(shortcut, move |_app, _sc, event| {
@@ -212,7 +218,7 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
                 let _ = app2.emit("sl://hotkey", serde_json::json!({ "action": action }));
             }
         })
-        .map_err(|e| format!("注册快捷键「{accel}」失败：{e}"))?;
+        .map_err(|e| format!("注册「{label}」快捷键「{accel}」失败：{e}"))?;
     }
     Ok(())
 }
