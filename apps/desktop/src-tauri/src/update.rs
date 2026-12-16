@@ -1,0 +1,418 @@
+//! 版本检测与更新下载（GitHub Releases）。
+//!
+//! 仅安装版允许应用内检查更新与直接下载安装包；便携版返回受限结果，
+//! 由前端确认后跳转到 GitHub 最新 Release 页面。
+
+use std::cmp::Ordering;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+pub const RELEASES_API: &str =
+    "https://api.github.com/repos/Be-a-Stone/steplens/releases?per_page=30";
+pub const LATEST_RELEASE_PAGE: &str = "https://github.com/Be-a-Stone/steplens/releases/latest";
+const INSTALL_MARKER: &str = "install-mode.txt";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Edition {
+    Installer,
+    Portable,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppVersionInfo {
+    pub current_version: String,
+    pub edition: Edition,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheck {
+    pub edition: Edition,
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub has_update: bool,
+    pub download_url: Option<String>,
+    pub download_name: Option<String>,
+    pub release_url: String,
+    pub message: Option<String>,
+}
+
+pub fn current_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+fn install_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            dirs.push(PathBuf::from(local).join("StepLens"));
+        }
+        if let Ok(pf) = std::env::var("PROGRAMFILES") {
+            dirs.push(PathBuf::from(pf).join("StepLens"));
+        }
+        if let Ok(pf86) = std::env::var("PROGRAMFILES(X86)") {
+            dirs.push(PathBuf::from(pf86).join("StepLens"));
+        }
+    }
+    dirs
+}
+
+fn norm_dir(p: &Path) -> String {
+    p.to_string_lossy()
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_lowercase()
+}
+
+/// 区分安装版与便携版：文件名含 portable、安装目录（含 NSIS 安装标记）等。
+pub fn detect_edition_for(exe: Option<&Path>, dirs: &[PathBuf]) -> Edition {
+    let Some(exe) = exe else {
+        return Edition::Portable;
+    };
+    let file = exe
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if file.contains("portable") {
+        return Edition::Portable;
+    }
+    if let Some(parent) = exe.parent() {
+        if parent.join(INSTALL_MARKER).is_file() {
+            return Edition::Installer;
+        }
+        let parent_norm = norm_dir(parent);
+        if dirs.iter().any(|d| norm_dir(d) == parent_norm) {
+            return Edition::Installer;
+        }
+    }
+    Edition::Portable
+}
+
+pub fn detect_edition() -> Edition {
+    let exe = std::env::current_exe().ok();
+    detect_edition_for(exe.as_deref(), &install_dirs())
+}
+
+pub fn app_version_info() -> AppVersionInfo {
+    AppVersionInfo {
+        current_version: current_version(),
+        edition: detect_edition(),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Ver {
+    major: u64,
+    minor: u64,
+    patch: u64,
+    /// 预发布标识：如 ("preview", 10)。
+    pre: Option<(String, u64)>,
+}
+
+fn parse_version(raw: &str) -> Option<Ver> {
+    let s = raw.trim();
+    let s = s.strip_prefix('v').or_else(|| s.strip_prefix('V')).unwrap_or(s);
+    let s = s.split('+').next().unwrap_or(s);
+    let (base, pre) = match s.split_once('-') {
+        Some((b, p)) => (b, Some(p)),
+        None => (s, None),
+    };
+    let mut parts = base.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch = parts.next()?.parse::<u64>().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let pre = pre.map(|p| {
+        let p = p.to_lowercase();
+        match p.split_once('.') {
+            Some((name, num)) => (name.to_string(), num.parse::<u64>().unwrap_or(0)),
+            None => (p, 0),
+        }
+    });
+    Some(Ver { major, minor, patch, pre })
+}
+
+/// 比较两个语义化版本：基础版本 -> 正式版高于预发布 -> 预发布名称/数字。
+pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
+    let va = parse_version(a)?;
+    let vb = parse_version(b)?;
+    Some(
+        va.major
+            .cmp(&vb.major)
+            .then(va.minor.cmp(&vb.minor))
+            .then(va.patch.cmp(&vb.patch))
+            .then(match (&va.pre, &vb.pre) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+                (Some((na, oa)), Some((nb, ob))) => {
+                    if na == nb {
+                        oa.cmp(ob)
+                    } else {
+                        na.cmp(nb)
+                    }
+                }
+            }),
+    )
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GhAsset {
+    name: String,
+    browser_download_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    #[serde(default)]
+    html_url: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    assets: Vec<GhAsset>,
+}
+
+fn pick_installer_asset(assets: &[GhAsset], version: &str) -> Option<GhAsset> {
+    let want = format!("StepLens_{version}_x64-setup.exe").to_lowercase();
+    assets
+        .iter()
+        .find(|a| a.name.to_lowercase() == want)
+        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("_x64-setup.exe")))
+        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("setup.exe")))
+        .cloned()
+}
+
+fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAsset>)> {
+    let mut best: Option<(Ver, &GhRelease, String)> = None;
+    for rel in releases {
+        if rel.draft {
+            continue;
+        }
+        let latest = rel
+            .tag_name
+            .trim()
+            .trim_start_matches('v')
+            .trim_start_matches('V')
+            .to_string();
+        let Some(ver) = parse_version(&latest) else {
+            continue;
+        };
+        let better = match &best {
+            None => true,
+            Some((cur, _, _)) => {
+                let ord = ver
+                    .major
+                    .cmp(&cur.major)
+                    .then(ver.minor.cmp(&cur.minor))
+                    .then(ver.patch.cmp(&cur.patch))
+                    .then(match (&ver.pre, &cur.pre) {
+                        (None, None) => Ordering::Equal,
+                        (None, Some(_)) => Ordering::Greater,
+                        (Some(_), None) => Ordering::Less,
+                        (Some((na, oa)), Some((nb, ob))) => {
+                            if na == nb { oa.cmp(ob) } else { na.cmp(nb) }
+                        }
+                    });
+                ord == Ordering::Greater
+            }
+        };
+        if better {
+            best = Some((ver, rel, latest));
+        }
+    }
+    let (_, rel, latest) = best?;
+    let html = rel
+        .html_url
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            format!("https://github.com/Be-a-Stone/steplens/releases/tag/v{latest}")
+        });
+    let asset = pick_installer_asset(&rel.assets, &latest);
+    Some((latest, html, asset))
+}
+
+fn releases_url() -> String {
+    std::env::var("STEPLENS_UPDATE_RELEASES_URL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| RELEASES_API.to_string())
+}
+
+/// 检查更新：便携版返回受限结果，安装版请求 GitHub Releases 并比较版本。
+pub fn check_update(edition: Edition) -> Result<UpdateCheck, String> {
+    let current = current_version();
+    if edition == Edition::Portable {
+        return Ok(UpdateCheck {
+            edition,
+            current_version: current,
+            latest_version: None,
+            has_update: false,
+            download_url: None,
+            download_name: None,
+            release_url: LATEST_RELEASE_PAGE.to_string(),
+            message: Some(
+                "便携版不支持应用内检查更新与直接下载，请前往 GitHub 最新 Release 页面手动下载安装包。"
+                    .into(),
+            ),
+        });
+    }
+    let url = releases_url();
+    let resp = ureq::get(&url)
+        .set("User-Agent", "StepLens-Updater")
+        .set("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(15))
+        .call()
+        .map_err(|e| format!("无法获取版本信息：{e}"))?;
+    let text = resp
+        .into_string()
+        .map_err(|e| format!("读取版本信息失败：{e}"))?;
+    let releases: Vec<GhRelease> =
+        serde_json::from_str(&text).map_err(|e| format!("解析版本信息失败：{e}"))?;
+    let Some((latest, release_url, asset)) = select_latest(&releases) else {
+        return Err("没有找到可用的版本发布记录".into());
+    };
+    let has_update = matches!(compare_versions(&latest, &current), Some(Ordering::Greater));
+    let message = if has_update && asset.is_none() {
+        Some("最新版本暂未找到 Windows 安装包，请前往 Release 页面手动下载。".into())
+    } else {
+        None
+    };
+    Ok(UpdateCheck {
+        edition,
+        current_version: current,
+        latest_version: Some(latest),
+        has_update,
+        download_url: if has_update {
+            asset.as_ref().map(|a| a.browser_download_url.clone())
+        } else {
+            None
+        },
+        download_name: if has_update {
+            asset.as_ref().map(|a| a.name.clone())
+        } else {
+            None
+        },
+        release_url,
+        message,
+    })
+}
+
+fn downloads_dir() -> PathBuf {
+    if let Ok(up) = std::env::var("USERPROFILE") {
+        return PathBuf::from(up).join("Downloads");
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join("Downloads");
+    }
+    std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("Downloads")
+}
+
+/// 下载安装包到系统下载目录，返回保存路径。
+pub fn download_installer(url: &str, file_name: &str) -> Result<String, String> {
+    let url = url.trim();
+    if !(url.starts_with("https://github.com/") || url.starts_with("http://127.0.0.1")) {
+        return Err("更新安装包地址不合法（仅允许 GitHub 发布地址）".into());
+    }
+    let name = Path::new(file_name.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| "非法安装包文件名".to_string())?;
+    if !name.to_lowercase().ends_with(".exe")
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+    {
+        return Err("非法安装包文件名".into());
+    }
+    let dir = downloads_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建下载目录失败：{e}"))?;
+    let path = dir.join(name);
+    let resp = ureq::get(url)
+        .set("User-Agent", "StepLens-Updater")
+        .timeout(Duration::from_secs(120))
+        .call()
+        .map_err(|e| format!("下载失败：{e}"))?;
+    let mut reader = resp.into_reader().take(200 * 1024 * 1024);
+    let mut out = std::fs::File::create(&path).map_err(|e| format!("写入安装包失败：{e}"))?;
+    std::io::copy(&mut reader, &mut out).map_err(|e| format!("保存安装包失败：{e}"))?;
+    Ok(path.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_comparison_handles_preview_numbers() {
+        assert_eq!(compare_versions("1.0.0-preview.10", "1.0.0-preview.9"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0-preview.10", "1.0.0-preview.10"), Some(Ordering::Equal));
+        assert_eq!(compare_versions("1.0.0", "1.0.0-preview.11"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("v1.0.0-preview.11", "1.0.0-preview.10"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("0.9.0", "1.0.0-preview.1"), Some(Ordering::Less));
+    }
+
+    #[test]
+    fn edition_detection_distinguishes_installer_and_portable() {
+        assert_eq!(
+            detect_edition_for(Some(Path::new("C:/Users/a/Desktop/StepLens_1.0.0-preview.10_x64-portable.exe")), &[]),
+            Edition::Portable
+        );
+        let install_dir = PathBuf::from("C:/Users/a/AppData/Local/StepLens");
+        assert_eq!(
+            detect_edition_for(Some(&install_dir.join("steplens-desktop.exe")), &[install_dir.clone()]),
+            Edition::Installer
+        );
+        // 不在安装目录且无标记（例如开发构建）按便携版处理。
+        assert_eq!(
+            detect_edition_for(Some(Path::new("C:/repo/target/debug/steplens-desktop.exe")), &[install_dir.clone()]),
+            Edition::Portable
+        );
+    }
+
+    #[test]
+    fn selects_highest_semver_and_windows_installer_asset() {
+        let releases: Vec<GhRelease> = serde_json::from_str(
+            r#"[
+              {"tag_name":"v1.0.0-preview.9","html_url":"https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.9","assets":[
+                {"name":"StepLens_1.0.0-preview.9_x64-setup.exe","browser_download_url":"https://github.com/x/9.exe"}
+              ]},
+              {"tag_name":"v1.0.0-preview.10","html_url":"https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.10","assets":[
+                {"name":"StepLens_1.0.0-preview.10_android.apk","browser_download_url":"https://github.com/x/a.apk"},
+                {"name":"StepLens_1.0.0-preview.10_x64-portable.exe","browser_download_url":"https://github.com/x/p.exe"},
+                {"name":"StepLens_1.0.0-preview.10_x64-setup.exe","browser_download_url":"https://github.com/x/setup.exe"}
+              ]},
+              {"tag_name":"draft-version","draft":true,"assets":[]}
+            ]"#,
+        )
+        .unwrap();
+        let (latest, url, asset) = select_latest(&releases).unwrap();
+        assert_eq!(latest, "1.0.0-preview.10");
+        assert!(url.ends_with("v1.0.0-preview.10"));
+        let asset = asset.unwrap();
+        assert_eq!(asset.name, "StepLens_1.0.0-preview.10_x64-setup.exe");
+        assert_eq!(asset.browser_download_url, "https://github.com/x/setup.exe");
+    }
+
+    #[test]
+    fn portable_check_reports_restricted_without_network() {
+        let r = check_update(Edition::Portable).unwrap();
+        assert!(!r.has_update);
+        assert_eq!(r.release_url, LATEST_RELEASE_PAGE);
+        assert!(r.latest_version.is_none());
+        assert!(r.message.unwrap().contains("便携版"));
+    }
+}

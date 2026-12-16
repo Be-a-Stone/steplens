@@ -261,6 +261,31 @@ pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan)
     Ok(id)
 }
 
+/// 版本检测页：返回当前版本号与运行形态（安装版 / 便携版）。
+#[tauri::command]
+pub fn get_app_version() -> crate::update::AppVersionInfo {
+    crate::update::app_version_info()
+}
+
+/// 检查更新：安装版请求 GitHub Releases 比较版本；便携版返回受限提示。
+#[tauri::command]
+pub async fn check_update() -> R<crate::update::UpdateCheck> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let edition = crate::update::detect_edition();
+        crate::update::check_update(edition)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 下载指定版本的安装包到系统下载目录，返回保存路径。
+#[tauri::command]
+pub async fn download_update(url: String, file_name: String) -> R<String> {
+    tauri::async_runtime::spawn_blocking(move || crate::update::download_installer(&url, &file_name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// 启动时的版本更新提示。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

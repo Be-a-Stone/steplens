@@ -3,6 +3,7 @@ mod automation;
 mod capture;
 mod commands;
 mod state;
+mod update;
 
 use std::path::PathBuf;
 
@@ -90,6 +91,9 @@ pub fn run() {
             commands::run_auto_generate,
             commands::get_update_notice,
             commands::ack_update,
+            commands::get_app_version,
+            commands::check_update,
+            commands::download_update,
             commands::list_projects,
             commands::create_project,
             commands::load_project,
