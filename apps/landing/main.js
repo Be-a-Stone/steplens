@@ -458,6 +458,7 @@
     "自己操作，边录边截图": "Work as usual, we capture",
     "4 步 · Numbers · 刚刚": "4 steps · Numbers · just now",
     "文档": "Docs",
+    "产品文档": "Product docs",
     "设置": "Settings",
     "点击左侧步骤，切换查看每一步在编辑器里的状态":
       "Click a step on the left to preview it in the editor",
