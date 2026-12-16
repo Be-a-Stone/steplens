@@ -6,6 +6,9 @@
   const THEME_KEY = "steplens.landing.theme";
   const STARS_KEY = "steplens.landing.stars";
   const STARS_TTL = 10 * 60 * 1000;
+  const STARS_FETCH_TIMEOUT = 5000;
+  const STARS_MAX_RETRIES = 2;
+  const STARS_RETRY_DELAY = 8000;
 
   const safeGet = (key) => {
     try {
@@ -369,7 +372,8 @@
       starsLoading: "正在获取 GitHub Star 数…",
       starsAria: "GitHub Star 数：",
       starsUnavailable: "GitHub Star 数暂不可用",
-      starsError: "Star 数暂不可用（仓库可能为私有或网络受限）",
+      starsError: "Star 数暂时无法获取，可点击前往 GitHub 查看",
+      starsFallback: "暂不可用",
       winMenuLabel: "选择 Windows 版本",
       themeColor: "#2f6f7f",
     },
@@ -386,7 +390,8 @@
       starsLoading: "Loading GitHub stars…",
       starsAria: "GitHub stars: ",
       starsUnavailable: "GitHub stars unavailable",
-      starsError: "Stars unavailable (repository may be private or network blocked)",
+      starsError: "Star count is temporarily unavailable — click to view on GitHub",
+      starsFallback: "Unavailable",
       winMenuLabel: "Choose Windows version",
       themeColor: "#0b1013",
     },
@@ -631,6 +636,7 @@
     root.style.removeProperty("--theme-reveal-x");
     root.style.removeProperty("--theme-reveal-y");
     root.style.removeProperty("--theme-reveal-radius");
+    root.style.removeProperty("--theme-reveal-feather");
   }
 
   function toggleThemeWithReveal() {
@@ -647,10 +653,13 @@
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    // 羽化边：外扩一层柔和透明渐隐带，让新主题边缘柔滑过渡
+    const feather = Math.min(Math.max(radius * 0.22, 48), 220);
     const root = document.documentElement;
     root.style.setProperty("--theme-reveal-x", `${x}px`);
     root.style.setProperty("--theme-reveal-y", `${y}px`);
     root.style.setProperty("--theme-reveal-radius", `${radius}px`);
+    root.style.setProperty("--theme-reveal-feather", `${feather}px`);
     root.classList.add("theme-revealing");
 
     themeRevealBusy = true;
@@ -673,12 +682,48 @@
   const repoStars = document.getElementById("repoStars");
   const repoStarsCount = document.getElementById("repoStarsCount");
   let starState = { status: "loading", count: null };
+  let starInFlight = false;
+  let starRetryTimer = null;
+  let starRetryCount = 0;
 
   const formatStars = (n) => {
     if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
     if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
     return String(n);
   };
+
+  function parseStarCount(raw) {
+    if (typeof raw === "number") {
+      return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : null;
+    }
+    if (typeof raw !== "string") return null;
+    const match = raw.trim().match(/^([\d.]+)\s*([km])?$/i);
+    if (!match) return null;
+    const value = Number(match[1]);
+    if (!Number.isFinite(value) || value < 0) return null;
+    const suffix = (match[2] || "").toLowerCase();
+    const multiplier = suffix === "k" ? 1000 : suffix === "m" ? 1000000 : 1;
+    return Math.round(value * multiplier);
+  }
+
+  function readCachedStars() {
+    try {
+      const cached = JSON.parse(safeGet(STARS_KEY) || "null");
+      if (
+        cached &&
+        typeof cached.count === "number" &&
+        Number.isFinite(cached.count) &&
+        cached.count >= 0 &&
+        typeof cached.ts === "number" &&
+        Number.isFinite(cached.ts)
+      ) {
+        return cached;
+      }
+    } catch (e) {
+      /* ignore cache parse errors */
+    }
+    return null;
+  }
 
   function updateRepoUi() {
     const ui = UI[currentLang];
@@ -687,60 +732,127 @@
       repoLink.setAttribute("aria-label", ui.repoLabel);
     }
     if (!repoStars || !repoStarsCount) return;
+    repoStars.classList.remove("loading", "unavailable");
     if (starState.status === "ok") {
-      const text = formatStars(starState.count);
-      repoStarsCount.textContent = text;
-      repoStars.classList.remove("unavailable");
+      repoStarsCount.textContent = formatStars(starState.count);
+      repoStars.setAttribute("aria-busy", "false");
       repoStars.title = `${ui.starsAria}${starState.count}`;
       repoStars.setAttribute("aria-label", `${ui.starsAria}${starState.count}`);
     } else if (starState.status === "loading") {
       repoStarsCount.textContent = "…";
-      repoStars.classList.remove("unavailable");
+      repoStars.classList.add("loading");
+      repoStars.setAttribute("aria-busy", "true");
       repoStars.title = ui.starsLoading;
       repoStars.setAttribute("aria-label", ui.starsLoading);
     } else {
-      repoStarsCount.textContent = "—";
+      repoStarsCount.textContent = ui.starsFallback;
       repoStars.classList.add("unavailable");
+      repoStars.setAttribute("aria-busy", "false");
       repoStars.title = ui.starsError;
       repoStars.setAttribute("aria-label", ui.starsUnavailable);
     }
   }
 
+  // 多数据源并发请求：任一成功即采用，避免单一接口限流/超时导致徽标空白。
+  const STAR_SOURCES = [
+    {
+      name: "github",
+      url: `https://api.github.com/repos/${REPO}`,
+      parse: (data) => parseStarCount(data && data.stargazers_count),
+    },
+    {
+      name: "ungh",
+      url: `https://ungh.cc/repos/${REPO}`,
+      parse: (data) => parseStarCount(data && data.repo && data.repo.stars),
+    },
+    {
+      name: "shields",
+      url: `https://img.shields.io/github/stars/${REPO}.json`,
+      parse: (data) => parseStarCount(data && (data.value != null ? data.value : data.message)),
+    },
+  ];
+
+  function fetchStarsFromSource(source, controller) {
+    return fetch(source.url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        const count = source.parse(data);
+        if (count === null) throw new Error("invalid payload");
+        return count;
+      });
+  }
+
+  function scheduleStarRetry() {
+    if (starRetryCount >= STARS_MAX_RETRIES) return;
+    starRetryCount += 1;
+    clearTimeout(starRetryTimer);
+    starRetryTimer = setTimeout(loadStars, STARS_RETRY_DELAY * starRetryCount);
+  }
+
   async function loadStars() {
-    try {
-      const cached = JSON.parse(safeGet(STARS_KEY) || "null");
-      if (
-        cached &&
-        typeof cached.count === "number" &&
-        typeof cached.ts === "number" &&
-        Date.now() - cached.ts < STARS_TTL
-      ) {
-        starState = { status: "ok", count: cached.count };
-        updateRepoUi();
+    if (starInFlight) return;
+    starInFlight = true;
+    clearTimeout(starRetryTimer);
+    starRetryTimer = null;
+
+    const cached = readCachedStars();
+    if (cached) {
+      // 过期缓存也先展示，后台静默刷新；刷新失败时保留旧值，不退回占位符。
+      starState = { status: "ok", count: cached.count };
+      updateRepoUi();
+      if (Date.now() - cached.ts < STARS_TTL) {
+        starInFlight = false;
         return;
       }
-    } catch (e) {
-      /* ignore cache parse errors */
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const controllers = [];
+    const timers = [];
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}`, {
-        headers: { Accept: "application/vnd.github+json" },
-        signal: controller.signal,
-        cache: "no-store",
+      const count = await new Promise((resolve, reject) => {
+        let pending = STAR_SOURCES.length;
+        let settled = false;
+        STAR_SOURCES.forEach((source) => {
+          const controller = new AbortController();
+          controllers.push(controller);
+          const timer = setTimeout(() => controller.abort(), STARS_FETCH_TIMEOUT);
+          timers.push(timer);
+          fetchStarsFromSource(source, controller)
+            .then((value) => {
+              clearTimeout(timer);
+              if (settled) return;
+              settled = true;
+              resolve(value);
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              pending -= 1;
+              if (!settled && pending === 0) reject(err);
+            });
+        });
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (typeof data.stargazers_count !== "number") throw new Error("invalid payload");
-      starState = { status: "ok", count: data.stargazers_count };
-      safeSet(STARS_KEY, JSON.stringify({ count: data.stargazers_count, ts: Date.now() }));
+      starRetryCount = 0;
+      starState = { status: "ok", count };
+      safeSet(STARS_KEY, JSON.stringify({ count, ts: Date.now() }));
     } catch (e) {
-      starState = { status: "error", count: null };
+      if (cached) {
+        starState = { status: "ok", count: cached.count };
+      } else {
+        starState = { status: "error", count: null };
+      }
+      scheduleStarRetry();
     } finally {
-      clearTimeout(timeout);
+      timers.forEach(clearTimeout);
+      controllers.forEach((controller) => controller.abort());
       updateRepoUi();
+      starInFlight = false;
     }
   }
 

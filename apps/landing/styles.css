@@ -180,16 +180,39 @@ a {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 .repo-stars svg {
   width: 11px;
   height: 11px;
   fill: currentColor;
   stroke: none;
+  flex: none;
+}
+.repo-stars.loading {
+  background: rgba(120, 128, 140, 0.12);
+  color: var(--ink-2);
+}
+.repo-stars.loading svg {
+  opacity: 0.55;
+  animation: star-pulse 1.2s ease-in-out infinite;
+}
+@keyframes star-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.8;
+  }
 }
 .repo-stars.unavailable {
   background: rgba(120, 128, 140, 0.14);
-  color: var(--ink-2);
+  color: var(--muted);
+  font-weight: 600;
+}
+.repo-stars.unavailable svg {
+  opacity: 0.45;
 }
 .lang-btn {
   gap: 4px;
@@ -1495,7 +1518,12 @@ html[data-theme="dark"] .theme-btn .icon-sun {
   }
 }
 
-/* 主题切换：新主题以切换按钮为圆心圆形展开 */
+/* 主题切换：新主题以切换按钮为圆心圆形展开，边缘羽化 */
+@property --theme-reveal-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -1506,14 +1534,24 @@ html.theme-revealing::view-transition-old(root) {
 }
 html.theme-revealing::view-transition-new(root) {
   z-index: 2;
-  animation: theme-circle-reveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px),
+    #000 calc(var(--theme-reveal-r, 0px) - var(--theme-reveal-feather, 110px)),
+    transparent var(--theme-reveal-r, 0px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px),
+    #000 calc(var(--theme-reveal-r, 0px) - var(--theme-reveal-feather, 110px)),
+    transparent var(--theme-reveal-r, 0px)
+  );
+  animation: theme-circle-reveal 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes theme-circle-reveal {
   from {
-    clip-path: circle(0px at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px));
+    --theme-reveal-r: 0px;
   }
   to {
-    clip-path: circle(var(--theme-reveal-radius, 150vmax) at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px));
+    --theme-reveal-r: calc(var(--theme-reveal-radius, 150vmax) + var(--theme-reveal-feather, 110px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1565,6 +1603,10 @@ html[data-theme="dark"] .repo-stars {
 html[data-theme="dark"] .repo-stars.unavailable {
   background: rgba(255, 255, 255, 0.08);
   color: #b8c2c6;
+}
+html[data-theme="dark"] .repo-stars.loading {
+  background: rgba(255, 255, 255, 0.07);
+  color: #a9b5b9;
 }
 html[data-theme="dark"] .badge {
   color: rgba(239, 244, 245, 0.9);
