@@ -24,9 +24,10 @@
     <script src="main.js" defer></script>
   </head>
   <body>
-    <div class="bg-layer" aria-hidden="true"></div>
     <div class="page">
       <div class="page-content">
+        <div class="bg-layer" aria-hidden="true"></div>
+        <div class="page-inner">
       <nav class="nav">
         <a class="brand" href="#top" aria-label="StepLens 首页">
           <img src="assets/icon.png" alt="" width="30" height="30" />
@@ -534,7 +535,7 @@
           </div>
         </section>
       </main>
-
+        </div>
       </div>
 
       <footer class="footer" id="footer">
@@ -646,7 +647,7 @@
     </div>
     <noscript>
       <style>
-        .footer { position: static !important; }
+        .footer { position: sticky !important; }
       </style>
     </noscript>
   </body>

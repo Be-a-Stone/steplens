@@ -47,29 +47,30 @@ body {
   overflow-x: clip;
 }
 
+/* 固定在视口的背景层：作为页面内容的 sticky 首个子元素实现，
+   随内容覆盖页脚并在页面内容结束时随之结束，不使用 background-attachment: fixed。 */
 .bg-layer {
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background: #2f6f7f url(assets/bg.png) center 30% / cover no-repeat;
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  flex: none;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  pointer-events: none;
+  background-color: #2f6f7f;
+  background-image:
+    radial-gradient(ellipse 58% 44% at 50% 24%, rgba(10, 50, 78, 0.34), rgba(10, 50, 78, 0) 72%),
+    linear-gradient(to bottom, rgba(8, 42, 62, 0.18), transparent 34%, transparent 74%, rgba(8, 42, 52, 0.2)),
+    url(assets/bg.png);
+  background-position: center top, center top, center 30%;
+  background-size: 100% 100%, 100% 100%, cover;
+  background-repeat: no-repeat;
   image-rendering: pixelated;
-  transition: filter 0.35s ease;
 }
 
 img {
   image-rendering: auto;
-}
-
-/* Soft sky wash keeps the white headline readable over the scenery. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 58% 44% at 50% 24%, rgba(10, 50, 78, 0.34), rgba(10, 50, 78, 0) 72%),
-    linear-gradient(to bottom, rgba(8, 42, 62, 0.18), transparent 34%, transparent 74%, rgba(8, 42, 52, 0.2));
 }
 
 img,
@@ -1517,13 +1518,10 @@ html[data-theme="dark"] {
 }
 html[data-theme="dark"] .bg-layer {
   background-color: #080d10;
-  background-image: url(assets/bg-dark.png);
-  filter: none;
-}
-html[data-theme="dark"] body::before {
-  background:
+  background-image:
     radial-gradient(ellipse 62% 46% at 50% 22%, rgba(4, 12, 18, 0.46), rgba(4, 12, 18, 0.08) 74%),
-    linear-gradient(to bottom, rgba(4, 12, 18, 0.22), rgba(4, 12, 18, 0.06) 42%, rgba(4, 12, 18, 0.32));
+    linear-gradient(to bottom, rgba(4, 12, 18, 0.22), rgba(4, 12, 18, 0.06) 42%, rgba(4, 12, 18, 0.32)),
+    url(assets/bg-dark.png);
 }
 html[data-theme="dark"] .nav.scrolled {
   background: rgba(10, 14, 17, 0.46);
@@ -2109,9 +2107,10 @@ html[data-theme="dark"] .footer .icp-link:hover {
 
 /* ============================================================
    Page content & footer
-   固定背景统一由 .bg-layer + body::before 承担，页脚回到正常文档流：
-   移除固定定位页脚、叠加的 background-attachment: fixed 与
-   ResizeObserver 高度回写，避免滚动时合成/重排卡死。
+   拉伸式页脚揭示：页脚使用 position: sticky; bottom: 0 固定在视口底部，
+   由不透明的 .page-content（内含 sticky 背景层）覆盖，滚动到页面底部逐步露出。
+   页脚自身在文档流中占据高度，无需 ResizeObserver 回写高度，
+   也不使用 background-attachment: fixed 或固定背景叠加。
    ============================================================ */
 .page-content {
   position: relative;
@@ -2119,8 +2118,26 @@ html[data-theme="dark"] .footer .icp-link:hover {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  background-color: #2f6f7f;
+}
+.page-inner {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin-top: -100vh;
+  margin-top: -100svh;
+}
+html[data-theme="dark"] .page-content {
+  background-color: #080d10;
 }
 .footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   margin-top: 0;
   border-radius: 32px 32px 0 0;
 }
