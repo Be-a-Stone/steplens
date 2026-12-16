@@ -38,14 +38,15 @@ export function buildReleaseNotes(version, repo = REPO) {
 
   const setup = `StepLens_${version}_x64-setup.exe`;
   const portable = `StepLens_${version}_x64-portable.exe`;
+  const macos = `StepLens_${version}_universal.dmg`;
   const apk = `StepLens_${version}_android.apk`;
 
   const summary =
     stage === "预览版"
-      ? "本次为预览版发布，包含桌面端（Windows x64）与 Android 端产物，新增功能与修复见下方「What's new」。"
+      ? "本次为预览版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，新增功能与修复见下方「What's new」。"
       : stage === "测试版"
-        ? "本次为测试版发布，包含桌面端（Windows x64）与 Android 端产物，更新内容见下方「What's new」。"
-        : "本次为正式版发布，包含桌面端（Windows x64）与 Android 端产物，更新内容见下方「What's new」。";
+        ? "本次为测试版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。"
+        : "本次为正式版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。";
 
   const body = [
     `## StepLens ${tag}（${stage}）`,
@@ -58,13 +59,14 @@ export function buildReleaseNotes(version, repo = REPO) {
     "| --- | --- | --- | --- |",
     `| Windows | ${asset(setup)} | NSIS 安装包（Windows 10/11 x64，.exe） | 双击运行，按安装向导完成；未签名，首次启动如出现 SmartScreen 提示请选择「更多信息 → 仍要运行」 |`,
     `| Windows | ${asset(portable)} | 便携版（Windows 10/11 x64，.exe） | 免安装，下载后直接双击运行 |`,
+    `| macOS | ${asset(macos)} | 通用 DMG（Apple Silicon / Intel，macOS 13+） | 打开 DMG 将 StepLens.app 拖入「应用程序」；本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许 |`,
     `| Android | ${asset(apk)} | Android APK（release 签名） | 传到 Android 设备/模拟器，允许安装未知来源应用后安装；首次启动会进入权限引导，可在「设置 → 权限设置」中修改 |`,
     "",
     "**安装说明**",
     "",
     "- Windows 用户建议优先下载 `x64-setup.exe` 安装包；需要免安装或绿色携带时使用 `x64-portable.exe`。",
+    "- macOS 用户下载 `universal.dmg` 即可，同时支持 Apple Silicon 与 Intel；产物使用本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许。",
     "- Android 端当前为预览版，支持文档浏览与编辑、导出演示、权限设置与首次启动引导；屏幕录制与原生导出将在后续版本接入。",
-    "- macOS 端当前需从源码构建（`cargo` + `npm run tauri build`），暂未提供预编译产物。",
     "",
     "## What's new",
     "",

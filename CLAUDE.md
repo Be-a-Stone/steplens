@@ -41,7 +41,7 @@
   - `CHANGELOG.md`：按 Keep a Changelog 新增 `## [<版本>] - <日期>` 条目，分类记录新增/变更/修复/说明，并写明 SemVer 归类理由。
   - `README.md`：更新顶部状态与版本说明中的当前版本号（如 `1.0.0-preview.19`）。
   - 落地页：
-    - `apps/landing/download-config.js` 的 `version`（`targets` 文件名随 version 拼接；GitHub 直链由 version 生成；macOS DMG 官方产物当前仍为 `1.0.0-preview.7`，不要随意改成不存在的文件名）。
+    - `apps/landing/download-config.js` 的 `version`（`targets` 文件名随 version 拼接；GitHub 直链由 version 生成；macOS DMG 官方产物为 `StepLens_<version>_universal.dmg`，同时支持 arm64 与 x86_64）。
     - `apps/landing/index.html` 中的版本号文案、Release 链接与安装包文件名。
     - `apps/landing/main.js` 中 `EN_TEXT` 里的版本号英文翻译。
   - 桌面端预览 mock `apps/desktop/src/preview/setup.ts`：当前版本号改为新版本；`check_update` 的 `latestVersion`、下载文件名和链接保持**比当前高一位**的 preview 编号（如当前 preview.20 则 mock latest 为 preview.21），用于演示更新流程。

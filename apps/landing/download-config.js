@@ -27,9 +27,9 @@
         file: "StepLens_" + version + "_x64-portable.exe",
       },
       macos: {
-        zh: "macOS DMG（arm64）",
-        en: "macOS DMG (arm64)",
-        file: "StepLens_1.0.0-preview.7_aarch64.dmg",
+        zh: "macOS DMG（Universal）",
+        en: "macOS DMG (Universal)",
+        file: "StepLens_" + version + "_universal.dmg",
       },
       android: {
         zh: "Android APK",
@@ -83,8 +83,7 @@
         overrides: {
           windowsInstaller: githubReleaseBase + "StepLens_" + version + "_x64-setup.exe",
           windowsPortable: githubReleaseBase + "StepLens_" + version + "_x64-portable.exe",
-          macos:
-            "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.7/StepLens_1.0.0-preview.7_aarch64.dmg",
+          macos: githubReleaseBase + "StepLens_" + version + "_universal.dmg",
           android: githubReleaseBase + "StepLens_" + version + "_android.apk",
         },
       },
