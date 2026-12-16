@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type BrowserSolution, type EnvCheck, type ExportFormat, type ScreenControlEnv, type Settings, type Theme } from "../api";
+import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder from "./HotkeyRecorder";
 import Icon from "./Icon";
@@ -78,6 +78,13 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [browserCheck, setBrowserCheck] = useState<EnvCheck | null>(null);
   const [browserCheckBusy, setBrowserCheckBusy] = useState(false);
   const [browserCheckError, setBrowserCheckError] = useState<string | null>(null);
+  const [versionInfo, setVersionInfo] = useState<AppVersionInfo | null>(null);
+  const [updateResult, setUpdateResult] = useState<UpdateCheck | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadedPath, setDownloadedPath] = useState<string | null>(null);
+  const [portableAsk, setPortableAsk] = useState<UpdateCheck | null>(null);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -144,6 +151,56 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       .finally(() => setBrowserCheckBusy(false));
   }, [s]);
 
+  useEffect(() => {
+    if (category !== "version" || versionInfo) return;
+    api
+      .getAppVersion()
+      .then(setVersionInfo)
+      .catch(() => {});
+  }, [category, versionInfo]);
+
+  const openReleasePage = async (url: string) => {
+    try {
+      await api.openExternal(url);
+      toast("已在浏览器打开 Release 页面");
+    } catch (e) {
+      toast(`打开页面失败：${e}`);
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateError(null);
+    setDownloadedPath(null);
+    try {
+      const res = await api.checkUpdate();
+      setUpdateResult(res);
+      setVersionInfo({ currentVersion: res.currentVersion, edition: res.edition });
+      if (res.edition === "portable") setPortableAsk(res);
+    } catch (e) {
+      setUpdateError(String(e));
+      toast(`检查更新失败：${e}`);
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const handleDownloadUpdate = async () => {
+    if (!updateResult?.downloadUrl || !updateResult.downloadName) return;
+    setDownloadBusy(true);
+    setUpdateError(null);
+    try {
+      const path = await api.downloadUpdate(updateResult.downloadUrl, updateResult.downloadName);
+      setDownloadedPath(path);
+      toast(`安装包已下载到 ${path}`);
+    } catch (e) {
+      setUpdateError(String(e));
+      toast(`下载失败：${e}`);
+    } finally {
+      setDownloadBusy(false);
+    }
+  };
+
   if (!s) {
     return (
       <div className="settings-page">
@@ -196,6 +253,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   };
 
   const meta = categoryMeta(category);
+  const currentVersion = updateResult?.currentVersion ?? versionInfo?.currentVersion ?? "";
+  const edition = updateResult?.edition ?? versionInfo?.edition;
   let section: ReactNode = null;
 
   switch (category) {
@@ -448,6 +507,94 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       );
       break;
 
+    case "version":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="download" size={15} />
+            <h4>版本检测</h4>
+            <button
+              className="btn small ghost with-icon env-recheck"
+              onClick={handleCheckUpdate}
+              disabled={updateBusy || downloadBusy}
+            >
+              <Icon name="refresh" size={14} />
+              {updateBusy ? "检测中…" : "检查更新"}
+            </button>
+          </div>
+          <div className="version-card">
+            <div className="version-row">
+              <span>当前版本</span>
+              <code>{currentVersion ? `v${currentVersion}` : "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>运行形态</span>
+              <span className={`version-edition ${edition ?? ""}`}>
+                {edition === "installer" ? "安装版" : edition === "portable" ? "便携版" : "检测中…"}
+              </span>
+            </div>
+            <div className="version-row">
+              <span>最新版本</span>
+              <code>{updateResult?.latestVersion ? `v${updateResult.latestVersion}` : "—"}</code>
+            </div>
+            <div className="version-row">
+              <span>更新状态</span>
+              {!updateResult ? (
+                <span className="version-badge idle">未检测</span>
+              ) : updateResult.edition === "portable" ? (
+                <span className="version-badge warn">便携版 · 功能受限</span>
+              ) : updateResult.hasUpdate ? (
+                <span className="version-badge new">发现新版本</span>
+              ) : (
+                <span className="version-badge ok">已是最新版本</span>
+              )}
+            </div>
+          </div>
+          {updateResult?.edition === "portable" && (
+            <p className="settings-hint">
+              便携版暂不支持应用内检查更新与直接下载，可前往 GitHub 最新 Release 页面查看并手动下载安装包。
+            </p>
+          )}
+          {updateResult?.hasUpdate && updateResult.downloadUrl && (
+            <div className="version-update-box">
+              <div>
+                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载 Windows 安装包：
+                <code>{updateResult.downloadName}</code>
+              </div>
+              <div className="version-actions">
+                <button
+                  className="btn primary small with-icon"
+                  onClick={handleDownloadUpdate}
+                  disabled={downloadBusy}
+                >
+                  <Icon name="download" size={14} />
+                  {downloadBusy ? "下载中…" : "下载新版本安装包"}
+                </button>
+                <button
+                  className="btn small ghost"
+                  onClick={() => openReleasePage(updateResult.releaseUrl)}
+                >
+                  查看 Release 说明
+                </button>
+              </div>
+              {downloadedPath && (
+                <p className="version-downloaded">
+                  安装包已保存到：<code>{downloadedPath}</code>
+                </p>
+              )}
+            </div>
+          )}
+          {updateResult?.hasUpdate && !updateResult.downloadUrl && updateResult.message && (
+            <p className="env-hint">提示：{updateResult.message}</p>
+          )}
+          {updateError && <p className="env-error">检查更新失败：{updateError}</p>}
+          <p className="settings-hint">
+            安装版点击「检查更新」会访问 GitHub Releases 比较版本，并可直接下载对应版本的安装包到系统下载目录；便携版仅提供跳转 GitHub 最新 Release 页面的入口。
+          </p>
+        </section>
+      );
+      break;
+
     case "hotkeys":
       section = (
         <section className="settings-sec">
@@ -479,32 +626,74 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }
 
   return (
-    <div className="settings-page">
-      <div className="settings-panel">
-        <header className="settings-head">
-          <div>
-            <h3>{meta.label}</h3>
-            <p className="settings-sub">{meta.desc}</p>
+    <>
+      <div className="settings-page">
+        <div className="settings-panel">
+          <header className="settings-head">
+            <div>
+              <h3>{meta.label}</h3>
+              <p className="settings-sub">{meta.desc}</p>
+            </div>
+            <button className="btn small ghost with-icon" onClick={onClose}>
+              <Icon name="arrowLeft" size={14} />
+              返回主页
+            </button>
+          </header>
+
+          <div className="settings-inline-body" key={category}>
+            {section}
           </div>
-          <button className="btn small ghost with-icon" onClick={onClose}>
-            <Icon name="arrowLeft" size={14} />
-            返回主页
-          </button>
-        </header>
 
-        <div className="settings-inline-body" key={category}>
-          {section}
+          <footer className="modal-foot settings-foot">
+            <button className="btn ghost" onClick={onClose} disabled={busy}>
+              取消
+            </button>
+            <button className="btn primary" onClick={save} disabled={busy}>
+              {busy ? "保存中…" : "保存设置"}
+            </button>
+          </footer>
         </div>
-
-        <footer className="modal-foot settings-foot">
-          <button className="btn ghost" onClick={onClose} disabled={busy}>
-            取消
-          </button>
-          <button className="btn primary" onClick={save} disabled={busy}>
-            {busy ? "保存中…" : "保存设置"}
-          </button>
-        </footer>
       </div>
-    </div>
+
+      {portableAsk && (
+        <div
+          className="modal-back"
+          role="presentation"
+          onClick={() => {
+            if (!downloadBusy) setPortableAsk(null);
+          }}
+        >
+          <div
+            className="modal version-portable-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="便携版功能受限"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3>便携版功能受限</h3>
+            <p className="version-portable-text">
+              {portableAsk.message ?? "便携版不支持应用内检查更新与直接下载。"}
+              <br />
+              是否跳转到 GitHub 最新 Release 页面？
+            </p>
+            <div className="modal-foot">
+              <button className="btn ghost" onClick={() => setPortableAsk(null)}>
+                取消
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  const url = portableAsk.releaseUrl;
+                  setPortableAsk(null);
+                  openReleasePage(url);
+                }}
+              >
+                前往 GitHub 最新 Release
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

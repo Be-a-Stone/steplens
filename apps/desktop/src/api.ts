@@ -141,6 +141,24 @@ export type ScreenControlEnv = {
   windowsCli: EnvCheck;
 };
 
+export type AppEdition = "installer" | "portable";
+
+export type AppVersionInfo = {
+  currentVersion: string;
+  edition: AppEdition;
+};
+
+export type UpdateCheck = {
+  edition: AppEdition;
+  currentVersion: string;
+  latestVersion: string | null;
+  hasUpdate: boolean;
+  downloadUrl: string | null;
+  downloadName: string | null;
+  releaseUrl: string;
+  message: string | null;
+};
+
 export type UpdateNotice = { version: string; body: string };
 
 export type AutoActionType =
@@ -189,6 +207,10 @@ export const api = {
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
   getUpdateNotice: () => invoke<UpdateNotice | null>("get_update_notice"),
   ackUpdate: (version: string) => invoke<void>("ack_update", { version }),
+  getAppVersion: () => invoke<AppVersionInfo>("get_app_version"),
+  checkUpdate: () => invoke<UpdateCheck>("check_update"),
+  downloadUpdate: (url: string, fileName: string) =>
+    invoke<string>("download_update", { url, fileName }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   setHotkeysSuspended: (suspended: boolean) =>

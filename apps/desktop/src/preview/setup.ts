@@ -184,7 +184,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-preview.10",
+        version: "1.0.0-preview.11",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -192,6 +192,22 @@ function handle(cmd: string, args: any): unknown {
       return null;
     case "ack_update":
       return null;
+    case "get_app_version":
+      return { currentVersion: "1.0.0-preview.11", edition: "installer" };
+    case "check_update":
+      return {
+        edition: "installer",
+        currentVersion: "1.0.0-preview.11",
+        latestVersion: "1.0.0-preview.12",
+        hasUpdate: true,
+        downloadUrl:
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.12/StepLens_1.0.0-preview.12_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-preview.12_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.12",
+        message: null,
+      };
+    case "download_update":
+      return `~/Downloads/${args?.fileName ?? "StepLens-setup.exe"}`;
 
     // ---- 项目 / 文档 ----
     case "list_projects":
