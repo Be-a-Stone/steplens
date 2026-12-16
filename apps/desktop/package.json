@@ -2,7 +2,7 @@
   "name": "steplens-desktop",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0-preview.14",
+  "version": "1.0.0-preview.15",
   "type": "module",
   "scripts": {
     "dev": "vite",
