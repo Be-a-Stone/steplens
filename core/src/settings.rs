@@ -79,6 +79,29 @@ impl<'de> Deserialize<'de> for ExportFormat {
     }
 }
 
+/// AI 自动生成使用的浏览器方案：应用内置浏览器 / 系统默认浏览器。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BrowserSolution {
+    #[default]
+    Builtin,
+    System,
+}
+
+impl<'de> Deserialize<'de> for BrowserSolution {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        // 未知值回退为默认的内置浏览器，避免整份设置读取失败。
+        let raw = String::deserialize(deserializer)?;
+        Ok(match raw.as_str() {
+            "system" => BrowserSolution::System,
+            _ => BrowserSolution::Builtin,
+        })
+    }
+}
+
 /// 一条可复用的系统提示词模板。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -180,6 +203,8 @@ pub struct Settings {
     pub export_dir: String,
     /// 默认保存格式；旧 settings.json 缺失该字段时按默认（HTML）补齐。
     pub export_format: ExportFormat,
+    /// AI 自动生成的浏览器方案；旧 settings.json 缺失该字段时按默认（内置浏览器）补齐。
+    pub browser: BrowserSolution,
     /// 上次已读的版本号；为空或与当前版本不同则启动时弹更新提示。
     pub last_seen_version: String,
 }
@@ -193,6 +218,7 @@ impl Default for Settings {
             theme: Theme::Light,
             export_dir: String::new(),
             export_format: ExportFormat::Html,
+            browser: BrowserSolution::Builtin,
             last_seen_version: String::new(),
         }
     }
@@ -243,8 +269,27 @@ mod tests {
         assert!(s.export_dir.is_empty());
         // 旧配置缺失 export_format：默认 HTML。
         assert_eq!(s.export_format, ExportFormat::Html);
+        // 旧配置缺失 browser：默认内置浏览器。
+        assert_eq!(s.browser, BrowserSolution::Builtin);
         // 旧配置缺失 last_seen_version：默认空串。
         assert!(s.last_seen_version.is_empty());
+    }
+
+    #[test]
+    fn browser_solution_roundtrips_and_unknown_falls_back_to_builtin() {
+        for (browser, raw) in [
+            (BrowserSolution::Builtin, "builtin"),
+            (BrowserSolution::System, "system"),
+        ] {
+            let s = Settings { browser, ..Settings::default() };
+            let json = serde_json::to_string(&s).unwrap();
+            assert!(json.contains(&format!("\"browser\":\"{raw}\"")));
+            let back: Settings = serde_json::from_str(&json).unwrap();
+            assert_eq!(back.browser, browser);
+        }
+
+        let invalid: Settings = serde_json::from_str(r#"{"browser":"firefox"}"#).unwrap();
+        assert_eq!(invalid.browser, BrowserSolution::Builtin);
     }
 
     #[test]
