@@ -169,6 +169,9 @@ pub fn capture_for_automation(
 /// macOS 预留：暂停输入事件。
 pub fn set_input_suppressed(_suppressed: bool) {}
 
+/// macOS 的暂停由共享事件管线过滤。
+pub fn set_paused(_paused: bool) {}
+
 /// AI 自动生成暂不支持 macOS。
 pub fn foreground_window_hwnd() -> Option<isize> {
     None

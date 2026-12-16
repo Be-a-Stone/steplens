@@ -73,9 +73,15 @@ const WHEEL_COALESCE_MS: u32 = 700;
 static LAST_WHEEL_MS: AtomicU32 = AtomicU32::new(0);
 /// 屏幕标注期间暂停录制钩子事件。
 static INPUT_SUPPRESSED: AtomicBool = AtomicBool::new(false);
+/// 录制暂停期间忽略钩子事件。
+static RECORDING_PAUSED: AtomicBool = AtomicBool::new(false);
 
 pub fn set_input_suppressed(suppressed: bool) {
     INPUT_SUPPRESSED.store(suppressed, Ordering::SeqCst);
+}
+
+pub fn set_paused(paused: bool) {
+    RECORDING_PAUSED.store(paused, Ordering::SeqCst);
 }
 
 // ---------------------------------------------------------------------------
@@ -131,6 +137,7 @@ pub fn init_process() {
 // ---------------------------------------------------------------------------
 
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
+    RECORDING_PAUSED.store(false, Ordering::SeqCst);
     let shots_dir = {
         let state = app.state::<AppState>();
         state.store.shots_dir(&project_id).map_err(|e| e.to_string())?
@@ -232,7 +239,7 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     if code < 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    if INPUT_SUPPRESSED.load(Ordering::SeqCst) {
+    if INPUT_SUPPRESSED.load(Ordering::SeqCst) || RECORDING_PAUSED.load(Ordering::SeqCst) {
         return CallNextHookEx(None, code, wparam, lparam);
     }
     let msg = wparam.0 as u32;
@@ -248,7 +255,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     if code < 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    if INPUT_SUPPRESSED.load(Ordering::SeqCst) {
+    if INPUT_SUPPRESSED.load(Ordering::SeqCst) || RECORDING_PAUSED.load(Ordering::SeqCst) {
         return CallNextHookEx(None, code, wparam, lparam);
     }
     let msg = wparam.0 as u32;

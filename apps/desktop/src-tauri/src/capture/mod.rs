@@ -15,7 +15,7 @@ use std::process::{Child, ChildStdin, ChildStdout};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter};
@@ -157,6 +157,35 @@ pub struct Session {
     pub stdin: Option<ChildStdin>,
     pub project_id: String,
     pub reader_alive: Arc<AtomicBool>,
+    /// 录制是否处于暂停状态。
+    pub paused: Arc<AtomicBool>,
+    /// 本次录制开始时间（Unix 毫秒）。
+    pub started_at_ms: u64,
+    /// 当前暂停开始时间（Unix 毫秒）。
+    pub paused_at_ms: Option<u64>,
+    /// 已累计的暂停时长（毫秒）。
+    pub paused_total_ms: u64,
+    /// 本次录制开始前文档已有的步骤数量（用于统计本次新增步骤）。
+    pub start_step_count: usize,
+}
+
+fn epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// 本次录制已流逝的有效时长（毫秒，不含暂停时间）。
+pub fn elapsed_ms(session: &Session) -> u64 {
+    let now = epoch_ms();
+    let mut el = now
+        .saturating_sub(session.started_at_ms)
+        .saturating_sub(session.paused_total_ms);
+    if let Some(t0) = session.paused_at_ms {
+        el = el.saturating_sub(now.saturating_sub(t0));
+    }
+    el
 }
 
 pub struct HelperStatus {
@@ -168,7 +197,40 @@ pub struct HelperStatus {
 
 /// 启动录制：交给平台后端真正拉起采集源。
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
+    {
+        let state = app.state::<AppState>();
+        let base = state
+            .store
+            .load(&project_id)
+            .map(|d| d.steps.len())
+            .unwrap_or(0);
+        let mut session = state.session.lock().unwrap();
+        session.paused.store(false, Ordering::SeqCst);
+        session.started_at_ms = epoch_ms();
+        session.paused_at_ms = None;
+        session.paused_total_ms = 0;
+        session.start_step_count = base;
+    }
+    platform::set_paused(false);
     platform::start(app, project_id)
+}
+
+/// 暂停 / 继续录制：暂停期间忽略输入事件并冻结录制时长。
+pub fn set_paused(app: &AppHandle, paused: bool) {
+    {
+        let state = app.state::<AppState>();
+        let mut session = state.session.lock().unwrap();
+        let was = session.paused.swap(paused, Ordering::SeqCst);
+        if was != paused {
+            let now = epoch_ms();
+            if paused {
+                session.paused_at_ms = Some(now);
+            } else if let Some(t0) = session.paused_at_ms.take() {
+                session.paused_total_ms = session.paused_total_ms.saturating_add(now.saturating_sub(t0));
+            }
+        }
+    }
+    platform::set_paused(paused);
 }
 
 /// 停止录制：先让平台后端停止采集，再清理可能存在的子进程。
@@ -313,6 +375,15 @@ pub fn check_permissions(app: &AppHandle) -> HelperStatus {
 
 pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
     let state = app.state::<AppState>();
+    if matches!(
+        event,
+        HelperEvent::Click { .. } | HelperEvent::Key { .. } | HelperEvent::Scroll { .. }
+    ) {
+        let paused = state.session.lock().unwrap().paused.load(Ordering::SeqCst);
+        if paused {
+            return;
+        }
+    }
     match event {
         HelperEvent::Started { ax_trusted, screen_trusted, screens } => {
             if let Ok(mut doc) = state.store.load(project_id) {

@@ -123,6 +123,8 @@ pub fn run() {
             commands::start_recording,
             commands::stop_recording,
             commands::recording_active,
+            commands::recording_state,
+            commands::set_recording_paused,
             commands::export_project,
         ])
         .run(tauri::generate_context!())
@@ -136,8 +138,10 @@ fn create_overlay(app: &tauri::AppHandle) -> tauri::Result<()> {
     }
     WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
         .title(OVERLAY_TITLE)
-        .inner_size(300.0, 84.0)
+        .inner_size(132.0, 132.0)
         .decorations(false)
+        .transparent(true)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
@@ -149,23 +153,35 @@ fn create_overlay(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 const OVERLAY_TITLE: &str = "StepLens 录制中";
 
-/// 录制开始：主窗口隐藏到托盘，显示悬浮窗，并把悬浮窗排除出截图。
+/// 录制开始：主窗口隐藏到托盘，按设置显示悬浮球，并把悬浮球排除出截图。
 pub(crate) fn enter_recording_ui(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
+    let enabled = {
+        let st = app.state::<AppState>();
+        let value = st.settings.lock().unwrap().overlay.enabled;
+        value
+    };
     if let Some(o) = app.get_webview_window("overlay") {
-        // 定位到主屏右上角，避免遮挡操作区。
-        if let Ok(Some(m)) = app.primary_monitor() {
-            let p = m.position();
-            let s = m.size();
-            let x = p.x + s.width as i32 - 300 - 16;
-            let y = p.y + 16;
-            let _ = o.set_position(tauri::PhysicalPosition::new(x, y));
+        if enabled {
+            // 定位到主屏右上角，避免遮挡操作区。
+            if let Ok(Some(m)) = app.primary_monitor() {
+                let p = m.position();
+                let s = m.size();
+                let size = o
+                    .outer_size()
+                    .unwrap_or(tauri::PhysicalSize::new(160, 160));
+                let x = p.x + s.width as i32 - size.width as i32 - 16;
+                let y = p.y + 16;
+                let _ = o.set_position(tauri::PhysicalPosition::new(x, y));
+            }
+            let _ = o.set_always_on_top(true);
+            // show 放在最后：确保窗口在最前且可见。
+            let _ = o.show();
+        } else {
+            let _ = o.hide();
         }
-        let _ = o.set_always_on_top(true);
-        // show 放在最后：确保窗口在最前且可见。
-        let _ = o.show();
     }
     capture::exclude_overlay_from_capture(OVERLAY_TITLE);
 }

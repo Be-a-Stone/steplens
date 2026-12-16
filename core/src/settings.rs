@@ -204,6 +204,35 @@ impl Default for HotkeySettings {
     }
 }
 
+/// 录制悬浮窗（悬浮球）配置。
+/// 旧版 settings.json 缺失该字段时按默认值补齐，不影响其它配置。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OverlaySettings {
+    /// 录制时是否显示悬浮球。
+    pub enabled: bool,
+    /// 悬浮球上是否显示录制时长。
+    pub show_elapsed: bool,
+    /// 悬浮球上是否显示已记录步骤数量。
+    pub show_steps: bool,
+    /// 一段时间未使用后是否自动吸附到屏幕边缘。
+    pub auto_snap: bool,
+    /// 自动贴边等待时长（秒）。
+    pub snap_delay_secs: u32,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        OverlaySettings {
+            enabled: true,
+            show_elapsed: true,
+            show_steps: true,
+            auto_snap: true,
+            snap_delay_secs: 5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -220,6 +249,8 @@ pub struct Settings {
     pub browser: BrowserSolution,
     /// 上次已读的版本号；为空或与当前版本不同则启动时弹更新提示。
     pub last_seen_version: String,
+    /// 录制悬浮窗（悬浮球）配置。
+    pub overlay: OverlaySettings,
 }
 
 impl Default for Settings {
@@ -233,6 +264,7 @@ impl Default for Settings {
             export_format: ExportFormat::Html,
             browser: BrowserSolution::Builtin,
             last_seen_version: String::new(),
+            overlay: OverlaySettings::default(),
         }
     }
 }
@@ -286,6 +318,41 @@ mod tests {
         assert_eq!(s.browser, BrowserSolution::Builtin);
         // 旧配置缺失 last_seen_version：默认空串。
         assert!(s.last_seen_version.is_empty());
+        // 旧配置缺失 overlay：默认显示悬浮球、显示时长与步骤数、开启自动贴边（5 秒）。
+        assert!(s.overlay.enabled);
+        assert!(s.overlay.show_elapsed);
+        assert!(s.overlay.show_steps);
+        assert!(s.overlay.auto_snap);
+        assert_eq!(s.overlay.snap_delay_secs, 5);
+    }
+
+    #[test]
+    fn overlay_settings_roundtrip_and_backfill() {
+        let mut settings = Settings::default();
+        settings.overlay.enabled = false;
+        settings.overlay.show_elapsed = false;
+        settings.overlay.show_steps = false;
+        settings.overlay.auto_snap = false;
+        settings.overlay.snap_delay_secs = 12;
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"enabled\":false"));
+        assert!(json.contains("\"showElapsed\":false"));
+        assert!(json.contains("\"showSteps\":false"));
+        assert!(json.contains("\"autoSnap\":false"));
+        assert!(json.contains("\"snapDelaySecs\":12"));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(!back.overlay.enabled);
+        assert!(!back.overlay.show_elapsed);
+        assert!(!back.overlay.show_steps);
+        assert!(!back.overlay.auto_snap);
+        assert_eq!(back.overlay.snap_delay_secs, 12);
+
+        // 旧配置仅有部分悬浮窗字段：缺失项按默认补齐。
+        let partial: Settings =
+            serde_json::from_str(r#"{"overlay":{"snapDelaySecs":9}}"#).unwrap();
+        assert!(partial.overlay.enabled);
+        assert!(partial.overlay.auto_snap);
+        assert_eq!(partial.overlay.snap_delay_secs, 9);
     }
 
     #[test]

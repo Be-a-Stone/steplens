@@ -439,6 +439,63 @@ fn changelog_section(version: &str) -> Option<String> {
     }
 }
 
+/// 录制状态与计时（供悬浮球实时展示）。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingState {
+    pub active: bool,
+    pub paused: bool,
+    pub elapsed_ms: u64,
+    pub steps: usize,
+}
+
+/// 读取当前录制状态：是否录制中 / 是否暂停 / 已录制时长 / 本次新增步骤数。
+#[tauri::command]
+pub fn recording_state(state: State<AppState>) -> RecordingState {
+    let (active, paused, elapsed_ms, project_id, base) = {
+        let session = state.session.lock().unwrap();
+        let active = session.reader_alive.load(std::sync::atomic::Ordering::SeqCst);
+        (
+            active,
+            session.paused.load(std::sync::atomic::Ordering::SeqCst),
+            capture::elapsed_ms(&session),
+            session.project_id.clone(),
+            session.start_step_count,
+        )
+    };
+    let total = if active && !project_id.is_empty() {
+        state.store.load(&project_id).map(|d| d.steps.len()).unwrap_or(base)
+    } else {
+        base
+    };
+    RecordingState {
+        active,
+        paused: active && paused,
+        elapsed_ms: if active { elapsed_ms } else { 0 },
+        steps: total.saturating_sub(base),
+    }
+}
+
+/// 暂停 / 继续当前录制。
+#[tauri::command]
+pub fn set_recording_paused(
+    app: AppHandle,
+    state: State<AppState>,
+    paused: bool,
+) -> R<RecordingState> {
+    let active = state
+        .session
+        .lock()
+        .unwrap()
+        .reader_alive
+        .load(std::sync::atomic::Ordering::SeqCst);
+    if !active {
+        return Err("当前未在录制中".into());
+    }
+    capture::set_paused(&app, paused);
+    Ok(recording_state(state))
+}
+
 /// 当前版本与上次已读版本不同则返回更新内容，否则 None。
 #[tauri::command]
 pub fn get_update_notice(app: AppHandle, state: State<AppState>) -> Option<UpdateNotice> {
@@ -486,6 +543,8 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
     }
     state.write_settings(&settings)?;
     *state.settings.lock().unwrap() = settings;
+    // 通知悬浮窗等已打开窗口即时应用新设置。
+    let _ = app.emit("sl://settings-updated", ());
     Ok(())
 }
 
