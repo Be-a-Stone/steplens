@@ -615,10 +615,57 @@
     updateThemeUi();
   }
 
+  const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+  let themeRevealToken = 0;
+  let themeRevealBusy = false;
+
+  function themeTransitionAllowed() {
+    if (typeof document.startViewTransition !== "function") return false;
+    if (window.matchMedia && window.matchMedia(REDUCED_MOTION_QUERY).matches) return false;
+    return true;
+  }
+
+  function clearThemeReveal() {
+    const root = document.documentElement;
+    root.classList.remove("theme-revealing");
+    root.style.removeProperty("--theme-reveal-x");
+    root.style.removeProperty("--theme-reveal-y");
+    root.style.removeProperty("--theme-reveal-radius");
+  }
+
+  function toggleThemeWithReveal() {
+    const next = currentTheme === "dark" ? "light" : "dark";
+    if (!themeTransitionAllowed()) {
+      clearThemeReveal();
+      applyTheme(next);
+      return;
+    }
+    // 过渡进行中忽略重复点击，避免打断视图过渡导致遮罩残留
+    if (themeRevealBusy) return;
+
+    const rect = themeToggle.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const root = document.documentElement;
+    root.style.setProperty("--theme-reveal-x", `${x}px`);
+    root.style.setProperty("--theme-reveal-y", `${y}px`);
+    root.style.setProperty("--theme-reveal-radius", `${radius}px`);
+    root.classList.add("theme-revealing");
+
+    themeRevealBusy = true;
+    const token = ++themeRevealToken;
+    const transition = document.startViewTransition(() => applyTheme(next));
+    const finish = () => {
+      if (token !== themeRevealToken) return;
+      themeRevealBusy = false;
+      clearThemeReveal();
+    };
+    transition.finished.then(finish, finish);
+  }
+
   if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-      applyTheme(currentTheme === "dark" ? "light" : "dark");
-    });
+    themeToggle.addEventListener("click", toggleThemeWithReveal);
   }
 
   /* ---------------- GitHub Star 数 ---------------- */

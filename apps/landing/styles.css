@@ -1495,6 +1495,34 @@ html[data-theme="dark"] .theme-btn .icon-sun {
   }
 }
 
+/* 主题切换：新主题以切换按钮为圆心圆形展开 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-revealing::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-revealing::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-circle-reveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes theme-circle-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px));
+  }
+  to {
+    clip-path: circle(var(--theme-reveal-radius, 150vmax) at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-revealing::view-transition-old(root),
+  html.theme-revealing::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
 /* ============================================================
    Dark theme (black & white, quiet.md mood)
    ============================================================ */
