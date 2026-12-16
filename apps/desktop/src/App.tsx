@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { applyTheme } from "./theme";
 import Home from "./components/Home";
+import type { ComposerMode } from "./components/Composer";
 import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
 import Logo from "./components/Logo";
@@ -30,6 +31,10 @@ export default function App() {
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [plugins, setPlugins] = useState<PluginDef[]>(() => PRESET_PLUGINS.slice(0, 1));
   const [sidebarWidth, setSidebarWidth] = useState(290);
+  const [homeModeRequest, setHomeModeRequest] = useState<{ mode: ComposerMode; id: number } | null>(
+    null,
+  );
+  const modeReqSeq = useRef(0);
   const toastSeq = useRef(0);
 
   const addPlugin = (p: PluginDef) =>
@@ -171,6 +176,40 @@ export default function App() {
         if (recordingId) return;
         if (route.name === "editor") await startRec(route.id);
         else toast("请先打开一个文档再开始录制");
+      } else if (action === "new_doc") {
+        if (recordingId) {
+          toast("正在录制中，请先结束录制");
+          return;
+        }
+        try {
+          const doc: Document = await api.createProject("未命名文档");
+          await refresh();
+          openProject(doc.id);
+          toast("已新建录制文档");
+        } catch (err) {
+          toast(`新建文档失败：${err}`);
+        }
+      } else if (action === "new_ai") {
+        if (recordingId) {
+          toast("正在录制中，请先结束录制");
+          return;
+        }
+        setHomeModeRequest({ mode: "auto", id: ++modeReqSeq.current });
+        setRoute({ name: "home" });
+        toast("已进入 AI 自动生成");
+      } else if (action === "toggle_window") {
+        try {
+          const w = getCurrentWindow();
+          const visible = await w.isVisible();
+          if (visible) {
+            await w.hide();
+          } else {
+            await w.show();
+            await w.setFocus();
+          }
+        } catch (err) {
+          toast(`切换主窗口失败：${err}`);
+        }
       }
     });
     return () => {
@@ -262,6 +301,7 @@ export default function App() {
           onAddPlugin={addPlugin}
           sidebarWidth={sidebarWidth}
           onSidebarWidthChange={setSidebarWidth}
+          modeRequest={homeModeRequest}
         />
       ) : (
         <Editor

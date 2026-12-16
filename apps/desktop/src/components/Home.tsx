@@ -35,6 +35,8 @@ type Props = {
   onAddPlugin: (p: PluginDef) => void;
   sidebarWidth: number;
   onSidebarWidthChange: (w: number) => void;
+  /// 全局快捷键请求切换工作模式（例如新建 AI 文档快捷键）。
+  modeRequest?: { mode: ComposerMode; id: number } | null;
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -98,6 +100,7 @@ export default function Home({
   onAddPlugin,
   sidebarWidth,
   onSidebarWidthChange,
+  modeRequest,
 }: Props) {
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -111,6 +114,21 @@ export default function Home({
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoPlanPreview, setAutoPlanPreview] = useState<AutoPlanPreview | null>(null);
   const autoModal = useModalClose(() => setAutoPlanPreview(null));
+
+  // 全局快捷键触发：关闭设置并切换到请求的工作模式（新建 AI 文档快捷键）。
+  useEffect(() => {
+    if (!modeRequest) return;
+    setShowSettings(false);
+    setMode(modeRequest.mode);
+    requestAnimationFrame(() => {
+      const scroller = document.querySelector(".home-main-scroll");
+      if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
+      if (modeRequest.mode === "auto") {
+        const input = document.querySelector<HTMLTextAreaElement>(".composer-input");
+        input?.focus();
+      }
+    });
+  }, [modeRequest]);
 
   useEffect(() => {
     let cancelled = false;

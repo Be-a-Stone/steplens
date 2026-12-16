@@ -2868,6 +2868,26 @@ select:focus-visible {
   overflow-x: auto;
   white-space: pre;
 }
+.hotkey-behavior {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hotkey-behavior p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.hotkey-behavior b {
+  color: var(--ink);
+  font-weight: 600;
+}
 .hotkey-field {
   width: 100%;
   min-width: 0;

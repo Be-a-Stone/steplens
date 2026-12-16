@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -31,6 +31,16 @@ const EXPORT_FORMAT_OPTIONS: [ExportFormat, string][] = [
 const BROWSER_OPTIONS: [BrowserSolution, string][] = [
   ["builtin", "内置浏览器"],
   ["system", "系统默认浏览器"],
+];
+
+type HotkeyKey = keyof Settings["hotkeys"];
+
+const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string }[] = [
+  { key: "start", label: "开始录制", placeholder: "Ctrl+Shift+F9" },
+  { key: "stop", label: "结束录制", placeholder: "Ctrl+Shift+F10" },
+  { key: "newDoc", label: "新建录制文档", placeholder: "Ctrl+Shift+F8" },
+  { key: "newAi", label: "新建 AI 文档", placeholder: "Ctrl+Shift+F7" },
+  { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11" },
 ];
 
 /// 单项环境检测结果卡片：明确展示可用/不可用、路径、版本或缺失提示；缺失时提供快速安装。
@@ -386,11 +396,17 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   };
 
   const save = async () => {
-    const start = s.hotkeys.start.trim();
-    const stop = s.hotkeys.stop.trim();
-    if (start && stop && start.toLowerCase() === stop.toLowerCase()) {
-      toast("开始与结束录制的快捷键不能相同");
-      return;
+    const seen = new Map<string, string>();
+    for (const row of HOTKEY_ROWS) {
+      const raw = s.hotkeys[row.key].trim();
+      if (!raw) continue;
+      const norm = raw.toLowerCase();
+      const prev = seen.get(norm);
+      if (prev) {
+        toast(`快捷键冲突：「${prev}」与「${row.label}」不能使用相同的组合（${raw}）`);
+        return;
+      }
+      seen.set(norm, row.label);
     }
     setBusy(true);
     try {
@@ -841,23 +857,28 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             <h4>全局快捷键</h4>
           </div>
           <div className="settings-grid">
-            <label>开始录制</label>
-            <HotkeyRecorder
-              value={s.hotkeys.start}
-              onChange={(start) => setHk({ start })}
-              ariaLabel="录制开始录制的快捷键"
-            />
-            <label>结束录制</label>
-            <HotkeyRecorder
-              value={s.hotkeys.stop}
-              onChange={(stop) => setHk({ stop })}
-              ariaLabel="录制结束录制的快捷键"
-            />
+            {HOTKEY_ROWS.map((row) => (
+              <Fragment key={row.key}>
+                <label>{row.label}</label>
+                <HotkeyRecorder
+                  value={s.hotkeys[row.key]}
+                  onChange={(value) => setHk({ [row.key]: value } as Partial<Settings["hotkeys"]>)}
+                  ariaLabel={`录制${row.label}的快捷键`}
+                />
+              </Fragment>
+            ))}
           </div>
           <p className="settings-hint">
             点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含 Ctrl / Alt / Shift /
-            Win 中的至少一个修饰键或为功能键。保存后立即生效。
+            Win 中的至少一个修饰键或为功能键。各快捷键不能使用相同组合，保存后立即生效。
           </p>
+          <div className="hotkey-behavior">
+            <p><b>开始录制</b>：在编辑器中对当前文档开始录制；未打开文档时提示先新建或打开文档。</p>
+            <p><b>结束录制</b>：停止当前录制并保存步骤；未在录制时忽略。</p>
+            <p><b>新建录制文档</b>：任意页面新建「未命名文档」并进入编辑器；录制进行中时提示先结束录制。</p>
+            <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
+            <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
+          </div>
         </section>
       );
       break;

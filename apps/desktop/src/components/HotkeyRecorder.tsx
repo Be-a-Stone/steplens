@@ -74,6 +74,45 @@ function keyToken(code: string): string | null {
   return PUNCTUATION[code] ?? NAMED[code] ?? null;
 }
 
+/// 兼容 e.code 缺失的输入事件（例如部分合成键盘输入）：从 e.key 推导键名。
+function tokenFromEvent(e: KeyboardEvent): string | null {
+  if (e.code) {
+    const t = keyToken(e.code);
+    if (t) return t;
+  }
+  const key = e.key;
+  if (!key) return null;
+  if (key === " " || key === "Spacebar" || key === "Space") return "Space";
+  if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(key)) return key.toUpperCase();
+  if (key.length === 1) {
+    const upper = key.toUpperCase();
+    if (/[A-Z0-9]/.test(upper)) return upper;
+    if ("`-=[]\;',./".includes(key)) return key;
+  }
+  const named: Record<string, string> = {
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    CapsLock: "CapsLock",
+  };
+  return named[key] ?? null;
+}
+
+function isModifierKey(e: KeyboardEvent): boolean {
+  if (MODIFIER_CODES.has(e.code)) return true;
+  return ["Control", "Shift", "Alt", "Meta", "OS"].includes(e.key);
+}
+
 function activeModifiers(e: KeyboardEvent): string[] {
   const mods: string[] = [];
   if (e.ctrlKey) mods.push("Ctrl");
@@ -103,31 +142,36 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
     setHint(null);
   }, []);
 
-  useEffect(() => {
-    if (!listening) return;
-    btnRef.current?.focus();
-    // 监听期间暂停已注册的全局快捷键，避免旧组合被系统截获而录不到。
-    api.setHotkeysSuspended(true).catch(() => {});
-
-    const onKeyDown = (e: KeyboardEvent) => {
+  const handleKey = useCallback(
+    (e: KeyboardEvent) => {
+      if (!listening) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
-      const code = e.code;
 
-      if (MODIFIER_CODES.has(code)) {
+      if (isModifierKey(e)) {
         const mods = activeModifiers(e);
-        setHint(mods.length ? `${mods.map((m) => (m === "Super" ? META_LABEL : m)).join("+")}+…` : "请按下快捷键组合…");
+        setHint(
+          mods.length
+            ? `${mods.map((m) => (m === "Super" ? META_LABEL : m)).join("+")}+…`
+            : "请按下快捷键组合…",
+        );
         return;
       }
-      if (code === "Escape" && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+      if (
+        (e.code === "Escape" || e.key === "Escape") &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !e.metaKey
+      ) {
         cancel();
         return;
       }
       const mods = activeModifiers(e);
-      const token = keyToken(code);
+      const token = tokenFromEvent(e);
       if (!token) return;
-      const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(code);
+      const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(token);
       if (mods.length === 0 && !isFunctionKey) {
         setHint("需包含 Ctrl / Alt / Shift / Win 中的至少一个修饰键");
         return;
@@ -135,20 +179,37 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
       onChangeRef.current([...mods, token].join("+"));
       setListening(false);
       setHint(null);
-    };
+    },
+    [listening, cancel],
+  );
 
+  useEffect(() => {
+    if (!listening) return;
+    btnRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => handleKey(e);
     const onMouseDown = (e: MouseEvent) => {
       if (!btnRef.current?.contains(e.target as Node)) cancel();
     };
 
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("mousedown", onMouseDown, true);
+    // 监听期间暂停已注册的全局快捷键，避免旧组合被系统截获而录不到。
+    try {
+      api.setHotkeysSuspended(true).catch(() => {});
+    } catch {
+      /* 忽略暂停失败，仍允许录制 */
+    }
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("mousedown", onMouseDown, true);
-      api.setHotkeysSuspended(false).catch(() => {});
+      try {
+        api.setHotkeysSuspended(false).catch(() => {});
+      } catch {
+        /* 忽略恢复失败 */
+      }
     };
-  }, [listening, cancel]);
+  }, [listening, cancel, handleKey]);
 
   let content: string;
   if (listening) content = hint ?? "请按下快捷键组合…（Esc 取消）";
@@ -166,6 +227,9 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
         setListening(true);
       }}
       onBlur={cancel}
+      onKeyDown={(e) => {
+        if (listening) handleKey(e.nativeEvent);
+      }}
       aria-label={ariaLabel ?? "录制快捷键"}
       aria-pressed={listening}
     >

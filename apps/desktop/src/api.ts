@@ -119,7 +119,13 @@ export type AiSettings = {
   prompts: PromptTemplate[];
 };
 
-export type HotkeySettings = { start: string; stop: string };
+export type HotkeySettings = {
+  start: string;
+  stop: string;
+  newDoc: string;
+  newAi: string;
+  toggleWindow: string;
+};
 
 export type Theme = "system" | "light" | "dark";
 
