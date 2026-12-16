@@ -240,6 +240,21 @@ export type AutoStep = { title: string; description?: string; action: AutoAction
 export type AutoPlan = { title: string; steps: AutoStep[] };
 export type AutoPlanPreview = { plan: AutoPlan; requiresConfirmation: boolean };
 
+export type OverlaySettings = {
+  enabled: boolean;
+  showElapsed: boolean;
+  showSteps: boolean;
+  autoSnap: boolean;
+  snapDelaySecs: number;
+};
+
+export type RecordingState = {
+  active: boolean;
+  paused: boolean;
+  elapsedMs: number;
+  steps: number;
+};
+
 export type Settings = {
   annotationShape: AnnotationShape;
   ai: AiSettings;
@@ -248,6 +263,7 @@ export type Settings = {
   exportDir: string;
   exportFormat: ExportFormat;
   browser: BrowserSolution;
+  overlay: OverlaySettings;
 };
 
 export const api = {
@@ -304,6 +320,9 @@ export const api = {
     invoke<void>("start_recording", { projectId }),
   stopRecording: () => invoke<void>("stop_recording"),
   recordingActive: () => invoke<boolean>("recording_active"),
+  recordingState: () => invoke<RecordingState>("recording_state"),
+  setRecordingPaused: (paused: boolean) =>
+    invoke<RecordingState>("set_recording_paused", { paused }),
   exportProject: (id: string, dir: string, format: string) =>
     invoke<{ dir: string; html: string; markdown: string; docx: string; pdf: string }>(
       "export_project",

@@ -21,6 +21,10 @@ async function boot() {
     /* 非 Tauri 且未安装 mock 时按主界面处理 */
   }
 
+  if (windowLabel === "overlay") {
+    document.documentElement.classList.add("overlay-window");
+  }
+
   const root =
     windowLabel === "overlay" ? <Overlay /> : windowLabel === "annotator" ? <Annotator /> : <App />;
 

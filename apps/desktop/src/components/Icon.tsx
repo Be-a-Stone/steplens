@@ -14,6 +14,7 @@ export type IconName =
   | "image"
   | "refresh"
   | "play"
+  | "pause"
   | "stop"
   | "grip"
   | "cursor"
@@ -113,6 +114,13 @@ function paths(name: IconName): ReactNode {
       );
     case "play":
       return <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />;
+    case "pause":
+      return (
+        <>
+          <rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none" />
+          <rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none" />
+        </>
+      );
     case "stop":
       return <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />;
     case "grip":

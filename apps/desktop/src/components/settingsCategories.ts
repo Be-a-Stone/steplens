@@ -2,6 +2,7 @@ import type { IconName } from "./Icon";
 
 export type SettingsCategory =
   | "appearance"
+  | "overlay"
   | "export"
   | "annotation"
   | "ai"
@@ -18,6 +19,7 @@ export type SettingsCategoryMeta = {
 
 export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
   { id: "appearance", label: "外观 / 主题", desc: "浅色、深色或跟随系统", icon: "settings" },
+  { id: "overlay", label: "悬浮窗", desc: "录制悬浮球展示与自动贴边", icon: "monitor" },
   { id: "export", label: "导出设置", desc: "默认导出位置与保存格式", icon: "export" },
   { id: "annotation", label: "自动圈选形状", desc: "录制时自动圈出控件的形状", icon: "crop" },
   { id: "ai", label: "AI 文案", desc: "生成步骤标题与说明的接口配置、浏览器与提示词模板", icon: "sparkles" },

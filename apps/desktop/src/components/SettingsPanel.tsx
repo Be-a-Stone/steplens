@@ -388,6 +388,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const setAi = (patch: Partial<Settings["ai"]>) => setS({ ...s, ai: { ...s.ai, ...patch } });
   const setHk = (patch: Partial<Settings["hotkeys"]>) =>
     setS({ ...s, hotkeys: { ...s.hotkeys, ...patch } });
+  const setOverlay = (patch: Partial<Settings["overlay"]>) =>
+    setS({ ...s, overlay: { ...s.overlay, ...patch } });
 
   const selected = s.ai.prompts.find((p) => p.id === s.ai.promptId) ?? s.ai.prompts[0];
   const setPromptBody = (body: string) => {
@@ -448,6 +450,83 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             ))}
           </div>
           <p className="settings-hint">保存后立即生效；跟随系统时随系统明暗自动切换。</p>
+        </section>
+      );
+      break;
+
+    case "overlay":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="monitor" size={15} />
+            <h4>录制悬浮窗</h4>
+          </div>
+          <label className="settings-check">
+            <input
+              type="checkbox"
+              checked={s.overlay.enabled}
+              onChange={(e) => setOverlay({ enabled: e.target.checked })}
+            />
+            录制时显示悬浮球（主窗口自动隐藏到系统托盘）
+          </label>
+          <div className="settings-subsec">
+            <div className="settings-sec-head">
+              <Icon name="square" size={15} />
+              <h4>悬浮球展示</h4>
+            </div>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={s.overlay.showElapsed}
+                onChange={(e) => setOverlay({ showElapsed: e.target.checked })}
+              />
+              显示已录制时长
+            </label>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={s.overlay.showSteps}
+                onChange={(e) => setOverlay({ showSteps: e.target.checked })}
+              />
+              显示已记录的步骤数量
+            </label>
+          </div>
+          <div className="settings-subsec">
+            <div className="settings-sec-head">
+              <Icon name="crop" size={15} />
+              <h4>自动贴边</h4>
+            </div>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={s.overlay.autoSnap}
+                onChange={(e) => setOverlay({ autoSnap: e.target.checked })}
+              />
+              一段时间未使用后自动吸附到屏幕边缘
+            </label>
+            <div className="settings-grid">
+              <label>贴边等待时长</label>
+              <div className="settings-row">
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={s.overlay.snapDelaySecs}
+                  disabled={!s.overlay.autoSnap}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    const next = Number.isFinite(raw) ? Math.max(1, Math.min(60, Math.round(raw))) : 5;
+                    setOverlay({ snapDelaySecs: next });
+                  }}
+                />
+                <span className="settings-unit">秒</span>
+              </div>
+            </div>
+          </div>
+          <p className="settings-hint">
+            悬浮球在录制期间置顶显示且不会进入录制截图、不计入步骤；短按暂停/继续按钮切换录制暂停，长按结束按钮约
+            0.7 秒结束录制。修改保存后即时生效。
+          </p>
         </section>
       );
       break;

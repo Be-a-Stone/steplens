@@ -2540,6 +2540,12 @@ select:focus-visible {
   gap: 8px;
   min-width: 0;
 }
+.settings-unit {
+  flex: 0 0 auto;
+  color: var(--sub);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
 .settings-check {
   display: flex;
   align-items: center;
@@ -3107,60 +3113,146 @@ select:focus-visible {
   text-align: center;
 }
 
-/* ---------------- 录制悬浮窗 ---------------- */
-.overlay {
+/* ---------------- 录制悬浮球 ---------------- */
+html.overlay-window,
+html.overlay-window body,
+html.overlay-window #root {
+  background: transparent !important;
+  overflow: hidden;
+  height: 100%;
+}
+.overlay-root {
+  position: fixed;
+  inset: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 100vh;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: #171d19;
-  color: #fff;
+  justify-content: center;
+  background: transparent;
   user-select: none;
 }
-.overlay-dot {
-  flex: 0 0 auto;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #ff4d4f;
-  box-shadow: 0 0 0 4px rgba(255, 77, 79, 0.25);
-  animation: overlay-pulse 1.2s ease-in-out infinite;
-}
-.overlay-text {
+.ball {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  padding: 9px 8px 8px;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
-}
-.overlay-text b {
-  font-size: 13px;
-  font-weight: 600;
-}
-.overlay-text span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #b8c2ba;
-  font-size: 11px;
-}
-.overlay-stop {
-  flex: 0 0 auto;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 5px;
-  background: #ff4d4f;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #2b3a34, #151b18 72%);
   color: #fff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  cursor: grab;
+}
+.ball:active {
+  cursor: grabbing;
+}
+.ball.paused {
+  background: radial-gradient(circle at 35% 25%, #4a3f22, #241d0f 72%);
+}
+.ball-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  line-height: 1;
+  color: #c8d3cc;
+}
+.ball-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.22);
+  animation: overlay-pulse 1.2s ease-in-out infinite;
+}
+.ball.paused .ball-dot {
+  background: #ffb020;
+  box-shadow: 0 0 0 3px rgba(255, 176, 32, 0.2);
+  animation: none;
+}
+.ball-time {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.ball.paused .ball-time {
+  opacity: 0.72;
+}
+.ball-steps {
+  font-size: 9.5px;
+  line-height: 1;
+  color: #b8c5bd;
+}
+.ball-empty {
+  margin: 2px 0;
   font-size: 13px;
   font-weight: 600;
 }
-.overlay-stop:disabled {
-  opacity: 0.6;
-  cursor: default;
+.ball-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.ball-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.ball-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ball-btn:active {
+  transform: scale(0.93);
+}
+.ball-btn svg:not(.hold-ring) {
+  pointer-events: none;
+}
+.ball-btn.stop {
+  background: rgba(255, 77, 79, 0.9);
+  border-color: rgba(255, 77, 79, 0.9);
+}
+.ball-btn.stop:hover {
+  background: #ff5d5f;
+}
+.ball-btn.stop.holding {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.25);
+}
+.hold-ring {
+  position: absolute;
+  inset: -4px;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.hold-ring circle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.92;
 }
 
+/* ---------------- 动效 ---------------- */
 /* ---------------- 动效 ---------------- */
 @keyframes pulse {
   0%,
