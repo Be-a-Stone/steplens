@@ -42,7 +42,9 @@ body {
   line-height: 1.6;
   background: #2f6f7f;
   -webkit-font-smoothing: antialiased;
+  /* clip 不会把 body 变成滚动容器，避免 overflow-x:hidden 导致 overflow-y 计算为 auto */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .bg-layer {
@@ -1514,7 +1516,9 @@ html[data-theme="dark"] {
   --line-strong: #3a454d;
 }
 html[data-theme="dark"] .bg-layer {
-  filter: grayscale(0.35) saturate(0.78) brightness(0.58) contrast(1.04);
+  background-color: #080d10;
+  background-image: url(assets/bg-dark.png);
+  filter: none;
 }
 html[data-theme="dark"] body::before {
   background:
@@ -2104,7 +2108,10 @@ html[data-theme="dark"] .footer .icp-link:hover {
 
 
 /* ============================================================
-   Footer scroll-reveal (covered by page content until scroll bottom)
+   Page content & footer
+   固定背景统一由 .bg-layer + body::before 承担，页脚回到正常文档流：
+   移除固定定位页脚、叠加的 background-attachment: fixed 与
+   ResizeObserver 高度回写，避免滚动时合成/重排卡死。
    ============================================================ */
 .page-content {
   position: relative;
@@ -2112,40 +2119,12 @@ html[data-theme="dark"] .footer .icp-link:hover {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  margin-bottom: var(--footer-h, 0px);
-  background-color: #2f6f7f;
-  background-image:
-    radial-gradient(ellipse 58% 44% at 50% 24%, rgba(10, 50, 78, 0.34), rgba(10, 50, 78, 0) 72%),
-    linear-gradient(to bottom, rgba(8, 42, 62, 0.18), transparent 34%, transparent 74%, rgba(8, 42, 52, 0.2)),
-    url(assets/bg.png);
-  background-position: center top, center top, center 30%;
-  background-size: 100% 100%, 100% 100%, cover;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  image-rendering: pixelated;
-}
-html[data-theme="dark"] .page-content {
-  background-color: #080d10;
-  background-image:
-    radial-gradient(ellipse 62% 46% at 50% 22%, rgba(4, 12, 18, 0.46), rgba(4, 12, 18, 0.08) 74%),
-    linear-gradient(to bottom, rgba(4, 12, 18, 0.22), rgba(4, 12, 18, 0.06) 42%, rgba(4, 12, 18, 0.32)),
-    url(assets/bg-dark.png);
 }
 .footer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
   margin-top: 0;
-  max-height: 100svh;
-  overflow-y: auto;
   border-radius: 32px 32px 0 0;
 }
 @media (max-width: 640px) {
-  .page-content {
-    background-attachment: scroll;
-  }
   .footer {
     border-radius: 24px 24px 0 0;
   }

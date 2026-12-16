@@ -25,29 +25,21 @@
   /* ---------------- 导航滚动背景 ---------------- */
   const nav = document.querySelector(".nav");
   if (nav) {
-    const updateNav = () => nav.classList.toggle("scrolled", window.scrollY > 12);
-    updateNav();
-    window.addEventListener("scroll", updateNav, { passive: true });
-  }
-
-  /* ---------------- 页脚滚动揭示：同步页脚高度 ---------------- */
-  const footerEl = document.querySelector(".footer");
-  if (footerEl) {
-    const syncFooterHeight = () => {
-      const h = Math.ceil(footerEl.getBoundingClientRect().height);
-      document.documentElement.style.setProperty("--footer-h", `${h}px`);
+    let navScrolled = false;
+    let navRaf = 0;
+    const applyNav = () => {
+      navRaf = 0;
+      const next = window.scrollY > 12;
+      if (next !== navScrolled) {
+        navScrolled = next;
+        nav.classList.toggle("scrolled", next);
+      }
     };
-    syncFooterHeight();
-    if ("ResizeObserver" in window) {
-      const ro = new ResizeObserver(syncFooterHeight);
-      ro.observe(footerEl);
-    } else {
-      window.addEventListener("resize", syncFooterHeight, { passive: true });
-    }
-    window.addEventListener("load", syncFooterHeight);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(syncFooterHeight).catch(() => {});
-    }
+    const updateNav = () => {
+      if (!navRaf) navRaf = window.requestAnimationFrame(applyNav);
+    };
+    applyNav();
+    window.addEventListener("scroll", updateNav, { passive: true });
   }
 
   /* ---------------- 平台识别与 Hero 下载下拉 ---------------- */
