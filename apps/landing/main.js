@@ -110,7 +110,7 @@
       btn.setAttribute("aria-expanded", String(willOpen));
     });
     menu.addEventListener("click", (e) => {
-      if (e.target.closest("a")) closeWinMenu(item);
+      if (e.target.closest("[data-dl-target], a")) closeWinMenu(item);
     });
   });
 
@@ -128,6 +128,148 @@
         if (item.btn) item.btn.focus();
       }
     });
+  });
+
+  /* ---------------- 下载途径选择弹窗 ---------------- */
+  // 渠道配置集中在 download-config.js 的 window.STEPLENS_DOWNLOAD_CONFIG
+  const DOWNLOAD_CONFIG = window.STEPLENS_DOWNLOAD_CONFIG || { version: "", targets: {}, channels: [] };
+  const dlModal = document.getElementById("downloadModal");
+  const dlModalTitle = document.getElementById("downloadModalTitle");
+  const dlModalTarget = document.getElementById("downloadModalTarget");
+  const dlModalClose = document.getElementById("downloadModalClose");
+  const dlChannelList = document.getElementById("downloadChannelList");
+  const dlModalHint = document.getElementById("downloadModalHint");
+  let dlModalTargetId = "windowsInstaller";
+  let dlModalOpener = null;
+
+  function resolveChannelUrl(channel, targetId) {
+    const raw =
+      (channel && channel.overrides && channel.overrides[targetId]) ||
+      (channel && channel.url) ||
+      "";
+    const url = String(raw).trim();
+    if (!url || /(REPLACE|TODO|PLACEHOLDER)/i.test(url)) return "";
+    return /^https?:\/\//i.test(url) ? url : "";
+  }
+
+  function channelText(channel, key, lang) {
+    if (!channel) return "";
+    if (lang === "en" && channel[key + "En"]) return String(channel[key + "En"]);
+    return String(channel[key] || "");
+  }
+
+  function renderDownloadModal() {
+    if (!dlModal) return;
+    const lang = currentLang;
+    const targetId = dlModalTargetId || "windowsInstaller";
+    const targets = DOWNLOAD_CONFIG.targets || {};
+    const target = targets[targetId] || {};
+    const targetName = (lang === "en" ? target.en : target.zh) || targetId;
+    const file = target.file ? ` · ${target.file}` : "";
+    if (dlModalTitle) {
+      dlModalTitle.textContent = lang === "en" ? "Choose a download source" : "选择下载途径";
+    }
+    if (dlModalTarget) {
+      dlModalTarget.textContent = `${targetName}${file}`;
+    }
+    if (dlModalClose) {
+      dlModalClose.setAttribute("aria-label", lang === "en" ? "Close" : "关闭");
+    }
+    if (dlModalHint) {
+      dlModalHint.textContent =
+        lang === "en"
+          ? "Choose a download source to open it in a new tab. Netdisk access codes are shown on the linked sharing page."
+          : "点击任一渠道将在新窗口打开对应下载页面；网盘提取码请查看对应分享页面的说明。";
+    }
+    if (!dlChannelList) return;
+    dlChannelList.innerHTML = "";
+    const channels = Array.isArray(DOWNLOAD_CONFIG.channels) ? DOWNLOAD_CONFIG.channels : [];
+    channels.forEach((channel) => {
+      const url = resolveChannelUrl(channel, targetId);
+      const available = !!url;
+      const item = document.createElement(available ? "a" : "button");
+      item.className = available ? "dl-channel" : "dl-channel pending";
+      item.dataset.channelId = channel.id || "";
+      if (available) {
+        item.href = url;
+        item.target = "_blank";
+        item.rel = "noreferrer";
+      } else {
+        item.type = "button";
+        item.disabled = true;
+        item.setAttribute("aria-disabled", "true");
+      }
+      const mark = document.createElement("span");
+      mark.className = "dl-channel-mark";
+      mark.textContent = channel.mark || channelText(channel, "name", lang).slice(0, 2) || "↓";
+      const body = document.createElement("span");
+      body.className = "dl-channel-body";
+      const name = document.createElement("b");
+      name.textContent = channelText(channel, "name", lang);
+      const desc = document.createElement("small");
+      desc.textContent =
+        channelText(channel, "desc", lang) ||
+        (available ? url : lang === "en" ? "Link coming soon" : "链接待补充");
+      body.append(name, desc);
+      const state = document.createElement("span");
+      state.className = "dl-channel-state";
+      state.textContent = available
+        ? lang === "en"
+          ? "Open"
+          : "前往下载"
+        : lang === "en"
+          ? "Soon"
+          : "待补充";
+      item.append(mark, body, state);
+      dlChannelList.append(item);
+    });
+    if (!channels.length) {
+      const empty = document.createElement("p");
+      empty.className = "dl-modal-empty";
+      empty.textContent = lang === "en" ? "No download sources configured yet." : "暂未配置下载渠道。";
+      dlChannelList.append(empty);
+    }
+  }
+
+  function openDownloadModal(targetId, opener) {
+    if (!dlModal) return;
+    dlModalTargetId = targetId || "windowsInstaller";
+    dlModalOpener = opener || null;
+    winDropdowns.forEach(closeWinMenu);
+    renderDownloadModal();
+    dlModal.hidden = false;
+    document.body.classList.add("dl-modal-open");
+    window.requestAnimationFrame(() => {
+      if (dlModalClose) dlModalClose.focus();
+    });
+  }
+
+  function closeDownloadModal() {
+    if (!dlModal || dlModal.hidden) return;
+    dlModal.hidden = true;
+    document.body.classList.remove("dl-modal-open");
+    if (dlModalOpener && typeof dlModalOpener.focus === "function") dlModalOpener.focus();
+  }
+
+  if (dlModal) {
+    dlModal.addEventListener("click", (e) => {
+      if (e.target === dlModal) closeDownloadModal();
+    });
+    if (dlModalClose) dlModalClose.addEventListener("click", closeDownloadModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !dlModal.hidden) {
+        e.preventDefault();
+        closeDownloadModal();
+      }
+    });
+  }
+
+  // 所有下载入口统一拦截：不再直接跳转 GitHub 直链，而是打开下载途径选择弹窗。
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-dl-target]");
+    if (!trigger) return;
+    e.preventDefault();
+    openDownloadModal(trigger.getAttribute("data-dl-target"), trigger);
   });
 
   /* ---------------- 演示窗口：步骤切换 ---------------- */
@@ -542,6 +684,7 @@
     langOpts.forEach((el) => el.classList.toggle("on", el.dataset.lang === currentLang));
     applyText(currentLang);
     renderStep(currentStep);
+    if (dlModal && !dlModal.hidden) renderDownloadModal();
     updateThemeUi();
     updateRepoUi();
   }
