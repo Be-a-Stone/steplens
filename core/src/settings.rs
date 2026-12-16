@@ -175,11 +175,18 @@ impl Default for AiSettings {
 }
 
 /// 全局快捷键配置（平台各自的加速键字符串）。
+/// 旧版 settings.json 缺失新增字段时按默认值补齐。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HotkeySettings {
     pub start: String,
     pub stop: String,
+    /// 新建手动录制文档。
+    pub new_doc: String,
+    /// 新建 AI 自动生成文档（进入 AI 自动生成流程）。
+    pub new_ai: String,
+    /// 快速显示或隐藏 StepLens 主窗口。
+    pub toggle_window: String,
 }
 
 impl Default for HotkeySettings {
@@ -187,6 +194,9 @@ impl Default for HotkeySettings {
         HotkeySettings {
             start: "Ctrl+Shift+F9".into(),
             stop: "Ctrl+Shift+F10".into(),
+            new_doc: "Ctrl+Shift+F8".into(),
+            new_ai: "Ctrl+Shift+F7".into(),
+            toggle_window: "Ctrl+Shift+F11".into(),
         }
     }
 }
@@ -310,6 +320,37 @@ mod tests {
 
         let invalid: Settings = serde_json::from_str(r#"{"exportFormat":"bmp"}"#).unwrap();
         assert_eq!(invalid.export_format, ExportFormat::Html);
+    }
+
+    #[test]
+    fn hotkeys_backfill_new_fields_and_defaults_do_not_conflict() {
+        // 旧配置仅有 start / stop：新增字段按默认值补齐。
+        let legacy = r#"{
+            "hotkeys": { "start": "Ctrl+Shift+F9", "stop": "Ctrl+Shift+F10" }
+        }"#;
+        let s: Settings = serde_json::from_str(legacy).unwrap();
+        let d = HotkeySettings::default();
+        assert_eq!(s.hotkeys.start, "Ctrl+Shift+F9");
+        assert_eq!(s.hotkeys.stop, "Ctrl+Shift+F10");
+        assert_eq!(s.hotkeys.new_doc, d.new_doc);
+        assert_eq!(s.hotkeys.new_ai, d.new_ai);
+        assert_eq!(s.hotkeys.toggle_window, d.toggle_window);
+
+        // 默认快捷键互不冲突且均可解析所需格式。
+        let vals = [&d.start, &d.stop, &d.new_doc, &d.new_ai, &d.toggle_window];
+        let mut set = std::collections::HashSet::new();
+        for v in vals {
+            assert!(set.insert(v.to_lowercase()), "默认快捷键冲突：{v}");
+        }
+        // 新配置序列化/反序列化字段名一致（camelCase）。
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"newDoc\":\"Ctrl+Shift+F8\""));
+        assert!(json.contains("\"newAi\":\"Ctrl+Shift+F7\""));
+        assert!(json.contains("\"toggleWindow\":\"Ctrl+Shift+F11\""));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.hotkeys.new_doc, d.new_doc);
+        assert_eq!(back.hotkeys.new_ai, d.new_ai);
+        assert_eq!(back.hotkeys.toggle_window, d.toggle_window);
     }
 
     #[test]
