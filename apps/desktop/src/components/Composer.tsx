@@ -7,7 +7,7 @@ type Props = {
   mode: ComposerMode;
   /// 手动模式：用输入内容作为文档标题新建。
   onCreate: (title: string) => void;
-  /// 自动模式：仅 UI 占位，不执行真实自动化。
+  /// 自动模式：先由 LLM 生成操作计划，用户确认后真实执行并成文。
   onAuto: (text: string) => void;
   /// 自动模式下的状态/提示文案。
   notice?: string;
@@ -22,7 +22,7 @@ const AUTO_SUGGESTIONS = [
   "配置 Git 与 SSH 密钥",
 ];
 
-/// 对话式输入框：手动模式新建文档；自动模式仅作 UI 预览。
+/// 对话式输入框：手动模式新建文档；自动模式提交需求生成执行计划。
 export default function Composer({ mode, onCreate, onAuto, notice, busy }: Props) {
   const [text, setText] = useState("");
   const auto = mode === "auto";
@@ -57,7 +57,7 @@ export default function Composer({ mode, onCreate, onAuto, notice, busy }: Props
       />
       <div className="composer-foot">
         <span className="composer-hint">
-          {auto ? "界面预览 · 不会执行自动操控/下载" : "Enter 新建 · Shift+Enter 换行"}
+          {auto ? "先规划步骤 · 确认后真实执行并生成文档" : "Enter 新建 · Shift+Enter 换行"}
         </span>
         <button className="btn primary with-icon" onClick={submit} disabled={busy}>
           <Icon name={auto ? "sparkles" : "plus"} size={16} />
