@@ -23,6 +23,13 @@ pub fn to_markdown(doc: &Document) -> String {
         if !step.description.trim().is_empty() {
             out.push_str(&format!("{}\n\n", step.description.trim()));
         }
+        let details = step.detail_lines();
+        if !details.is_empty() {
+            for line in details {
+                out.push_str(&format!("- {line}\n"));
+            }
+            out.push('\n');
+        }
         for t in &step.text_annotations {
             let text = t.text.replace(['\r', '\n'], " ");
             let text = text.trim();

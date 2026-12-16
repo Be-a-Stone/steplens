@@ -1,7 +1,10 @@
-use steplens_core::events::{RawClick, RawKey, StepRecorder};
+use steplens_core::events::{
+    RawClick, RawDrag, RawKey, RawSelection, RawTextSelect, RawZoom, StepRecorder,
+};
 use steplens_core::export::{to_html, to_markdown};
 use steplens_core::{
-    AnnotationType, Document, Rect, ScreenInfo, StepKind, TargetInfo, TextAnnotation,
+    AnnotationType, Document, Rect, ScreenInfo, SelectionItem, StepDetail, StepKind, TargetInfo,
+    TextAnnotation, ZoomInfo,
 };
 
 fn screen() -> ScreenInfo {
@@ -289,4 +292,201 @@ fn medium_container_uses_fixed_radius() {
     // 固定半径 46px（直径 92px），不能是 740px 的容器半径。
     let px_diameter = ann.r.w * 3456.0;
     assert!(px_diameter < 120.0, "中等容器应退回固定半径，实际直径 {px_diameter}");
+}
+
+
+#[test]
+fn selection_steps_record_items_and_states() {
+    let mut doc = Document::new("多选");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    let raw = RawSelection {
+        x: 250.0,
+        y: 240.0,
+        t_ms: 1000,
+        items: vec![
+            SelectionItem { name: "选项 A".into(), role: "复选框".into(), state: "checked".into() },
+            SelectionItem { name: "选项 B".into(), role: "复选框".into(), state: "unchecked".into() },
+        ],
+        target: Some(TargetInfo {
+            role: "UIA:50002".into(),
+            name: "选项 A".into(),
+            description: String::new(),
+            path: "设置 > 选项 A".into(),
+            bounds: Some(Rect::new(200.0, 220.0, 40.0, 40.0)),
+        }),
+        shot_file: Some("sel.png".into()),
+        frame_bounds: Rect::new(0.0, 0.0, 3456.0, 2234.0),
+        screen_index: 0,
+        scale_factor: 2.0,
+        pre_action: true,
+    };
+    let idx = rec.push_selection(&mut doc, raw).expect("selection step");
+    let step = &doc.steps[idx];
+    assert_eq!(step.kind, StepKind::MultiSelect);
+    let detail = step.detail.as_ref().expect("detail");
+    assert_eq!(detail.selection.len(), 2);
+    assert_eq!(detail.selection[0].state, "checked");
+    assert!(step.title.contains("勾选"), "title={}", step.title);
+    assert!(step.description.contains("选项 A"), "desc={}", step.description);
+    assert!(step.description.contains("已勾选"), "desc={}", step.description);
+    assert!(!detail.is_empty());
+
+    // 序列化保持 camelCase 且可回读。
+    let json = serde_json::to_string(step).unwrap();
+    assert!(json.contains("\"detail\""));
+    assert!(json.contains("\"selection\""));
+    let back: steplens_core::Step = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.detail.unwrap().selection[0].name, "选项 A");
+}
+
+#[test]
+fn text_select_step_uses_rect_annotation_and_detail() {
+    let mut doc = Document::new("选中文字");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    let raw = RawTextSelect {
+        text: "这是一段被选中的文字内容".into(),
+        rect: Some(Rect::new(100.0, 200.0, 300.0, 40.0)),
+        x: 100.0,
+        y: 200.0,
+        t_ms: 2000,
+        target: Some(TargetInfo {
+            role: "UIA:50020".into(),
+            name: "正文".into(),
+            description: String::new(),
+            path: "文档 > 正文".into(),
+            bounds: Some(Rect::new(80.0, 180.0, 800.0, 400.0)),
+        }),
+        shot_file: Some("text.png".into()),
+        frame_bounds: Rect::new(0.0, 0.0, 3456.0, 2234.0),
+        screen_index: 0,
+        scale_factor: 2.0,
+        pre_action: false,
+    };
+    let idx = rec.push_text_select(&mut doc, raw).expect("text select step");
+    let step = &doc.steps[idx];
+    assert_eq!(step.kind, StepKind::TextSelect);
+    assert_eq!(
+        step.detail.as_ref().unwrap().selected_text.as_deref(),
+        Some("这是一段被选中的文字内容")
+    );
+    assert!(step.title.starts_with("选中文字"), "title={}", step.title);
+    assert!(step.description.contains("这是一段被选中的文字内容"));
+    assert!(step.description.contains("文档 > 正文"));
+    let ann = step.annotation.as_ref().expect("rect annotation");
+    assert_eq!(ann.kind, AnnotationType::Rect);
+    // 导出包含选中文本与详情行。
+    let md = to_markdown(&doc);
+    assert!(md.contains("这是一段被选中的文字内容"), "md={md}");
+    let html = to_html(&doc);
+    assert!(html.contains("class=\"detail\""));
+    assert!(html.contains("这是一段被选中的文字内容"));
+}
+
+#[test]
+fn zoom_directions_and_coalescing() {
+    let mut doc = Document::new("缩放");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    let make_zoom = |t: u64, dir: &str, method: &str, delta: f64| RawZoom {
+        direction: dir.into(),
+        method: method.into(),
+        delta,
+        x: 500.0,
+        y: 400.0,
+        t_ms: t,
+        target: None,
+        shot_file: Some(format!("z-{t}.png")),
+        frame_bounds: Rect::new(0.0, 0.0, 3456.0, 2234.0),
+        screen_index: 0,
+        scale_factor: 2.0,
+        pre_action: true,
+    };
+    let idx = rec.push_zoom(&mut doc, make_zoom(1000, "in", "ctrl+wheel", 120.0)).expect("zoom step");
+    let step = &doc.steps[idx];
+    assert_eq!(step.kind, StepKind::Zoom);
+    assert_eq!(step.title, "放大视图");
+    assert!(step.description.contains("Ctrl + 滚轮"));
+    let z = step.detail.as_ref().unwrap().zoom.as_ref().unwrap();
+    assert_eq!(z.direction, "in");
+    assert_eq!(z.method, "ctrl+wheel");
+    assert_eq!(z.delta, 120.0);
+
+    // 800ms 内连续缩放合并为一步。
+    assert!(rec.push_zoom(&mut doc, make_zoom(1200, "in", "ctrl+wheel", 120.0)).is_none());
+    assert_eq!(doc.steps.len(), 1);
+
+    // 间隔后不同方向生成新步骤。
+    let idx = rec.push_zoom(&mut doc, make_zoom(2500, "out", "shortcut", 0.0)).expect("zoom out step");
+    assert_eq!(doc.steps[idx].title, "缩小视图");
+    assert!(doc.steps[idx].description.contains("快捷键"));
+    assert_eq!(doc.steps.len(), 2);
+}
+
+#[test]
+fn drag_step_records_from_to_and_detail() {
+    let mut doc = Document::new("拖动");
+    doc.screens.push(screen());
+    let mut rec = StepRecorder::new();
+    let raw = RawDrag {
+        from_x: 400.0,
+        from_y: 500.0,
+        to_x: 700.0,
+        to_y: 650.0,
+        t_ms: 3000,
+        target: Some(TargetInfo {
+            role: "UIA:50015".into(),
+            name: "音量".into(),
+            description: String::new(),
+            path: "设置 > 音量".into(),
+            bounds: Some(Rect::new(380.0, 480.0, 400.0, 40.0)),
+        }),
+        shot_file: Some("drag.png".into()),
+        frame_bounds: Rect::new(0.0, 0.0, 3456.0, 2234.0),
+        screen_index: 0,
+        scale_factor: 2.0,
+        pre_action: false,
+    };
+    let idx = rec.push_drag(&mut doc, raw).expect("drag step");
+    let step = &doc.steps[idx];
+    assert_eq!(step.kind, StepKind::Drag);
+    assert_eq!(step.title, "拖动「音量」");
+    assert!(step.description.contains("从 (400, 500) 拖动到 (700, 650)"));
+    let d = step.detail.as_ref().unwrap().drag.as_ref().unwrap();
+    assert_eq!((d.from_x, d.to_y), (400.0, 650.0));
+}
+
+#[test]
+fn legacy_document_without_detail_deserializes() {
+    let old = r#"{
+        "schemaVersion": 1,
+        "id": "doc-1",
+        "title": "旧文档",
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z",
+        "steps": [{
+            "id": "s1",
+            "kind": "click",
+            "title": "点击",
+            "description": "点击界面",
+            "shot": null,
+            "target": null,
+            "annotation": null,
+            "manualAnnotations": [],
+            "textAnnotations": [],
+            "redactions": [],
+            "note": "",
+            "hidden": false,
+            "tMs": 0
+        }]
+    }"#;
+    let doc: Document = serde_json::from_str(old).unwrap();
+    assert_eq!(doc.steps.len(), 1);
+    assert!(doc.steps[0].detail.is_none());
+    // 旧设置/文档模型新增字段保持兼容。
+    let empty_detail = StepDetail::default();
+    assert!(empty_detail.is_empty());
+    let zoom = ZoomInfo { direction: "in".into(), method: "pinch".into(), delta: 1.0 };
+    assert_eq!(zoom.method, "pinch");
 }

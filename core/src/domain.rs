@@ -115,6 +115,79 @@ pub enum StepKind {
     Type,
     Focus,
     Manual,
+    /// 复选框 / 列表 / 表格中的选择或多选操作。
+    MultiSelect,
+    /// 选中文字。
+    TextSelect,
+    /// 放大 / 缩小 / 重置缩放。
+    Zoom,
+    /// 拖动（滑块、滚动条或一般拖拽）。
+    Drag,
+}
+
+/// 多选步骤中的一项：名称、角色与状态（checked / unchecked / selected / deselected 等）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectionItem {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub role: String,
+    #[serde(default)]
+    pub state: String,
+}
+
+/// 缩放识别信息：direction 为 in / out / reset；method 为 ctrl+wheel / pinch / shortcut。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ZoomInfo {
+    #[serde(default)]
+    pub direction: String,
+    #[serde(default)]
+    pub method: String,
+    #[serde(default)]
+    pub delta: f64,
+}
+
+/// 拖动识别信息（屏幕物理像素坐标）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DragInfo {
+    #[serde(default)]
+    pub from_x: f64,
+    #[serde(default)]
+    pub from_y: f64,
+    #[serde(default)]
+    pub to_x: f64,
+    #[serde(default)]
+    pub to_y: f64,
+}
+
+/// 扩展操作识别结果（旧文档缺失该字段时为 None）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StepDetail {
+    /// 多选涉及的项目及其状态。
+    #[serde(default)]
+    pub selection: Vec<SelectionItem>,
+    /// 选中的文字内容。
+    #[serde(default)]
+    pub selected_text: Option<String>,
+    /// 缩放方向与方式。
+    #[serde(default)]
+    pub zoom: Option<ZoomInfo>,
+    /// 拖动起止坐标。
+    #[serde(default)]
+    pub drag: Option<DragInfo>,
+}
+
+impl StepDetail {
+    pub fn is_empty(&self) -> bool {
+        self.selection.is_empty()
+            && self.selected_text.as_deref().unwrap_or("").trim().is_empty()
+            && self.zoom.is_none()
+            && self.drag.is_none()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
@@ -233,6 +306,77 @@ pub struct Step {
     /// 相对录制起点的毫秒数。
     #[serde(default)]
     pub t_ms: u64,
+    /// 扩展操作识别结果（多选 / 选中文字 / 缩放 / 拖动）；旧文档默认为 None。
+    #[serde(default)]
+    pub detail: Option<StepDetail>,
+}
+
+/// 状态中文文案（用于步骤说明与导出）。
+pub fn selection_state_label(state: &str) -> &'static str {
+    match state {
+        "checked" => "已勾选",
+        "unchecked" => "未勾选",
+        "indeterminate" => "部分勾选",
+        "selected" => "已选中",
+        "deselected" => "已取消选中",
+        _ => "状态变化",
+    }
+}
+
+impl Step {
+    /// 扩展识别结果的可读描述行（用于详情、导出与 AI 文案）。
+    pub fn detail_lines(&self) -> Vec<String> {
+        let Some(d) = &self.detail else { return Vec::new() };
+        let mut out = Vec::new();
+        if !d.selection.is_empty() {
+            let parts: Vec<String> = d
+                .selection
+                .iter()
+                .map(|it| {
+                    let name = if it.name.trim().is_empty() { "未命名项" } else { it.name.trim() };
+                    let role = if it.role.trim().is_empty() {
+                        String::new()
+                    } else {
+                        format!("（{}）", it.role.trim())
+                    };
+                    format!("{}{}：{}", name, role, selection_state_label(&it.state))
+                })
+                .collect();
+            out.push(format!("选择项：{}", parts.join("、")));
+        }
+        if let Some(text) = d.selected_text.as_deref() {
+            let t = text.trim();
+            if !t.is_empty() {
+                out.push(format!("选中文字：{t}"));
+            }
+        }
+        if let Some(z) = &d.zoom {
+            let dir = match z.direction.as_str() {
+                "in" => "放大",
+                "out" => "缩小",
+                "reset" => "重置缩放",
+                _ => "缩放",
+            };
+            let method = match z.method.as_str() {
+                "ctrl+wheel" => "Ctrl + 滚轮",
+                "pinch" => "触控板捏合",
+                "shortcut" => "快捷键",
+                _ => "",
+            };
+            if method.is_empty() {
+                out.push(format!("缩放：{dir}"));
+            } else {
+                out.push(format!("缩放：{dir}（{method}）"));
+            }
+        }
+        if let Some(dr) = &d.drag {
+            out.push(format!(
+                "拖动：({:.0}, {:.0}) → ({:.0}, {:.0})",
+                dr.from_x, dr.from_y, dr.to_x, dr.to_y
+            ));
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

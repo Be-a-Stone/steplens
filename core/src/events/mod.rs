@@ -9,7 +9,7 @@ pub mod migrate;
 
 pub use merge::{draft_copy, StepRecorder};
 
-use crate::domain::{Rect, Redaction, StepKind, TargetInfo};
+use crate::domain::{Rect, Redaction, SelectionItem, StepKind, TargetInfo};
 
 /// 一次点击事件。坐标均为虚拟屏幕物理像素。
 #[derive(Debug, Clone)]
@@ -38,6 +38,71 @@ pub struct RawKey {
     pub frame_bounds: Rect,
     pub screen_index: u32,
     pub scale_factor: f64,
+}
+
+/// 多选 / 选择事件（复选框、列表项、表格行等）。
+#[derive(Debug, Clone)]
+pub struct RawSelection {
+    pub x: f64,
+    pub y: f64,
+    pub t_ms: u64,
+    pub items: Vec<SelectionItem>,
+    pub target: Option<TargetInfo>,
+    pub shot_file: Option<String>,
+    pub frame_bounds: Rect,
+    pub screen_index: u32,
+    pub scale_factor: f64,
+    pub pre_action: bool,
+}
+
+/// 选中文字事件。
+#[derive(Debug, Clone)]
+pub struct RawTextSelect {
+    pub text: String,
+    /// 选中区域（屏幕物理像素）；缺失时退回到点位置。
+    pub rect: Option<Rect>,
+    pub x: f64,
+    pub y: f64,
+    pub t_ms: u64,
+    pub target: Option<TargetInfo>,
+    pub shot_file: Option<String>,
+    pub frame_bounds: Rect,
+    pub screen_index: u32,
+    pub scale_factor: f64,
+    pub pre_action: bool,
+}
+
+/// 缩放事件（direction: in/out/reset；method: ctrl+wheel/pinch/shortcut）。
+#[derive(Debug, Clone)]
+pub struct RawZoom {
+    pub direction: String,
+    pub method: String,
+    pub delta: f64,
+    pub x: f64,
+    pub y: f64,
+    pub t_ms: u64,
+    pub target: Option<TargetInfo>,
+    pub shot_file: Option<String>,
+    pub frame_bounds: Rect,
+    pub screen_index: u32,
+    pub scale_factor: f64,
+    pub pre_action: bool,
+}
+
+/// 拖动事件。
+#[derive(Debug, Clone)]
+pub struct RawDrag {
+    pub from_x: f64,
+    pub from_y: f64,
+    pub to_x: f64,
+    pub to_y: f64,
+    pub t_ms: u64,
+    pub target: Option<TargetInfo>,
+    pub shot_file: Option<String>,
+    pub frame_bounds: Rect,
+    pub screen_index: u32,
+    pub scale_factor: f64,
+    pub pre_action: bool,
 }
 
 /// 平台层给的强制脱敏矩形（如密码框），仍为屏幕物理像素。

@@ -56,6 +56,7 @@ fn step(title: &str, desc: &str) -> Step {
         note: String::new(),
         hidden: false,
         t_ms: 0,
+        detail: None,
     }
 }
 

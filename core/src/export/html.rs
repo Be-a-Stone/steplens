@@ -54,9 +54,19 @@ pub fn to_html(doc: &Document) -> String {
         } else {
             format!(r#"<p class="desc">{}</p>"#, escape_html(step.description.trim()))
         };
+        let details = step.detail_lines();
+        let detail_html = if details.is_empty() {
+            String::new()
+        } else {
+            let items: String = details
+                .iter()
+                .map(|l| format!("<li>{}</li>", escape_html(l)))
+                .collect();
+            format!(r#"<ul class="detail">{items}</ul>"#)
+        };
 
         steps.push_str(&format!(
-            r#"<li class="step"><div class="num">{n}</div><div class="body"><h2>{}</h2>{desc}{layers}</div></li>"#,
+            r#"<li class="step"><div class="num">{n}</div><div class="body"><h2>{}</h2>{desc}{detail_html}{layers}</div></li>"#,
             escape_html(&title)
         ));
     }
@@ -120,6 +130,7 @@ header h1{margin:0 0 12px;font-size:34px;letter-spacing:-.02em}
 .body{flex:1;min-width:0}
 .body h2{margin:2px 0 6px;font-size:19px}
 .desc{margin:0 0 14px;color:var(--muted)}
+.detail{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:14px}
 .shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;container-type:inline-size}
 .shot img{display:block;width:100%;height:auto}
 .mark{position:absolute;border:3px solid var(--accent);box-shadow:0 0 0 3px rgba(232,69,44,.18);pointer-events:none}
