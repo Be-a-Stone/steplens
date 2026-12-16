@@ -49,7 +49,21 @@ export type StepKind =
   | "scroll"
   | "type"
   | "focus"
-  | "manual";
+  | "manual"
+  | "multi_select"
+  | "text_select"
+  | "zoom"
+  | "drag";
+
+export type SelectionItem = { name: string; role: string; state: string };
+export type ZoomInfo = { direction: string; method: string; delta: number };
+export type DragInfo = { fromX: number; fromY: number; toX: number; toY: number };
+export type StepDetail = {
+  selection?: SelectionItem[];
+  selectedText?: string | null;
+  zoom?: ZoomInfo | null;
+  drag?: DragInfo | null;
+};
 
 export type Step = {
   id: string;
@@ -66,6 +80,7 @@ export type Step = {
   note: string;
   hidden: boolean;
   tMs: number;
+  detail?: StepDetail | null;
 };
 
 export type ScreenInfo = {

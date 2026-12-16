@@ -9,6 +9,30 @@ const KIND_LABEL: Record<Step["kind"], string> = {
   type: "输入",
   focus: "聚焦",
   manual: "操作步骤",
+  multi_select: "多选",
+  text_select: "选中文字",
+  zoom: "缩放",
+  drag: "拖动",
+};
+
+const STATE_LABEL: Record<string, string> = {
+  checked: "已勾选",
+  unchecked: "未勾选",
+  indeterminate: "部分勾选",
+  selected: "已选中",
+  deselected: "已取消选中",
+};
+
+const ZOOM_DIRECTION: Record<string, string> = {
+  in: "放大",
+  out: "缩小",
+  reset: "重置缩放",
+};
+
+const ZOOM_METHOD: Record<string, string> = {
+  "ctrl+wheel": "Ctrl + 滚轮",
+  pinch: "触控板捏合",
+  shortcut: "快捷键",
 };
 
 /// 生成适合直接粘贴到任意 agent 对话中的操作分享文本：保留步骤顺序、操作类型、
@@ -42,6 +66,28 @@ export function buildProjectShareText(doc: Document): string {
       }
       if (step.key?.trim()) {
         lines.push(`   - 按键/组合：${step.key.trim()}`);
+      }
+      if (step.detail?.selectedText?.trim()) {
+        lines.push(`   - 选中文字：${step.detail.selectedText.trim()}`);
+      }
+      if (step.detail?.selection?.length) {
+        const items = step.detail.selection
+          .map((it) => `${it.name || "未命名项"}（${STATE_LABEL[it.state] ?? it.state}）`)
+          .join("、");
+        lines.push(`   - 选择项：${items}`);
+      }
+      if (step.detail?.zoom) {
+        const z = step.detail.zoom;
+        const method = ZOOM_METHOD[z.method] ?? z.method;
+        lines.push(
+          `   - 缩放：${ZOOM_DIRECTION[z.direction] ?? z.direction}${method ? `（${method}）` : ""}`,
+        );
+      }
+      if (step.detail?.drag) {
+        const dr = step.detail.drag;
+        lines.push(
+          `   - 拖动：(${Math.round(dr.fromX)}, ${Math.round(dr.fromY)}) → (${Math.round(dr.toX)}, ${Math.round(dr.toY)})`,
+        );
       }
       const target = step.target;
       if (target && (target.name || target.role || target.path)) {

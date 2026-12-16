@@ -140,7 +140,7 @@ function previewMcpStatus() {
       2,
     ),
     tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
-    version: "1.0.0-preview.17",
+    version: "1.0.0-preview.18",
   };
 }
 
@@ -219,7 +219,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-preview.17",
+        version: "1.0.0-preview.18",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -228,17 +228,17 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-preview.17", edition: "installer" };
+      return { currentVersion: "1.0.0-preview.18", edition: "installer" };
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-preview.17",
-        latestVersion: "1.0.0-preview.18",
+        currentVersion: "1.0.0-preview.18",
+        latestVersion: "1.0.0-preview.19",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.18/StepLens_1.0.0-preview.18_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-preview.18_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.18",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-preview.19/StepLens_1.0.0-preview.19_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-preview.19_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-preview.19",
         message: null,
       };
     case "download_update":

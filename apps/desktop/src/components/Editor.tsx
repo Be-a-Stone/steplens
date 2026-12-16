@@ -25,6 +25,10 @@ const kindLabel: Record<string, string> = {
   right_click: "右键",
   key_press: "快捷键",
   scroll: "滚动",
+  multi_select: "多选",
+  text_select: "选中文字",
+  zoom: "缩放",
+  drag: "拖动",
 };
 
 const kindIcon: Record<string, IconName> = {
@@ -33,6 +37,30 @@ const kindIcon: Record<string, IconName> = {
   right_click: "cursor",
   key_press: "keyboard",
   scroll: "scroll",
+  multi_select: "check",
+  text_select: "text",
+  zoom: "monitor",
+  drag: "crop",
+};
+
+const STATE_LABEL: Record<string, string> = {
+  checked: "已勾选",
+  unchecked: "未勾选",
+  indeterminate: "部分勾选",
+  selected: "已选中",
+  deselected: "已取消选中",
+};
+
+const ZOOM_DIRECTION: Record<string, string> = {
+  in: "放大",
+  out: "缩小",
+  reset: "重置缩放",
+};
+
+const ZOOM_METHOD: Record<string, string> = {
+  "ctrl+wheel": "Ctrl + 滚轮",
+  pinch: "触控板捏合",
+  shortcut: "快捷键",
 };
 
 export default function Editor({ id, recording, onBack, onStartRec, onStopRec, toast }: Props) {
@@ -643,6 +671,61 @@ export default function Editor({ id, recording, onBack, onStartRec, onStopRec, t
                   />
                 </div>
               </div>
+
+              {activeStep.detail &&
+                ((activeStep.detail.selection?.length ?? 0) > 0 ||
+                  !!activeStep.detail.selectedText?.trim() ||
+                  !!activeStep.detail.zoom ||
+                  !!activeStep.detail.drag) && (
+                  <div className="step-detail-info">
+                    <div className="step-detail-info-head">识别详情</div>
+                    {!!activeStep.detail.selectedText?.trim() && (
+                      <div className="detail-block">
+                        <label>选中文字</label>
+                        <p className="selected-text">{activeStep.detail.selectedText}</p>
+                      </div>
+                    )}
+                    {(activeStep.detail.selection?.length ?? 0) > 0 && (
+                      <div className="detail-block">
+                        <label>选择项</label>
+                        <ul className="selection-list">
+                          {(activeStep.detail.selection ?? []).map((it, i) => (
+                            <li key={`${it.name}-${i}`}>
+                              <span className="sel-name">{it.name || "未命名项"}</span>
+                              {it.role && <span className="sel-role">{it.role}</span>}
+                              <span className={`sel-state ${it.state}`}>
+                                {STATE_LABEL[it.state] ?? it.state}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {activeStep.detail.zoom && (
+                      <div className="detail-block">
+                        <label>缩放</label>
+                        <p>
+                          {ZOOM_DIRECTION[activeStep.detail.zoom.direction] ??
+                            activeStep.detail.zoom.direction}
+                          {activeStep.detail.zoom.method
+                            ? ` · ${ZOOM_METHOD[activeStep.detail.zoom.method] ?? activeStep.detail.zoom.method}`
+                            : ""}
+                        </p>
+                      </div>
+                    )}
+                    {activeStep.detail.drag && (
+                      <div className="detail-block">
+                        <label>拖动范围</label>
+                        <p>
+                          ({Math.round(activeStep.detail.drag.fromX)},{" "}
+                          {Math.round(activeStep.detail.drag.fromY)}) → (
+                          {Math.round(activeStep.detail.drag.toX)},{" "}
+                          {Math.round(activeStep.detail.drag.toY)})
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {activeStep.annotation && activeStep.shot && (() => {
                 const ann = activeStep.annotation!;

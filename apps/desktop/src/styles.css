@@ -3419,6 +3419,91 @@ html.overlay-window #root {
   color: #fff;
 }
 
+
+/* ---------------- 识别详情（多选 / 选中文字 / 缩放 / 拖动） ---------------- */
+.step-detail-info {
+  margin-top: 4px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.step-detail-info-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  letter-spacing: 0.3px;
+}
+.detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detail-block label {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.detail-block p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.detail-block p.selected-text {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  font-family: var(--sans);
+}
+.selection-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.selection-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.sel-name {
+  font-weight: 500;
+}
+.sel-role {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.sel-state {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--sub);
+  background: var(--surface);
+}
+.sel-state.checked,
+.sel-state.selected {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.sel-state.unchecked,
+.sel-state.deselected {
+  color: var(--faint);
+}
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 980px) {
   .home-center {
