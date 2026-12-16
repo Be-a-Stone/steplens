@@ -3,7 +3,7 @@ resolver = "2"
 members = ["core", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "1.0.0-preview.9"
+version = "1.0.0-preview.10"
 edition = "2021"
 license = "MIT"
 
