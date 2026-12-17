@@ -48,7 +48,6 @@ class Settings:
 
     allowed_groups: tuple[str, ...] = field(default_factory=tuple)
     admin_openids: tuple[str, ...] = field(default_factory=tuple)
-    allow_issue_without_confirm: bool = False
 
     kb_refresh_hours: float = 6.0
     state_dir: str = "/var/lib/stepslens-qq-bot"
@@ -101,7 +100,6 @@ def load_settings() -> Settings:
         llm_timeout=_env_float("LLM_TIMEOUT", 45.0),
         allowed_groups=_list("ALLOWED_GROUP_OPENIDS"),
         admin_openids=_list("ADMIN_OPENIDS"),
-        allow_issue_without_confirm=_env("ALLOW_ISSUE_WITHOUT_CONFIRM", "0") in ("1", "true", "True", "yes"),
         kb_refresh_hours=_env_float("KB_REFRESH_HOURS", 6.0),
         state_dir=_env("STATE_DIR", "/var/lib/stepslens-qq-bot") or "/var/lib/stepslens-qq-bot",
         log_file=_env("LOG_FILE", "/var/log/stepslens-qq-bot/app.log") or "/var/log/stepslens-qq-bot/app.log",

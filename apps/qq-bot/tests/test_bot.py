@@ -105,39 +105,39 @@ class BotTests(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertIn("StepLens", sent[0][1])
 
-    def test_issue_flow_requires_confirmation_and_creates(self) -> None:
+    def test_issue_flow_creates_automatically(self) -> None:
         self.bot.settings = _make_settings(self.tmp.name, github_token="test-token")
         ctx = {"kind": "group", "target": "G1", "msg_id": "m3", "user_id": "U3", "group": "G1"}
 
         async def run():
             await self.bot._route(ctx, "反馈：导出 PDF 时第 3 步截图缺失")
-            pending = self.bot.state.get_pending_issue("U3")
-            self.assertIsNotNone(pending)
-            self.assertIn("导出 PDF", pending["title"])
-            await self.bot._route(ctx, "确认")
 
         asyncio.run(run())
         sent = self.bot.qq.sent  # type: ignore[attr-defined]
-        self.assertEqual(len(sent), 2)
-        self.assertIn("Issue 草稿", sent[0][1])
-        self.assertIn("#42", sent[1][1])
+        self.assertEqual(len(sent), 1)
+        self.assertIn("#42", sent[0][1])
+        self.assertIn("Issue 已创建", sent[0][1])
+        self.assertIsNone(self.bot.state.get_pending_issue("U3"))
         self.assertEqual(len(self.bot.github.created), 1)  # type: ignore[attr-defined]
         issue = self.bot.github.created[0]  # type: ignore[attr-defined]
+        self.assertIn("导出 PDF", issue["title"])
         self.assertIn("from-qq", issue["labels"])
         self.assertNotIn("openid", issue["body"].lower())
 
-    def test_issue_cancel(self) -> None:
+    def test_issue_feedback_creates_once_without_confirm(self) -> None:
+        self.bot.settings = _make_settings(self.tmp.name, github_token="test-token")
         ctx = {"kind": "group", "target": "G1", "msg_id": "m4", "user_id": "U4", "group": "G1"}
 
         async def run():
             await self.bot._route(ctx, "反馈：无法录音")
-            await self.bot._route(ctx, "取消")
+            # 原先的「确认」不再触发第二次创建
+            await self.bot._answer_question(ctx, "确认")
 
         asyncio.run(run())
         self.assertIsNone(self.bot.state.get_pending_issue("U4"))
-        self.assertEqual(len(self.bot.github.created), 0)  # type: ignore[attr-defined]
+        self.assertEqual(len(self.bot.github.created), 1)  # type: ignore[attr-defined]
         sent = self.bot.qq.sent  # type: ignore[attr-defined]
-        self.assertIn("已取消", sent[-1][1])
+        self.assertIn("Issue 已创建", sent[0][1])
 
     def test_event_dedup_and_rate_limit(self) -> None:
         payload = {

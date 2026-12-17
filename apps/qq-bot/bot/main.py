@@ -28,14 +28,14 @@ log = logging.getLogger("bot")
 HELP_ZH = (
     "StepLens 群助手使用说明：\n"
     "• @我 直接提问产品问题，例如：怎么导出 PDF？\n"
-    "• @我 反馈问题/建议：<描述>，我会整理成 GitHub Issue 并请你确认\n"
+    "• @我 反馈问题/建议：<描述>，我会自动整理并创建 GitHub Issue\n"
     "• 发送「文档」获取在线文档地址；发送「帮助」查看本说明\n"
     "文档：https://lyq.homes/docs.html"
 )
 HELP_EN = (
     "StepLens group assistant:\n"
     "• @me <question> to ask about StepLens\n"
-    "• @me feedback <details> to file a GitHub issue (with confirmation)\n"
+    "• @me feedback <details> to automatically file a GitHub issue\n"
     "• Send \"docs\" for the docs URL; \"help\" for this message\n"
     "Docs: https://lyq.homes/docs.html"
 )
@@ -45,8 +45,6 @@ ISSUE_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 ISSUE_KEYWORD_RE = re.compile(r"(反馈问题|问题反馈|提个?\s*(?:bug|issue)|提交\s*(?:issue|反馈)|创建\s*issue|我要反馈|file (?:an? )?issue|report (?:a )?bug)", re.IGNORECASE)
-CONFIRM_RE = re.compile(r"^(确认|确认创建|确定|好的?|可以|y|yes|ok|confirm)$", re.IGNORECASE)
-CANCEL_RE = re.compile(r"^(取消|放弃|算了|不创建|n|no|cancel)$", re.IGNORECASE)
 
 
 class Bot:
@@ -180,16 +178,6 @@ class Bot:
     async def _route(self, ctx: dict[str, Any], text: str) -> None:
         user_id = ctx["user_id"]
         low = text.lower()
-        pending = self.state.get_pending_issue(user_id)
-
-        if pending:
-            if CANCEL_RE.match(text.strip()):
-                self.state.clear_pending_issue(user_id)
-                await self._reply(ctx, "已取消创建 Issue。")
-                return
-            if CONFIRM_RE.match(text.strip()):
-                await self._create_issue(ctx, pending)
-                return
 
         if low in ("帮助", "help", "?", "？", "菜单"):
             await self._reply(ctx, HELP_ZH if self._detect_lang(text) == "zh" else HELP_EN)
@@ -232,25 +220,8 @@ class Bot:
         if "from-qq" not in draft["labels"]:
             draft["labels"].append("from-qq")
 
-        similar = await self.github.search_issues(draft["title"][:60]) if self.settings.has_github else []
-        self.state.set_pending_issue(ctx["user_id"], draft["title"], draft["body"], draft["labels"])
-
-        if self.settings.allow_issue_without_confirm:
-            await self._create_issue(ctx, {"title": draft["title"], "body": draft["body"], "labels": draft["labels"]})
-            return
-
-        lines = []
-        if lang == "en":
-            lines.append("I'm ready to file a GitHub issue:")
-            lines.append(f"Title: {draft['title']}")
-            lines.append("Reply \"confirm\" to create it, or \"cancel\" to discard.")
-        else:
-            lines.append("已整理为 GitHub Issue 草稿：")
-            lines.append(f"标题：{draft['title']}")
-            lines.append("回复「确认」创建，回复「取消」放弃（10 分钟内有效）。")
-        for item in similar[:2]:
-            lines.append(f"可能相关：#{item.get('number')} {item.get('title')}")
-        await self._reply(ctx, "\n".join(lines))
+        # 反馈问题直接创建 GitHub Issue，不再生成草稿等待确认。
+        await self._create_issue(ctx, {"title": draft["title"], "body": draft["body"], "labels": draft["labels"]})
 
     async def _create_issue(self, ctx: dict[str, Any], draft: dict[str, Any]) -> None:
         self.state.clear_pending_issue(ctx["user_id"])
