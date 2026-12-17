@@ -169,6 +169,18 @@ class BotTests(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertIn("帮助", sent[0][1])
 
+    def test_group_message_create_event_is_handled(self) -> None:
+        ctx_events = []
+        async def run():
+            await self.bot._handle_dispatch(
+                "GROUP_MESSAGE_CREATE",
+                {"id": "evt-gm-1", "group_openid": "G1", "author": {"member_openid": "U5"}, "content": "帮助"},
+            )
+        asyncio.run(run())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("StepLens", sent[0][1])
+
     def test_extract_output_text_from_responses_payload(self) -> None:
         payload = {
             "status": "completed",

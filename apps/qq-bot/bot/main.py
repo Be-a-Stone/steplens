@@ -125,7 +125,8 @@ class Bot:
 
     async def _handle_dispatch(self, event_type: str, d: dict[str, Any], gateway: str = "prod") -> None:
         sandbox = gateway == "sandbox"
-        if event_type == "GROUP_AT_MESSAGE_CREATE":
+        if event_type in ("GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE"):
+            log.info("group event payload keys=%s mentions=%s", sorted(d.keys()), len(d.get("mentions") or []))
             group_openid = d.get("group_openid") or (d.get("group_id") or "")
             author = d.get("author") or {}
             user_id = author.get("member_openid") or author.get("id") or ""
@@ -135,7 +136,7 @@ class Bot:
             user_id = author.get("openid") or author.get("user_openid") or author.get("id") or ""
             ctx = {"kind": "c2c", "target": user_id, "msg_id": d.get("id"), "user_id": user_id, "group": "", "sandbox": sandbox, "gateway": gateway}
         else:
-            log.debug("ignored event %s", event_type)
+            log.info("ignored event %s keys=%s", event_type, sorted(d.keys())[:12])
             return
 
         msg_id = ctx.get("msg_id") or ""
@@ -156,7 +157,8 @@ class Bot:
             log.info("event=%s kind=%s empty_content -> prompt", event_type, ctx["kind"])
             await self._reply(ctx, HELP_EN if (ctx["kind"] == "group" and not raw.strip()) else HELP_ZH)
             return
-        log.info("event=%s kind=%s lang=%s len=%d", event_type, ctx["kind"], self._detect_lang(text), len(text))
+        raw_content = d.get("content", "") or ""
+        log.info("event=%s kind=%s lang=%s len=%d mentions_bot=%s", event_type, ctx["kind"], self._detect_lang(text), len(text), ("<@" in raw_content) or ("@" in raw_content[:20]))
 
         if not self.state.allow_rate(ctx["user_id"], "msg", self.settings.rate_limit_per_minute, self.settings.rate_limit_per_day):
             await self._reply(ctx, "你发送得太频繁啦，请稍后再试。")
