@@ -37,6 +37,12 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- 录制期间的 MediaProjection 屏幕采集前台服务 -->
+        <service
+            android:name=".ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
         <!-- Shizuku 授权入口：声明 ShizukuProvider 后应用才会出现在 Shizuku 的授权应用列表中 -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -68,4 +74,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 </manifest>

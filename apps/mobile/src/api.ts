@@ -1,9 +1,8 @@
 /**
  * 移动端本地数据层（Capacitor WebView 内运行）。
  *
- * 桌面端通过 Tauri 命令访问 Rust 后端；移动端当前没有屏幕录制能力，
- * 因此用 localStorage 持久化一份示例数据，并暴露与桌面端相近的 API
- * 形态，方便后续替换为 REST / 原生插件而不改页面。
+ * 桌面端通过 Tauri 命令访问 Rust 后端；移动端用 localStorage 持久化文档与设置，
+ * Android 原生壳通过 RecorderBridge 提供屏幕录制步骤与截图，网页预览使用示例数据。
  */
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -25,6 +24,7 @@ export type StepKind =
   | "click"
   | "double_click"
   | "right_click"
+  | "long_click"
   | "key_press"
   | "scroll"
   | "type"

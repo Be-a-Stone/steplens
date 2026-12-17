@@ -292,6 +292,11 @@ a:focus-visible {
 .btn.danger {
   color: var(--red);
 }
+.btn.recording {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
@@ -770,6 +775,13 @@ a:focus-visible {
   color: var(--sub);
   font-size: 13.5px;
   line-height: 1.65;
+}
+.home-empty .btn {
+  margin-top: 4px;
+}
+.empty-rec-hint {
+  color: var(--faint);
+  font-size: 12px;
 }
 
 /* ---------------- 编辑器 ---------------- */

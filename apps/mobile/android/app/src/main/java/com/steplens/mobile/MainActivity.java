@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PermissionPlugin.class);
         registerPlugin(SharePlugin.class);
         registerPlugin(SystemUiPlugin.class);
+        registerPlugin(RecorderPlugin.class);
         super.onCreate(savedInstanceState);
         setupSafeAreaInsets();
     }

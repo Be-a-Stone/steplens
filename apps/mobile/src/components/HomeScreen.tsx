@@ -54,7 +54,7 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
           <p>
             {auto
               ? "输入要生成的教程需求，由产品自动完成并成文（预览版）。"
-              : "移动端可浏览、编辑与导出示例文档；桌面端录制后可在手机上查看。"}
+              : "Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。"}
           </p>
         </section>
 

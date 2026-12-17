@@ -15,6 +15,16 @@ import {
   shareDocument,
   type ShareTarget,
 } from "../share";
+import {
+  canRecord,
+  formatElapsed,
+  getRecorderState,
+  moveAppToBack,
+  readRecordedShot,
+  startRecording as startNativeRecording,
+  stopRecording as stopNativeRecording,
+  type RecorderState,
+} from "../recorder";
 
 type Props = {
   id: string;
@@ -26,6 +36,7 @@ const kindLabel: Record<string, string> = {
   click: "点击",
   double_click: "双击",
   right_click: "右键",
+  long_click: "长按",
   key_press: "快捷键",
   scroll: "滚动",
 };
@@ -51,10 +62,28 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState<ShareTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recorder, setRecorder] = useState<RecorderState | null>(null);
   const saveTimer = useRef<number | null>(null);
   const docRef = useRef<Document | null>(null);
+  const finishingRec = useRef(false);
 
   docRef.current = doc;
+
+  // 返回页面时恢复仍在进行的录制状态（例如从目标应用切回 StepLens）
+  useEffect(() => {
+    if (!canRecord()) return;
+    let cancelled = false;
+    getRecorderState().then((st) => {
+      if (!cancelled && st?.active) {
+        setRecording(true);
+        setRecorder(st);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +110,10 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
       const entries: Record<string, string> = {};
       for (const shot of missing) {
         try {
-          entries[shot.file] = await api.readShot(id, shot.file);
+          let url: string | null = null;
+          if (shot.file.startsWith("rec-")) url = await readRecordedShot(shot.file);
+          if (!url) url = await api.readShot(id, shot.file);
+          if (url) entries[shot.file] = url;
         } catch {
           /* 忽略单张失败 */
         }
@@ -253,6 +285,97 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
     }
   };
 
+  const finishRecording = useCallback(async () => {
+    if (finishingRec.current) return;
+    finishingRec.current = true;
+    try {
+      const steps = await stopNativeRecording();
+      if (steps.length > 0) {
+        const shotEntries: Record<string, string> = {};
+        for (const s of steps) {
+          if (!s.shot) continue;
+          const url = await readRecordedShot(s.shot.file);
+          if (url) shotEntries[s.shot.file] = url;
+        }
+        if (Object.keys(shotEntries).length > 0) {
+          setShots((prev) => ({ ...prev, ...shotEntries }));
+        }
+        setDoc((prev) => {
+          if (!prev) return prev;
+          const next: Document = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            steps: [...prev.steps, ...steps],
+          };
+          const appName = steps.find((s) => s.target?.description)?.target?.description;
+          if (!next.capture.appName && appName) {
+            next.capture = { ...next.capture, appName };
+          }
+          api.saveProject(next).catch(() => {});
+          return next;
+        });
+        setActive(steps[0].id);
+        setConfirmDelete(false);
+        toast(`录制完成，新增 ${steps.length} 个步骤`);
+      } else {
+        toast("录制已结束，本次未捕获到可点击控件步骤");
+      }
+    } catch (e) {
+      toast(`结束录制失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      finishingRec.current = false;
+      setRecording(false);
+      setRecorder(null);
+    }
+  }, [toast]);
+
+  const toggleRecording = async () => {
+    if (recording) {
+      await finishRecording();
+      return;
+    }
+    if (!canRecord()) {
+      toast("当前为浏览器预览环境，屏幕录制需在 Android App 中使用");
+      return;
+    }
+    const res = await startNativeRecording();
+    if (res.status === "started") {
+      setRecording(true);
+      setRecorder({ active: true, ended: false, elapsedMs: 0, steps: 0 });
+      toast("录制已开始，请切换到目标应用操作；返回 StepLens 点击「结束录制」");
+      window.setTimeout(() => {
+        void moveAppToBack();
+      }, 1000);
+    } else if (res.status === "cancelled") {
+      toast("已取消屏幕录制授权");
+    } else {
+      toast(res.message || "无法开始录制");
+    }
+  };
+
+  useEffect(() => {
+    if (!recording) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    const poll = async () => {
+      const st = await getRecorderState();
+      if (cancelled) return;
+      if (st) {
+        setRecorder(st);
+        if (!st.active) {
+          void finishRecording();
+          return;
+        }
+      }
+      timer = window.setTimeout(poll, 600);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [recording, finishRecording]);
+
   if (!doc) {
     return (
       <div className="screen editor-screen">
@@ -309,7 +432,23 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
         {doc.steps.length === 0 ? (
           <div className="home-empty">
             <Icon name="doc" size={26} />
-            <p>这个文档还没有步骤。移动端暂不支持录制，可在桌面端录制后回到这里查看。</p>
+            <p>
+              {recording
+                ? "正在录制中… 请切换到目标应用操作，返回 StepLens 后点击「结束录制」。"
+                : "这个文档还没有步骤。点击下方「开始录制」采集 Android 屏幕上的点击操作，或打开桌面端录制后的文档。"}
+            </p>
+            <button
+              className={`btn with-icon ${recording ? "recording" : "primary"}`}
+              onClick={toggleRecording}
+            >
+              <Icon name={recording ? "stop" : "play"} size={15} />
+              {recording ? "结束录制" : "开始录制"}
+            </button>
+            {recording && recorder && (
+              <small className="empty-rec-hint">
+                已录制 {formatElapsed(recorder.elapsedMs)} · {recorder.steps} 个步骤
+              </small>
+            )}
           </div>
         ) : (
           <>
@@ -521,11 +660,16 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
 
                 <div className="panel quick-actions">
                   <button
-                    className="btn with-icon"
-                    onClick={() => toast("移动端暂未接入屏幕录制，请在桌面端录制")}
+                    className={`btn with-icon ${recording ? "recording" : ""}`}
+                    onClick={toggleRecording}
+                    aria-label={
+                      recording && recorder
+                        ? `结束录制，已录制 ${formatElapsed(recorder.elapsedMs)}，${recorder.steps} 个步骤`
+                        : "开始录制"
+                    }
                   >
-                    <Icon name="play" size={15} />
-                    开始录制
+                    <Icon name={recording ? "stop" : "play"} size={15} />
+                    {recording ? "结束录制" : "开始录制"}
                   </button>
                   <button
                     className="btn primary with-icon"
