@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -63,6 +64,44 @@ public class SteplensAccessibilityService extends AccessibilityService {
                 // ignore
             }
         }
+        // 部分应用（如系统设置）的点击事件不提供 source 节点，补充从事件文本与窗口树中查找
+        if (label.isEmpty()) {
+            try {
+                for (CharSequence t : event.getText()) {
+                    if (t != null && !t.toString().trim().isEmpty()) {
+                        label = t.toString().trim();
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        }
+        if (label.isEmpty() || bounds.width() <= 0 || bounds.height() <= 0) {
+            AccessibilityNodeInfo root = null;
+            try {
+                root = getRootInActiveWindow();
+            } catch (Throwable ignored) {
+                // ignore
+            }
+            if (root != null && bounds.width() > 0 && bounds.height() > 0) {
+                String found = findTextOverlapping(root, bounds);
+                if (!found.isEmpty()) label = found;
+            }
+            if (root != null && label.isEmpty()) {
+                AccessibilityNodeInfo pressed = findPressedNode(root, 0);
+                if (pressed != null) {
+                    label = extractLabel(pressed);
+                    Rect pb = new Rect();
+                    pressed.getBoundsInScreen(pb);
+                    if (pb.width() > 0 && pb.height() > 0) bounds.set(pb);
+                }
+            }
+            if (root != null && bounds.width() <= 0 && !label.isEmpty()) {
+                Rect foundBounds = findBoundsByText(root, label);
+                if (foundBounds != null) bounds.set(foundBounds);
+            }
+        }
         if (role.isEmpty()) role = "控件";
         label = cleanLabel(label);
         String action = longClick ? "长按" : "点击";
@@ -108,13 +147,41 @@ public class SteplensAccessibilityService extends AccessibilityService {
         );
         RecordingStore.add(item);
 
-        // 尽快截取点击瞬间的画面（此时界面仍停留在被点击控件所在页面，圈选位置更准确）
-        mainHandler.postDelayed(() -> ScreenCaptureService.requestCapture(shot, (ok, file) -> {
+        // 立即请求截取当前画面（尽量保留点击瞬间的页面，便于对照控件圈选位置）
+        mainHandler.post(() -> ScreenCaptureService.requestCapture(shot, (ok, file) -> {
             if (!ok && file != null && file.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 file.delete();
             }
-        }), 60);
+        }));
+    }
+
+    /** 根据控件文本在窗口树中反查屏幕区域（Android 15 部分点击事件不携带 source 节点）。 */
+    private Rect findBoundsByText(AccessibilityNodeInfo root, String label) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        Rect r = new Rect();
+        while (!queue.isEmpty() && visited < 150) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n == null) continue;
+            visited++;
+            try {
+                String text = firstText(n.getText(), n.getContentDescription());
+                if (!text.isEmpty() && (text.equals(label) || text.contains(label) || label.contains(text))) {
+                    n.getBoundsInScreen(r);
+                    if (r.width() > 0 && r.height() > 0) return new Rect(r);
+                }
+                int count = n.getChildCount();
+                for (int i = 0; i < Math.min(count, 12); i++) {
+                    AccessibilityNodeInfo child = n.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        }
+        return null;
     }
 
     /** 读取控件自身文本/描述；若可点击节点只是容器，再向下查找子节点文本（如列表项）。 */
@@ -163,6 +230,52 @@ public class SteplensAccessibilityService extends AccessibilityService {
             }
         }
         return "";
+    }
+
+    /** 在窗口树中查找与点击区域相交的第一个非空文本（用于 source 节点缺失或不含文字的情况）。 */
+    private String findTextOverlapping(AccessibilityNodeInfo root, Rect target) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        Rect r = new Rect();
+        while (!queue.isEmpty() && visited < 150) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n == null) continue;
+            visited++;
+            try {
+                String text = firstText(n.getText(), n.getContentDescription());
+                if (!text.isEmpty()) {
+                    n.getBoundsInScreen(r);
+                    if (r.width() > 0 && r.height() > 0 && Rect.intersects(r, target)) {
+                        return text;
+                    }
+                }
+                int count = n.getChildCount();
+                for (int i = 0; i < Math.min(count, 12); i++) {
+                    AccessibilityNodeInfo child = n.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        }
+        return "";
+    }
+
+    private AccessibilityNodeInfo findPressedNode(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 6) return null;
+        try {
+            if (node.isSelected() || node.isFocused() || node.isAccessibilityFocused()) return node;
+            int count = node.getChildCount();
+            for (int i = 0; i < Math.min(count, 12); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                AccessibilityNodeInfo found = findPressedNode(child, depth + 1);
+                if (found != null) return found;
+            }
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        return null;
     }
 
     private String firstText(CharSequence a, CharSequence b) {
