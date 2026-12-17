@@ -2731,6 +2731,55 @@ select:focus-visible {
   font-family: var(--mono);
   font-size: 12px;
 }
+.about-sec .about-version-card {
+  margin-top: 0;
+}
+.about-star-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--amber-border);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--amber-soft), var(--surface-2));
+}
+.about-star-icon {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--amber-border);
+  background: var(--surface);
+  color: var(--amber);
+}
+.about-star-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.about-star-copy h5 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.about-star-copy p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.about-star-btn {
+  flex: 0 0 auto;
+}
 .version-edition {
   font-size: 12.5px;
   color: var(--sub);

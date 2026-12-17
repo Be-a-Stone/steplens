@@ -1475,6 +1475,95 @@ a:focus-visible {
   font-weight: 500;
 }
 
+/* ---------------- 关于 ---------------- */
+.about-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.about-version-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.about-row:last-child {
+  border-bottom: none;
+}
+.about-row > span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.about-row code {
+  overflow-wrap: anywhere;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: right;
+}
+.about-star-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 14px;
+  border: 1px solid var(--amber-border);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--amber-soft), var(--surface));
+  box-shadow: var(--shadow-card);
+}
+.about-star-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--amber-border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--amber);
+}
+.about-star-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.about-star-copy b {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.about-star-copy p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.about-star-btn {
+  align-self: stretch;
+  min-height: 46px;
+  text-decoration: none;
+}
+
 /* ---------------- 快速发送 ---------------- */
 .share-entry {
   color: var(--accent);

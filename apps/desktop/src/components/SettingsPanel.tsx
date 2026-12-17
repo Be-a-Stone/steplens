@@ -389,7 +389,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }, [s]);
 
   useEffect(() => {
-    if (category !== "version" || versionInfo) return;
+    if ((category !== "version" && category !== "about") || versionInfo) return;
     api
       .getAppVersion()
       .then(setVersionInfo)
@@ -400,6 +400,15 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     try {
       await api.openExternal(url);
       toast("已在浏览器打开 Release 页面");
+    } catch (e) {
+      toast(`打开页面失败：${e}`);
+    }
+  };
+
+  const openAboutRepo = async () => {
+    try {
+      await api.openExternal("https://github.com/Be-a-Stone/steplens");
+      toast("已在浏览器打开 GitHub 仓库");
     } catch (e) {
       toast(`打开页面失败：${e}`);
     }
@@ -1211,6 +1220,49 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
         </section>
       );
       break;
+
+    case "about":
+      section = (
+        <section className="settings-sec about-sec">
+          <div className="settings-sec-head">
+            <Icon name="info" size={15} />
+            <h4>关于 StepLens</h4>
+          </div>
+          <div className="version-card about-version-card">
+            <div className="version-row">
+              <span>当前版本</span>
+              <code>{currentVersion ? `v${currentVersion}` : "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>运行形态</span>
+              <span className={`version-edition ${edition ?? ""}`}>
+                {edition === "installer" ? "安装版" : edition === "portable" ? "便携版" : "检测中…"}
+              </span>
+            </div>
+            <div className="version-row">
+              <span>开源仓库</span>
+              <code>Be-a-Stone/steplens</code>
+            </div>
+          </div>
+          <div className="about-star-card">
+            <span className="about-star-icon">
+              <Icon name="star" size={22} />
+            </span>
+            <div className="about-star-copy">
+              <h5>项目制作不易，顺手点个 Star</h5>
+              <p>如果 StepLens 对你有帮助，欢迎到 GitHub 给项目点个 Star，这是对持续更新最大的支持。</p>
+            </div>
+            <button className="btn primary with-icon about-star-btn" onClick={openAboutRepo}>
+              <Icon name="star" size={15} />
+              去 GitHub 点 Star
+            </button>
+          </div>
+          <p className="settings-hint">
+            StepLens 是一款纯本地操作的分步文档工具：记录操作、自动圈选控件并生成图文说明，可导出 HTML / Markdown / Word / PDF。感谢你的使用与支持。
+          </p>
+        </section>
+      );
+      break;
   }
 
   return (
@@ -1233,12 +1285,20 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           </div>
 
           <footer className="modal-foot settings-foot">
-            <button className="btn ghost" onClick={onClose} disabled={busy}>
-              取消
-            </button>
-            <button className="btn primary" onClick={save} disabled={busy}>
-              {busy ? "保存中…" : "保存设置"}
-            </button>
+            {category === "about" ? (
+              <button className="btn primary" onClick={onClose}>
+                关闭
+              </button>
+            ) : (
+              <>
+                <button className="btn ghost" onClick={onClose} disabled={busy}>
+                  取消
+                </button>
+                <button className="btn primary" onClick={save} disabled={busy}>
+                  {busy ? "保存中…" : "保存设置"}
+                </button>
+              </>
+            )}
           </footer>
         </div>
       </div>
