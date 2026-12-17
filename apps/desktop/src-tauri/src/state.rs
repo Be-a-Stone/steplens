@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use steplens_core::events::StepRecorder;
+use steplens_core::settings::HotkeySettings;
 use steplens_core::{ProjectStore, Settings};
 
 use crate::capture::Session;
@@ -54,10 +55,27 @@ impl AppState {
 }
 
 fn load_settings(path: &Path) -> Settings {
-    std::fs::read_to_string(path)
+    match std::fs::read_to_string(path)
         .ok()
         .and_then(|t| serde_json::from_str::<Settings>(&t).ok())
-        .unwrap_or_default()
+    {
+        Some(mut s) => {
+            #[cfg(target_os = "macos")]
+            s.hotkeys.migrate_legacy_macos_defaults();
+            s
+        }
+        None => {
+            let mut s = Settings::default();
+            // macOS 新安装默认使用 Command+Shift+F* 快捷键。
+            #[cfg(target_os = "macos")]
+            {
+                s.hotkeys = HotkeySettings::macos_defaults();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = HotkeySettings::default();
+            s
+        }
+    }
 }
 
 /// 系统「下载」文件夹：Windows 用 %USERPROFILE%\Downloads，其余用 ~/Downloads。

@@ -227,7 +227,11 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
                 | Code::F23 | Code::F24
         );
         if !has_modifier && !is_function_key {
-            return Err(format!("「{label}」的快捷键「{accel}」需包含 Ctrl / Alt / Shift / Win 修饰键"));
+            #[cfg(target_os = "macos")]
+            let hint = "⌘ (Command) / ⌥ (Option) / ⌃ (Control) / ⇧ (Shift)";
+            #[cfg(not(target_os = "macos"))]
+            let hint = "Ctrl / Alt / Shift / Win";
+            return Err(format!("「{label}」的快捷键「{accel}」需包含 {hint} 修饰键"));
         }
         if let Some((_, prev_label, _, _)) = parsed.iter().find(|(_, _, _, existing)| existing.id() == shortcut.id()) {
             return Err(format!("快捷键冲突：「{prev_label}」与「{label}」不能使用相同的组合（{accel}）"));
@@ -321,6 +325,18 @@ mod tests {
         use tauri_plugin_global_shortcut::Shortcut;
         for s in ["Ctrl+Shift+F9", "Ctrl+Shift+F10", "Alt+F10"] {
             assert!(s.parse::<Shortcut>().is_ok(), "无法解析快捷键 {s}");
+        }
+    }
+
+    #[test]
+    fn parse_macos_default_hotkeys() {
+        use tauri_plugin_global_shortcut::Shortcut;
+        let mac = steplens_core::settings::HotkeySettings::macos_defaults();
+        for s in [&mac.start, &mac.stop, &mac.new_doc, &mac.new_ai, &mac.toggle_window, &mac.annotate] {
+            let parsed = s.parse::<Shortcut>();
+            assert!(parsed.is_ok(), "无法解析 macOS 快捷键 {s}");
+            let sc = parsed.unwrap();
+            assert!(!sc.mods.is_empty(), "macOS 默认快捷键需包含修饰键：{s}");
         }
     }
 }

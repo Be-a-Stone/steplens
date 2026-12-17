@@ -301,6 +301,8 @@ export type Settings = {
   browser: BrowserSolution;
   overlay: OverlaySettings;
   network: NetworkSettings;
+  /// 是否已选择「下次不提示」AI 自动生成测试阶段提示。
+  aiAutoTestDismissed: boolean;
 };
 
 export const api = {

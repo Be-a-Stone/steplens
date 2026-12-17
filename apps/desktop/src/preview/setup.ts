@@ -104,14 +104,23 @@ const defaultSettings: Settings = {
       { id: "detailed", name: "详细", body: "面向新手详细描述这一步。" },
     ],
   },
-  hotkeys: {
-    start: "Ctrl+Shift+F9",
-    stop: "Ctrl+Shift+F10",
-    newDoc: "Ctrl+Shift+F8",
-    newAi: "Ctrl+Shift+F7",
-    toggleWindow: "Ctrl+Shift+F11",
-    annotate: "Ctrl+Shift+F6",
-  },
+  hotkeys: /Mac/i.test(typeof navigator !== "undefined" ? navigator.platform || "" : "")
+    ? {
+        start: "Command+Shift+F9",
+        stop: "Command+Shift+F10",
+        newDoc: "Command+Shift+F8",
+        newAi: "Command+Shift+F7",
+        toggleWindow: "Command+Shift+F11",
+        annotate: "Command+Shift+F6",
+      }
+    : {
+        start: "Ctrl+Shift+F9",
+        stop: "Ctrl+Shift+F10",
+        newDoc: "Ctrl+Shift+F8",
+        newAi: "Ctrl+Shift+F7",
+        toggleWindow: "Ctrl+Shift+F11",
+        annotate: "Ctrl+Shift+F6",
+      },
   theme: "light",
   exportDir: "~/Downloads",
   exportFormat: "html",
@@ -132,6 +141,7 @@ const defaultSettings: Settings = {
     manualPassword: "",
     pacUrl: "",
   },
+  aiAutoTestDismissed: false,
 };
 
 let settings: Settings = structuredClone(defaultSettings);

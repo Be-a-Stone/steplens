@@ -3729,3 +3729,47 @@ html.overlay-window #root {
   z-index: 10;
   pointer-events: none;
 }
+
+/* ---------------- AI 自动生成测试阶段提示弹窗 ---------------- */
+.ai-test-modal {
+  width: 480px;
+}
+.ai-test-modal .modal-icon.ai-test-icon {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.ai-test-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ai-test-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sub);
+  font-size: 12.5px;
+  cursor: pointer;
+  user-select: none;
+}
+.ai-test-check input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ai-test-close {
+  min-width: 118px;
+}
+.ai-test-close.locked {
+  opacity: 1;
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+  color: var(--sub);
+  box-shadow: none;
+  cursor: not-allowed;
+}
