@@ -389,7 +389,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }, [s]);
 
   useEffect(() => {
-    if (category !== "version" || versionInfo) return;
+    if ((category !== "version" && category !== "about") || versionInfo) return;
     api
       .getAppVersion()
       .then(setVersionInfo)
@@ -402,6 +402,15 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       toast("已在浏览器打开 Release 页面");
     } catch (e) {
       toast(`打开页面失败：${e}`);
+    }
+  };
+
+  const openRepository = async () => {
+    try {
+      await api.openExternal("https://github.com/Be-a-Stone/steplens");
+      toast("已在浏览器打开 GitHub 仓库，欢迎点个 Star");
+    } catch (e) {
+      toast(`打开仓库失败：${e}`);
     }
   };
 
@@ -1217,6 +1226,45 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
         </section>
       );
       break;
+
+    case "about":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="info" size={15} />
+            <h4>关于</h4>
+          </div>
+          <div className="version-card">
+            <div className="version-row">
+              <span>当前版本</span>
+              <code>{currentVersion ? `v${currentVersion}` : "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>项目</span>
+              <span className="about-repo-name">StepLens</span>
+            </div>
+          </div>
+          <div className="about-star-card">
+            <div className="about-star-main">
+              <span className="about-star-icon">
+                <Icon name="star" size={20} />
+              </span>
+              <div>
+                <b>项目制作不易，请点个 Star</b>
+                <p>如果 StepLens 对你有帮助，欢迎到 GitHub 仓库点亮 Star，支持项目持续更新。</p>
+              </div>
+            </div>
+            <button type="button" className="btn primary with-icon about-star-btn" onClick={openRepository}>
+              <Icon name="star" size={14} />
+              前往 GitHub 点 Star
+            </button>
+            <p className="about-repo-link">
+              仓库：<code>Be-a-Stone/steplens</code>
+            </p>
+          </div>
+        </section>
+      );
+      break;
   }
 
   return (
@@ -1238,14 +1286,16 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             {section}
           </div>
 
-          <footer className="modal-foot settings-foot">
-            <button className="btn ghost" onClick={onClose} disabled={busy}>
-              取消
-            </button>
-            <button className="btn primary" onClick={save} disabled={busy}>
-              {busy ? "保存中…" : "保存设置"}
-            </button>
-          </footer>
+          {category !== "about" && (
+            <footer className="modal-foot settings-foot">
+              <button className="btn ghost" onClick={onClose} disabled={busy}>
+                取消
+              </button>
+              <button className="btn primary" onClick={save} disabled={busy}>
+                {busy ? "保存中…" : "保存设置"}
+              </button>
+            </footer>
+          )}
         </div>
       </div>
 

@@ -36,7 +36,9 @@ export type IconName =
   | "monitor"
   | "download"
   | "share"
-  | "scroll";
+  | "scroll"
+  | "info"
+  | "star";
 
 type Props = {
   name: IconName;
@@ -223,6 +225,17 @@ function paths(name: IconName): ReactNode {
           <rect x="8" y="3" width="8" height="18" rx="4" />
           <path d="M12 7v3" />
         </>
+      );
+    case "info":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 7.5h.01" />
+        </>
+      );
+    case "star":
+      return (
+        <path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5 6.8 19.2l1-5.8L3.6 9.3l5.8-.8z" />
       );
     default:
       return null;
