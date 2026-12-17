@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -21,6 +22,8 @@ import java.io.InputStreamReader;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import rikka.shizuku.Shizuku;
+
 /**
  * 真实的 Android 权限状态检测与设置跳转。
  * 状态取值：granted（已开启）/ denied（未开启）/ unavailable（未安装或不可用）。
@@ -29,6 +32,36 @@ import java.util.concurrent.TimeUnit;
 public class PermissionPlugin extends Plugin {
 
     private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
+    private static final int SHIZUKU_PERMISSION_REQUEST_CODE = 4210;
+
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener =
+            (requestCode, grantResult) -> {
+                if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+                    JSObject data = new JSObject();
+                    data.put("granted", grantResult == PackageManager.PERMISSION_GRANTED);
+                    notifyListeners("shizukuPermissionResult", data);
+                }
+            };
+
+    @Override
+    public void load() {
+        super.load();
+        try {
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
+        } catch (Throwable ignored) {
+            // 非 Android 或 Shizuku API 初始化失败时不影响其他权限检测
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        try {
+            Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        super.handleOnDestroy();
+    }
 
     @PluginMethod
     public void checkAll(PluginCall call) {
@@ -88,7 +121,7 @@ public class PermissionPlugin extends Plugin {
             PackageInfo pi;
             if (Build.VERSION.SDK_INT >= 33) {
                 pi = ctx.getPackageManager().getPackageInfo(SHIZUKU_PACKAGE,
-                        android.content.pm.PackageManager.PackageInfoFlags.of(0));
+                        PackageManager.PackageInfoFlags.of(0));
             } else {
                 @SuppressWarnings("deprecation")
                 PackageInfo legacy = ctx.getPackageManager().getPackageInfo(SHIZUKU_PACKAGE, 0);
@@ -101,16 +134,19 @@ public class PermissionPlugin extends Plugin {
         if (!installed) {
             return item("unavailable", "未安装 Shizuku（moe.shizuku.privileged.api）");
         }
-        // Shizuku 服务端注册为系统服务 "shizuku"；通过反射查询是否存在。
         try {
-            Class<?> sm = Class.forName("android.os.ServiceManager");
-            Object binder = sm.getMethod("getService", String.class).invoke(null, "shizuku");
-            if (binder != null) {
-                return item("granted", "Shizuku 服务运行中");
+            if (!Shizuku.pingBinder()) {
+                return item("denied", "已安装 Shizuku，但服务未运行，请打开 Shizuku 启动服务");
             }
-            return item("denied", "已安装 Shizuku，但服务未运行或未授权，请打开 Shizuku 启动服务");
+            if (Shizuku.isPreV11()) {
+                return item("denied", "Shizuku 版本过旧，请升级到最新版 Shizuku 后再授权");
+            }
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                return item("granted", "Shizuku 服务运行中，已授权 StepLens");
+            }
+            return item("denied", "Shizuku 服务运行中，尚未授权 StepLens；点击「去开启」发起授权或在 Shizuku 应用中开启");
         } catch (Throwable t) {
-            return item("denied", "已安装 Shizuku，无法确认服务状态，请打开 Shizuku 查看并授权");
+            return item("denied", "已安装 Shizuku，但无法确认授权状态：" + t.getMessage());
         }
     }
 
@@ -188,6 +224,17 @@ public class PermissionPlugin extends Plugin {
                     intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + ctx.getPackageName()));
                 } else if ("shizuku".equals(key)) {
+                    try {
+                        if (Shizuku.pingBinder() && !Shizuku.isPreV11()
+                                && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                            // 直接向 Shizuku 发起授权请求；服务端会弹出允许/拒绝对话框
+                            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE);
+                            call.resolve();
+                            return;
+                        }
+                    } catch (Throwable ignored) {
+                        // 无法直接发起授权时，退回到打开 Shizuku 应用
+                    }
                     Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(SHIZUKU_PACKAGE);
                     if (launch == null) {
                         intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

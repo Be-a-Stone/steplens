@@ -50,8 +50,8 @@ export const PERMISSION_META: {
     icon: "sparkles",
     steps: [
       "安装 Shizuku（moe.shizuku.privileged.api）并在其中启动服务",
-      "在 Shizuku 的应用列表中允许 StepLens 授权",
-      "返回本页点击「刷新状态」确认",
+      "点击下方「去开启」向 Shizuku 发起授权请求",
+      "在 Shizuku 授权弹窗中选择「允许」，返回后状态会自动刷新",
     ],
   },
   {
