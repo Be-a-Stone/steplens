@@ -200,7 +200,42 @@ fn parse_version(raw: &str) -> Option<Ver> {
     Some(Ver { major, minor, patch, pre })
 }
 
-/// 比较两个语义化版本：基础版本 -> 正式版高于预发布 -> 预发布名称/数字。
+/// 预发布阶段优先级：dev < preview < alpha < beta < rc < 未知名称（按字母序）。
+fn pre_stage_rank(name: &str) -> u8 {
+    match name {
+        "dev" => 0,
+        "preview" => 1,
+        "alpha" => 2,
+        "beta" => 3,
+        "rc" => 4,
+        _ => 5,
+    }
+}
+
+fn compare_pre(
+    a: &Option<(String, u64)>,
+    b: &Option<(String, u64)>,
+) -> Ordering {
+    match (a, b) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some((na, oa)), Some((nb, ob))) => {
+            let ra = pre_stage_rank(na);
+            let rb = pre_stage_rank(nb);
+            if ra != rb {
+                return ra.cmp(&rb);
+            }
+            if na != nb {
+                // 同为未知名称时按字母序；同为已知阶段则只比较序号。
+                return na.cmp(nb);
+            }
+            oa.cmp(ob)
+        }
+    }
+}
+
+/// 比较两个语义化版本：基础版本 -> 正式版高于预发布 -> 预发布阶段（preview < beta < rc）/ 序号。
 pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
     let va = parse_version(a)?;
     let vb = parse_version(b)?;
@@ -209,18 +244,7 @@ pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
             .cmp(&vb.major)
             .then(va.minor.cmp(&vb.minor))
             .then(va.patch.cmp(&vb.patch))
-            .then(match (&va.pre, &vb.pre) {
-                (None, None) => Ordering::Equal,
-                (None, Some(_)) => Ordering::Greater,
-                (Some(_), None) => Ordering::Less,
-                (Some((na, oa)), Some((nb, ob))) => {
-                    if na == nb {
-                        oa.cmp(ob)
-                    } else {
-                        na.cmp(nb)
-                    }
-                }
-            }),
+            .then_with(|| compare_pre(&va.pre, &vb.pre)),
     )
 }
 
@@ -315,14 +339,7 @@ fn select_latest_for(
                     .cmp(&cur.major)
                     .then(ver.minor.cmp(&cur.minor))
                     .then(ver.patch.cmp(&cur.patch))
-                    .then(match (&ver.pre, &cur.pre) {
-                        (None, None) => Ordering::Equal,
-                        (None, Some(_)) => Ordering::Greater,
-                        (Some(_), None) => Ordering::Less,
-                        (Some((na, oa)), Some((nb, ob))) => {
-                            if na == nb { oa.cmp(ob) } else { na.cmp(nb) }
-                        }
-                    });
+                    .then_with(|| compare_pre(&ver.pre, &cur.pre));
                 ord == Ordering::Greater
             }
         };
@@ -682,6 +699,15 @@ mod tests {
         assert_eq!(compare_versions("1.0.0", "1.0.0-preview.11"), Some(Ordering::Greater));
         assert_eq!(compare_versions("v1.0.0-preview.11", "1.0.0-preview.10"), Some(Ordering::Greater));
         assert_eq!(compare_versions("0.9.0", "1.0.0-preview.1"), Some(Ordering::Less));
+    }
+
+    #[test]
+    fn beta_is_newer_than_preview() {
+        assert_eq!(compare_versions("1.0.0-beta.1", "1.0.0-preview.19"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0-preview.19", "1.0.0-beta.1"), Some(Ordering::Less));
+        assert_eq!(compare_versions("1.0.0-beta.2", "1.0.0-beta.1"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0-rc.1", "1.0.0-beta.2"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0", "1.0.0-rc.1"), Some(Ordering::Greater));
     }
 
     #[test]
