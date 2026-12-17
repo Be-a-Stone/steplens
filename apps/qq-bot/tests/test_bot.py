@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bot.config import Settings, load_settings  # noqa: E402
 from bot.kb import KnowledgeBase, load_local_bundle  # noqa: E402
-from bot.llm import LLMClient, extract_output_text, fallback_structure_issue, parse_issue_json  # noqa: E402
+from bot.llm import LLMClient, extract_output_text, fallback_smalltalk_reply, fallback_structure_issue, looks_like_smalltalk, parse_issue_json  # noqa: E402
 from bot.main import Bot  # noqa: E402
 from bot.state import StateStore  # noqa: E402
 
@@ -204,6 +204,68 @@ class BotTests(unittest.TestCase):
         # 不应通过 thinking 对象或 reasoning.effort=low/medium 请求思考内容
         self.assertNotIn("thinking", payload)
         self.assertNotEqual(payload["reasoning"].get("effort"), "low")
+
+    def test_smalltalk_detection(self) -> None:
+        for t in ["你好", "您好！", "在吗？", "谢谢", "谢谢你", "早上好", "晚安", "再见", "哈哈", "你是谁", "你能做什么", "hello", "thanks!", "good morning"]:
+            self.assertTrue(looks_like_smalltalk(t), t)
+        for t in ["怎么导出 PDF？", "快捷键是什么", "AI 自动生成支持 macOS 吗", "导出文件在哪里"]:
+            self.assertFalse(looks_like_smalltalk(t), t)
+
+    def test_smalltalk_fallback_reply(self) -> None:
+        self.assertIn("不客气", fallback_smalltalk_reply("谢谢", "zh") or "")
+        self.assertIn("你好", fallback_smalltalk_reply("你好", "zh") or "")
+        self.assertNotIn("文档中暂未找到", fallback_smalltalk_reply("谢谢", "zh") or "")
+
+    def test_route_smalltalk_without_llm_gets_friendly_reply(self) -> None:
+        ctx = {"kind": "group", "target": "G1", "msg_id": "m-hello", "user_id": "U6", "group": "G1"}
+
+        async def run():
+            await self.bot._route(ctx, "你好")
+            await self.bot._route(ctx, "谢谢")
+
+        asyncio.run(run())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 2)
+        self.assertIn("你好", sent[0][1])
+        self.assertIn("不客气", sent[1][1])
+
+    def test_llm_answer_question_without_context_uses_chat_prompt(self) -> None:
+        captured = {}
+        client = LLMClient("k", "https://example.test/v1", "deepseek-v4.1-flash-1214")
+
+        async def fake_respond(instructions, user_input, temperature=0.2, max_output_tokens=1200):
+            captured["instructions"] = instructions
+            captured["user_input"] = user_input
+            return "你好！有什么可以帮你？"
+
+        client._respond = fake_respond  # type: ignore[method-assign]
+
+        async def run():
+            return await client.answer_question("你好", "", "zh")
+
+        ans = asyncio.run(run())
+        self.assertIn("寒暄", captured["instructions"])
+        self.assertIn("不要猜测或编造", captured["instructions"])
+        self.assertEqual(captured["user_input"], "你好")
+        self.assertIn("你好", ans)
+
+    def test_llm_answer_question_with_context_uses_docs_prompt(self) -> None:
+        captured = {}
+        client = LLMClient("k", "https://example.test/v1", "deepseek-v4.1-flash-1214")
+
+        async def fake_respond(instructions, user_input, temperature=0.2, max_output_tokens=1200):
+            captured["instructions"] = instructions
+            captured["user_input"] = user_input
+            return "根据文档……"
+
+        client._respond = fake_respond  # type: ignore[method-assign]
+
+        async def run():
+            return await client.answer_question("怎么导出 PDF", "[1] 导出 / PDF\n支持导出 PDF", "zh")
+
+        asyncio.run(run())
+        self.assertIn("只依据下面提供的 StepLens 产品文档片段", captured["instructions"])
+        self.assertIn("文档片段", captured["user_input"])
 
     def test_parse_issue_json_and_fallback(self) -> None:
         data = parse_issue_json('```json\n{"title": "导出失败", "body": "details", "labels": ["bug", "from-qq"]}\n```')

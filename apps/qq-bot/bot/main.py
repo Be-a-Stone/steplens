@@ -18,7 +18,7 @@ from aiohttp import web
 from .config import Settings, load_settings
 from .github import GitHubClient, GitHubError
 from .kb import KnowledgeBase, load_local_bundle, refresh_from_network
-from .llm import LLMClient, LLMError, fallback_structure_issue
+from .llm import LLMClient, LLMError, fallback_smalltalk_reply, fallback_structure_issue, looks_like_smalltalk
 from .logging_setup import setup_logging
 from .qq import INTENT_GROUP_AND_C2C_EVENT, QQClient, QQError, gateway_session
 from .state import StateStore
@@ -267,15 +267,19 @@ class Bot:
 
     async def _answer_question(self, ctx: dict[str, Any], question: str) -> None:
         lang = self._detect_lang(question)
-        context = self.kb.context_for(question, lang=lang, top_k=4)
+        smalltalk = looks_like_smalltalk(question)
+        context = "" if smalltalk else self.kb.context_for(question, lang=lang, top_k=4)
         answer = ""
-        if self.llm.enabled and context:
+        if self.llm.enabled:
             try:
+                # 产品问题携带知识库上下文；寒暄闲聊不携带文档片段，交由模型自然简短回应。
                 answer = await self.llm.answer_question(question, context, lang)
             except LLMError as exc:
-                log.warning("LLM answer failed, using KB fallback: %s", exc)
+                log.warning("LLM answer failed, using fallback: %s", exc)
         if not answer:
-            answer = self.kb.fallback_answer(question, lang) or ""
+            answer = fallback_smalltalk_reply(question, lang) if smalltalk else None
+            if not answer:
+                answer = self.kb.fallback_answer(question, lang) or ""
         if not answer:
             if lang == "en":
                 answer = (
