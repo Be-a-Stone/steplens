@@ -14,6 +14,7 @@ export const REPO = process.env.STEPLENS_REPO || "Be-a-Stone/steplens";
 function stageLabel(version) {
   if (version.startsWith("0.")) return "测试版";
   if (version.includes("-preview.")) return "预览版";
+  if (version.includes("-beta.")) return "Beta 版";
   return "正式版";
 }
 
@@ -42,11 +43,13 @@ export function buildReleaseNotes(version, repo = REPO) {
   const apk = `StepLens_${version}_android.apk`;
 
   const summary =
-    stage === "预览版"
-      ? "本次为预览版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，新增功能与修复见下方「What's new」。"
-      : stage === "测试版"
-        ? "本次为测试版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。"
-        : "本次为正式版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。";
+    stage === "Beta 版"
+      ? "本次为 Beta 版发布，包含 Windows x64、macOS 通用二进制与 Android 端产物；Windows 与 Android 安装包将陆续补充上传，详见下方「What's new」。"
+      : stage === "预览版"
+        ? "本次为预览版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，新增功能与修复见下方「What's new」。"
+        : stage === "测试版"
+          ? "本次为测试版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。"
+          : "本次为正式版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。";
 
   const body = [
     `## StepLens ${tag}（${stage}）`,
@@ -67,6 +70,9 @@ export function buildReleaseNotes(version, repo = REPO) {
     "- Windows 用户建议优先下载 `x64-setup.exe` 安装包；需要免安装或绿色携带时使用 `x64-portable.exe`。",
     "- macOS 用户下载 `universal.dmg` 即可，同时支持 Apple Silicon 与 Intel；产物使用本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许。",
     "- Android 端当前为预览版，支持文档浏览与编辑、导出演示、权限设置与首次启动引导；屏幕录制与原生导出将在后续版本接入。",
+    stage === "Beta 版"
+      ? "- 本 Release 为 Beta 版本，Windows 与 Android 安装包将在构建完成后补充上传到本页面；macOS 通用 DMG 可先行下载。"
+      : "- Windows 与 Android 安装包会随版本发布陆续补充到本 Release。",
     "",
     "## What's new",
     "",

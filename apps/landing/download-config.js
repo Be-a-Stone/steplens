@@ -10,7 +10,7 @@
 // 3. 修改后刷新本地预览，确认无误再同步到阿里云官网。
 
 (function () {
-  var version = "1.0.0-preview.19";
+  var version = "1.0.0-beta.1";
   var githubReleaseBase = "https://github.com/Be-a-Stone/steplens/releases/download/v" + version + "/";
 
   window.STEPLENS_DOWNLOAD_CONFIG = {

@@ -18,7 +18,10 @@ if [ "${STEPLENS_NO_BUMP:-0}" = "1" ]; then
   VERSION="$(bash "$ROOT/scripts/version.sh" show)"
 else
   CUR="$(bash "$ROOT/scripts/version.sh" show)"
-  if printf '%s' "$CUR" | grep -q -- '-preview\.'; then
+  if printf '%s' "$CUR" | grep -q -- '-beta\.'; then
+    echo "[1/5] Beta 编号 +1（bump beta）"
+    bash "$ROOT/scripts/version.sh" bump beta >/dev/null
+  elif printf '%s' "$CUR" | grep -q -- '-preview\.'; then
     echo "[1/5] 预览版编号 +1（bump preview）"
     bash "$ROOT/scripts/version.sh" bump preview >/dev/null
   else
