@@ -7,7 +7,44 @@ type Props = {
   ariaLabel?: string;
 };
 
-const META_LABEL = /Mac/i.test(navigator.platform) ? "Cmd" : "Win";
+const IS_MAC =
+  typeof navigator !== "undefined" &&
+  (/Mac/i.test(navigator.platform || "") || /Macintosh|Mac OS X/i.test(navigator.userAgent || ""));
+
+/// macOS 习惯的符号表示。
+const MAC_SYMBOLS: Record<string, string> = {
+  Command: "⌘",
+  Super: "⌘",
+  Cmd: "⌘",
+  Option: "⌥",
+  Alt: "⌥",
+  Control: "⌃",
+  Ctrl: "⌃",
+  Shift: "⇧",
+};
+
+export function isMacPlatform(): boolean {
+  return IS_MAC;
+}
+
+/// 将内部快捷键值格式化为当前平台的习惯显示：macOS 使用 ⌘⌥⌃⇧ 符号，其它平台保留 Ctrl+Shift 形式。
+export function prettyHotkey(value: string): string {
+  const tokens = value.split("+").map((t) => t.trim()).filter(Boolean);
+  if (!tokens.length) return "";
+  if (IS_MAC) {
+    return tokens
+      .map((t) => MAC_SYMBOLS[t] ?? t)
+      .join("");
+  }
+  return tokens
+    .map((t) => (t === "Super" ? "Win" : t))
+    .join("+");
+}
+
+/// 平台习惯的修饰键说明文案。
+export function modifierHintText(): string {
+  return IS_MAC ? "⌘ Command / ⌥ Option / ⌃ Control / ⇧ Shift" : "Ctrl / Alt / Shift / Win";
+}
 
 const MODIFIER_CODES = new Set([
   "ControlLeft",
@@ -115,18 +152,16 @@ function isModifierKey(e: KeyboardEvent): boolean {
 
 function activeModifiers(e: KeyboardEvent): string[] {
   const mods: string[] = [];
-  if (e.ctrlKey) mods.push("Ctrl");
+  if (e.ctrlKey) mods.push(IS_MAC ? "Control" : "Ctrl");
   if (e.shiftKey) mods.push("Shift");
-  if (e.altKey) mods.push("Alt");
-  if (e.metaKey) mods.push("Super");
+  if (e.altKey) mods.push(IS_MAC ? "Option" : "Alt");
+  if (e.metaKey) mods.push(IS_MAC ? "Command" : "Super");
+  // macOS 按习惯把修饰键顺序固定为 ⌘ Command、⌥ Option、⌃ Control、⇧ Shift。
+  if (IS_MAC) {
+    const displayOrder = ["Command", "Option", "Control", "Shift"];
+    mods.sort((a, b) => displayOrder.indexOf(a) - displayOrder.indexOf(b));
+  }
   return mods;
-}
-
-function prettyHotkey(value: string): string {
-  return value
-    .split("+")
-    .map((t) => (t === "Super" ? META_LABEL : t))
-    .join("+");
 }
 
 /// 全局快捷键录制框：点击进入监听，按下组合键后写回；Esc 或失焦取消。
@@ -151,11 +186,12 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
 
       if (isModifierKey(e)) {
         const mods = activeModifiers(e);
-        setHint(
-          mods.length
-            ? `${mods.map((m) => (m === "Super" ? META_LABEL : m)).join("+")}+…`
-            : "请按下快捷键组合…",
-        );
+        if (!mods.length) {
+          setHint("请按下快捷键组合…");
+          return;
+        }
+        const joined = IS_MAC ? mods.map((m) => MAC_SYMBOLS[m] ?? m).join("") : mods.join("+");
+        setHint(`${joined}${IS_MAC ? "" : "+"}…`);
         return;
       }
       if (
@@ -173,7 +209,11 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
       if (!token) return;
       const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(token);
       if (mods.length === 0 && !isFunctionKey) {
-        setHint("需包含 Ctrl / Alt / Shift / Win 中的至少一个修饰键");
+        setHint(
+          IS_MAC
+            ? "需包含 ⌘ Command / ⌥ Option / ⌃ Control / ⇧ Shift 中的至少一个修饰键"
+            : "需包含 Ctrl / Alt / Shift / Win 中的至少一个修饰键",
+        );
         return;
       }
       onChangeRef.current([...mods, token].join("+"));

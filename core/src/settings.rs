@@ -204,6 +204,40 @@ impl Default for HotkeySettings {
     }
 }
 
+impl HotkeySettings {
+    /// macOS 默认快捷键：使用 Command（⌘）+ Shift（⇧）+ 功能键，符合 macOS 习惯。
+    pub fn macos_defaults() -> Self {
+        HotkeySettings {
+            start: "Command+Shift+F9".into(),
+            stop: "Command+Shift+F10".into(),
+            new_doc: "Command+Shift+F8".into(),
+            new_ai: "Command+Shift+F7".into(),
+            toggle_window: "Command+Shift+F11".into(),
+            annotate: "Command+Shift+F6".into(),
+        }
+    }
+
+    /// 兼容旧版 macOS 配置：逐项将仍为旧默认值（Ctrl+Shift+F*）的字段迁移为 macOS 默认值，
+    /// 用户自定义过的快捷键保持不变。Windows 端不调用此方法。
+    pub fn migrate_legacy_macos_defaults(&mut self) {
+        let legacy = HotkeySettings::default();
+        let mac = HotkeySettings::macos_defaults();
+        let pairs: [(&mut String, &str, &str); 6] = [
+            (&mut self.start, &legacy.start, &mac.start),
+            (&mut self.stop, &legacy.stop, &mac.stop),
+            (&mut self.new_doc, &legacy.new_doc, &mac.new_doc),
+            (&mut self.new_ai, &legacy.new_ai, &mac.new_ai),
+            (&mut self.toggle_window, &legacy.toggle_window, &mac.toggle_window),
+            (&mut self.annotate, &legacy.annotate, &mac.annotate),
+        ];
+        for (field, old, new) in pairs {
+            if field.eq_ignore_ascii_case(old) {
+                *field = new.to_string();
+            }
+        }
+    }
+}
+
 /// 代理模式：不使用代理（直连）/ 使用系统代理 / 手动代理 / 自动配置脚本（PAC）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -315,6 +349,8 @@ pub struct Settings {
     pub overlay: OverlaySettings,
     /// 网络代理配置；旧 settings.json 缺失时默认直连。
     pub network: NetworkSettings,
+    /// 「AI 自动生成处于测试阶段」提示是否已选择「下次不提示」；旧配置缺失默认 false。
+    pub ai_auto_test_dismissed: bool,
 }
 
 impl Default for Settings {
@@ -330,6 +366,7 @@ impl Default for Settings {
             last_seen_version: String::new(),
             overlay: OverlaySettings::default(),
             network: NetworkSettings::default(),
+            ai_auto_test_dismissed: false,
         }
     }
 }
@@ -539,6 +576,51 @@ mod tests {
         assert_eq!(back.hotkeys.new_ai, d.new_ai);
         assert_eq!(back.hotkeys.toggle_window, d.toggle_window);
         assert_eq!(back.hotkeys.annotate, d.annotate);
+    }
+
+    #[test]
+    fn ai_auto_test_dismissed_defaults_false_and_roundtrips() {
+        let s = Settings::default();
+        assert!(!s.ai_auto_test_dismissed);
+        let legacy: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert!(!legacy.ai_auto_test_dismissed);
+        let mut custom = Settings::default();
+        custom.ai_auto_test_dismissed = true;
+        let json = serde_json::to_string(&custom).unwrap();
+        assert!(json.contains("\"aiAutoTestDismissed\":true"));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(back.ai_auto_test_dismissed);
+    }
+
+    #[test]
+    fn macos_default_hotkeys_and_legacy_migration() {
+        let mac = HotkeySettings::macos_defaults();
+        assert_eq!(mac.start, "Command+Shift+F9");
+        assert_eq!(mac.stop, "Command+Shift+F10");
+        assert_eq!(mac.new_doc, "Command+Shift+F8");
+        assert_eq!(mac.new_ai, "Command+Shift+F7");
+        assert_eq!(mac.toggle_window, "Command+Shift+F11");
+        assert_eq!(mac.annotate, "Command+Shift+F6");
+        // 默认值互不冲突。
+        let mut set = std::collections::HashSet::new();
+        for v in [&mac.start, &mac.stop, &mac.new_doc, &mac.new_ai, &mac.toggle_window, &mac.annotate] {
+            assert!(set.insert(v.to_lowercase()), "macOS 默认快捷键冲突：{v}");
+        }
+        // 旧版默认 Ctrl+Shift+F* 迁移为 Command+Shift+F*，自定义值保留。
+        let mut legacy = HotkeySettings::default();
+        legacy.start = "Command+Option+R".into();
+        legacy.migrate_legacy_macos_defaults();
+        assert_eq!(legacy.start, "Command+Option+R");
+        assert_eq!(legacy.stop, "Command+Shift+F10");
+        assert_eq!(legacy.annotate, "Command+Shift+F6");
+        // 已迁移的配置再次迁移保持不变。
+        let snapshot = serde_json::to_string(&legacy).unwrap();
+        legacy.migrate_legacy_macos_defaults();
+        assert_eq!(serde_json::to_string(&legacy).unwrap(), snapshot);
+        // Windows 默认值保持不变。
+        let win = HotkeySettings::default();
+        assert_eq!(win.start, "Ctrl+Shift+F9");
+        assert_eq!(win.annotate, "Ctrl+Shift+F6");
     }
 
     #[test]

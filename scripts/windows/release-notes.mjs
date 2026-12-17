@@ -46,7 +46,7 @@ export function buildReleaseNotes(version, repo = REPO) {
     stage === "预览版"
       ? "本次为预览版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，新增功能与修复见下方「What's new」。"
       : stage === "Beta 版"
-        ? "本次为 Beta 版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。"
+        ? "本次为 Beta 版发布，包含 Windows x64、macOS 通用二进制与 Android 端产物，更新内容见下方「What's new」。"
         : stage === "测试版"
           ? "本次为测试版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。"
           : "本次为正式版发布，包含桌面端（Windows x64、macOS 通用二进制）与 Android 端产物，更新内容见下方「What's new」。";
@@ -70,6 +70,9 @@ export function buildReleaseNotes(version, repo = REPO) {
     "- Windows 用户建议优先下载 `x64-setup.exe` 安装包；需要免安装或绿色携带时使用 `x64-portable.exe`。",
     "- macOS 用户下载 `universal.dmg` 即可，同时支持 Apple Silicon 与 Intel；产物使用本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许。",
     "- Android 端（Android 7.0+）支持无障碍 + MediaProjection 屏幕录制与截图步骤生成、文档浏览编辑、快速发送、权限设置（无障碍 / Shizuku / Root / 悬浮窗）与首次启动引导；Shizuku 需先在设备上安装并启动服务后发起授权。",
+    stage === "Beta 版"
+      ? "- 本 Release 为 Beta 版本，包含 Windows 安装版/便携版、macOS 通用 DMG 与 Android APK 产物，均已提供下载。"
+      : "- Windows 与 Android 安装包会随版本发布陆续补充到本 Release。",
     "",
     "## What's new",
     "",

@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
 import { applyTheme } from "../theme";
-import HotkeyRecorder from "./HotkeyRecorder";
+import HotkeyRecorder, { isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon from "./Icon";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
 
@@ -35,13 +35,13 @@ const BROWSER_OPTIONS: [BrowserSolution, string][] = [
 
 type HotkeyKey = keyof Settings["hotkeys"];
 
-const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string }[] = [
-  { key: "start", label: "开始录制", placeholder: "Ctrl+Shift+F9" },
-  { key: "stop", label: "结束录制", placeholder: "Ctrl+Shift+F10" },
-  { key: "newDoc", label: "新建录制文档", placeholder: "Ctrl+Shift+F8" },
-  { key: "newAi", label: "新建 AI 文档", placeholder: "Ctrl+Shift+F7" },
-  { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11" },
-  { key: "annotate", label: "屏幕标注", placeholder: "Ctrl+Shift+F6" },
+const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string; placeholderMac: string }[] = [
+  { key: "start", label: "开始录制", placeholder: "Ctrl+Shift+F9", placeholderMac: "Command+Shift+F9" },
+  { key: "stop", label: "结束录制", placeholder: "Ctrl+Shift+F10", placeholderMac: "Command+Shift+F10" },
+  { key: "newDoc", label: "新建录制文档", placeholder: "Ctrl+Shift+F8", placeholderMac: "Command+Shift+F8" },
+  { key: "newAi", label: "新建 AI 文档", placeholder: "Ctrl+Shift+F7", placeholderMac: "Command+Shift+F7" },
+  { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11", placeholderMac: "Command+Shift+F11" },
+  { key: "annotate", label: "屏幕标注", placeholder: "Ctrl+Shift+F6", placeholderMac: "Command+Shift+F6" },
 ];
 
 function formatBytes(n: number): string {
@@ -405,12 +405,12 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     }
   };
 
-  const openAboutRepo = async () => {
+  const openRepository = async () => {
     try {
       await api.openExternal("https://github.com/Be-a-Stone/steplens");
-      toast("已在浏览器打开 GitHub 仓库");
+      toast("已在浏览器打开 GitHub 仓库，欢迎点个 Star");
     } catch (e) {
-      toast(`打开页面失败：${e}`);
+      toast(`打开仓库失败：${e}`);
     }
   };
 
@@ -1015,7 +1015,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           {updateResult?.hasUpdate && updateResult.downloadUrl && (
             <div className="version-update-box">
               <div>
-                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载并自动安装 Windows 安装包：
+                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载并自动安装{" "}
+                {isMacPlatform() ? "macOS 安装包（DMG）" : "Windows 安装包"}：
                 <code>{updateResult.downloadName}</code>
               </div>
               <div className="version-actions">
@@ -1090,6 +1091,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           {updateError && <p className="env-error">{updateError}</p>}
           <p className="settings-hint">
             安装版点击「检查更新」会访问 GitHub Releases 比较版本并自动展示 Release 更新说明；下载完成后会自动启动安装程序，覆盖更新当前安装版本并重新启动应用。便携版仅提供跳转 GitHub 最新 Release 页面的入口。
+            {isMacPlatform() &&
+              " macOS 安装版（.app）会下载通用 DMG，应用退出后自动挂载并将新版本替换到当前 .app 位置后重新打开；产物为本地自签名、未做 Apple 公证，首次启动若被系统拦截，需在「系统设置 → 隐私与安全性」中允许。"}
           </p>
         </section>
       );
@@ -1206,8 +1209,11 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             ))}
           </div>
           <p className="settings-hint">
-            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含 Ctrl / Alt / Shift /
-            Win 中的至少一个修饰键或为功能键。各快捷键不能使用相同组合，保存后立即生效。
+            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含{" "}
+            {modifierHintText()} 中的至少一个修饰键或为功能键。
+            {isMacPlatform()
+              ? "快捷键显示采用 macOS 习惯（⌘ Command、⌥ Option、⌃ Control、⇧ Shift），保存后立即生效。"
+              : "各快捷键不能使用相同组合，保存后立即生效。"}
           </p>
           <div className="hotkey-behavior">
             <p><b>开始录制</b>：在编辑器中对当前文档开始录制；未打开文档时提示先新建或打开文档。</p>
@@ -1223,43 +1229,39 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
 
     case "about":
       section = (
-        <section className="settings-sec about-sec">
+        <section className="settings-sec">
           <div className="settings-sec-head">
             <Icon name="info" size={15} />
-            <h4>关于 StepLens</h4>
+            <h4>关于</h4>
           </div>
-          <div className="version-card about-version-card">
+          <div className="version-card">
             <div className="version-row">
               <span>当前版本</span>
               <code>{currentVersion ? `v${currentVersion}` : "读取中…"}</code>
             </div>
             <div className="version-row">
-              <span>运行形态</span>
-              <span className={`version-edition ${edition ?? ""}`}>
-                {edition === "installer" ? "安装版" : edition === "portable" ? "便携版" : "检测中…"}
-              </span>
-            </div>
-            <div className="version-row">
-              <span>开源仓库</span>
-              <code>Be-a-Stone/steplens</code>
+              <span>项目</span>
+              <span className="about-repo-name">StepLens</span>
             </div>
           </div>
           <div className="about-star-card">
-            <span className="about-star-icon">
-              <Icon name="star" size={22} />
-            </span>
-            <div className="about-star-copy">
-              <h5>项目制作不易，顺手点个 Star</h5>
-              <p>如果 StepLens 对你有帮助，欢迎到 GitHub 给项目点个 Star，这是对持续更新最大的支持。</p>
+            <div className="about-star-main">
+              <span className="about-star-icon">
+                <Icon name="star" size={20} />
+              </span>
+              <div>
+                <b>项目制作不易，请点个 Star</b>
+                <p>如果 StepLens 对你有帮助，欢迎到 GitHub 仓库点亮 Star，支持项目持续更新。</p>
+              </div>
             </div>
-            <button className="btn primary with-icon about-star-btn" onClick={openAboutRepo}>
-              <Icon name="star" size={15} />
-              去 GitHub 点 Star
+            <button type="button" className="btn primary with-icon about-star-btn" onClick={openRepository}>
+              <Icon name="star" size={14} />
+              前往 GitHub 点 Star
             </button>
+            <p className="about-repo-link">
+              仓库：<code>Be-a-Stone/steplens</code>
+            </p>
           </div>
-          <p className="settings-hint">
-            StepLens 是一款纯本地操作的分步文档工具：记录操作、自动圈选控件并生成图文说明，可导出 HTML / Markdown / Word / PDF。感谢你的使用与支持。
-          </p>
         </section>
       );
       break;
@@ -1284,22 +1286,16 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             {section}
           </div>
 
-          <footer className="modal-foot settings-foot">
-            {category === "about" ? (
-              <button className="btn primary" onClick={onClose}>
-                关闭
+          {category !== "about" && (
+            <footer className="modal-foot settings-foot">
+              <button className="btn ghost" onClick={onClose} disabled={busy}>
+                取消
               </button>
-            ) : (
-              <>
-                <button className="btn ghost" onClick={onClose} disabled={busy}>
-                  取消
-                </button>
-                <button className="btn primary" onClick={save} disabled={busy}>
-                  {busy ? "保存中…" : "保存设置"}
-                </button>
-              </>
-            )}
-          </footer>
+              <button className="btn primary" onClick={save} disabled={busy}>
+                {busy ? "保存中…" : "保存设置"}
+              </button>
+            </footer>
+          )}
         </div>
       </div>
 

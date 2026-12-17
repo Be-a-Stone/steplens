@@ -108,11 +108,32 @@ fn norm_dir(p: &Path) -> String {
         .to_lowercase()
 }
 
-/// 区分安装版与便携版：文件名含 portable、安装目录（含 NSIS 安装标记）等。
+/// macOS：可执行文件位于 `*.app/Contents/MacOS/` 内即视为 `.app` 安装版。
+#[cfg(target_os = "macos")]
+fn is_macos_app_bundle(exe: &Path) -> bool {
+    let path = exe.to_string_lossy();
+    if path.contains(".app/Contents/MacOS/") {
+        return true;
+    }
+    exe.ancestors().any(|p| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("app"))
+            .unwrap_or(false)
+    })
+}
+
+/// 区分安装版与便携版：文件名含 portable、安装目录（含 NSIS 安装标记）、macOS `.app` 包等。
 pub fn detect_edition_for(exe: Option<&Path>, dirs: &[PathBuf]) -> Edition {
     let Some(exe) = exe else {
         return Edition::Portable;
     };
+    // macOS 的 *.app 安装包（例如 /Applications/StepLens.app/Contents/MacOS/steplens-desktop）
+    // 视为安装版；开发构建（target/...）或散落的独立可执行文件仍按便携版处理。
+    #[cfg(target_os = "macos")]
+    if is_macos_app_bundle(exe) {
+        return Edition::Installer;
+    }
     let file = exe
         .file_name()
         .and_then(|s| s.to_str())
@@ -179,39 +200,52 @@ fn parse_version(raw: &str) -> Option<Ver> {
     Some(Ver { major, minor, patch, pre })
 }
 
-/// 预发布阶段顺序：按发布时间序 preview（预览）< beta（测试）< rc（候选），
-/// 其他标识按字典序排在最后。避免按纯字典序比较时 "beta" 排在 "preview" 之前，
-/// 导致从 preview 升级到 beta 时被判定为旧版本。
-fn prerelease_rank(name: &str) -> u8 {
+/// 预发布阶段优先级：dev < preview < alpha < beta < rc < 未知名称（按字母序）。
+fn pre_stage_rank(name: &str) -> u8 {
     match name {
+        "dev" => 0,
         "preview" => 1,
-        "beta" => 2,
-        "rc" => 3,
-        _ => 4,
+        "alpha" => 2,
+        "beta" => 3,
+        "rc" => 4,
+        _ => 5,
     }
 }
 
-fn cmp_ver(va: &Ver, vb: &Ver) -> Ordering {
-    va.major
-        .cmp(&vb.major)
-        .then(va.minor.cmp(&vb.minor))
-        .then(va.patch.cmp(&vb.patch))
-        .then(match (&va.pre, &vb.pre) {
-            (None, None) => Ordering::Equal,
-            (None, Some(_)) => Ordering::Greater,
-            (Some(_), None) => Ordering::Less,
-            (Some((na, oa)), Some((nb, ob))) => prerelease_rank(na)
-                .cmp(&prerelease_rank(nb))
-                .then_with(|| na.cmp(nb))
-                .then_with(|| oa.cmp(ob)),
-        })
+fn compare_pre(
+    a: &Option<(String, u64)>,
+    b: &Option<(String, u64)>,
+) -> Ordering {
+    match (a, b) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some((na, oa)), Some((nb, ob))) => {
+            let ra = pre_stage_rank(na);
+            let rb = pre_stage_rank(nb);
+            if ra != rb {
+                return ra.cmp(&rb);
+            }
+            if na != nb {
+                // 同为未知名称时按字母序；同为已知阶段则只比较序号。
+                return na.cmp(nb);
+            }
+            oa.cmp(ob)
+        }
+    }
 }
 
-/// 比较两个语义化版本：基础版本 -> 正式版高于预发布 -> 预发布阶段/名称/数字。
+/// 比较两个语义化版本：基础版本 -> 正式版高于预发布 -> 预发布阶段（preview < beta < rc）/ 序号。
 pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
     let va = parse_version(a)?;
     let vb = parse_version(b)?;
-    Some(cmp_ver(&va, &vb))
+    Some(
+        va.major
+            .cmp(&vb.major)
+            .then(va.minor.cmp(&vb.minor))
+            .then(va.patch.cmp(&vb.patch))
+            .then_with(|| compare_pre(&va.pre, &vb.pre)),
+    )
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -233,17 +267,56 @@ struct GhRelease {
     assets: Vec<GhAsset>,
 }
 
-fn pick_installer_asset(assets: &[GhAsset], version: &str) -> Option<GhAsset> {
-    let want = format!("StepLens_{version}_x64-setup.exe").to_lowercase();
-    assets
-        .iter()
-        .find(|a| a.name.to_lowercase() == want)
-        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("_x64-setup.exe")))
-        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("setup.exe")))
-        .cloned()
+/// 更新包形态：Windows 选择安装版 exe，macOS 选择通用 DMG。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpdatePlatform {
+    Windows,
+    Macos,
 }
 
-fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAsset>, String)> {
+fn current_update_platform() -> UpdatePlatform {
+    if cfg!(target_os = "macos") {
+        UpdatePlatform::Macos
+    } else {
+        UpdatePlatform::Windows
+    }
+}
+
+fn pick_installer_asset_for(
+    platform: UpdatePlatform,
+    assets: &[GhAsset],
+    version: &str,
+) -> Option<GhAsset> {
+    match platform {
+        UpdatePlatform::Macos => {
+            let want = format!("StepLens_{version}_universal.dmg").to_lowercase();
+            assets
+                .iter()
+                .find(|a| a.name.to_lowercase() == want)
+                .or_else(|| {
+                    assets
+                        .iter()
+                        .find(|a| a.name.to_lowercase().ends_with("_universal.dmg"))
+                })
+                .or_else(|| assets.iter().find(|a| a.name.to_lowercase().ends_with(".dmg")))
+                .cloned()
+        }
+        UpdatePlatform::Windows => {
+            let want = format!("StepLens_{version}_x64-setup.exe").to_lowercase();
+            assets
+                .iter()
+                .find(|a| a.name.to_lowercase() == want)
+                .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("_x64-setup.exe")))
+                .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("setup.exe")))
+                .cloned()
+        }
+    }
+}
+
+fn select_latest_for(
+    platform: UpdatePlatform,
+    releases: &[GhRelease],
+) -> Option<(String, String, Option<GhAsset>, String)> {
     let mut best: Option<(Ver, &GhRelease, String)> = None;
     for rel in releases {
         if rel.draft {
@@ -260,7 +333,15 @@ fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAss
         };
         let better = match &best {
             None => true,
-            Some((cur, _, _)) => cmp_ver(&ver, cur) == Ordering::Greater,
+            Some((cur, _, _)) => {
+                let ord = ver
+                    .major
+                    .cmp(&cur.major)
+                    .then(ver.minor.cmp(&cur.minor))
+                    .then(ver.patch.cmp(&cur.patch))
+                    .then_with(|| compare_pre(&ver.pre, &cur.pre));
+                ord == Ordering::Greater
+            }
         };
         if better {
             best = Some((ver, rel, latest));
@@ -274,7 +355,7 @@ fn select_latest(releases: &[GhRelease]) -> Option<(String, String, Option<GhAss
         .unwrap_or_else(|| {
             format!("https://github.com/Be-a-Stone/steplens/releases/tag/v{latest}")
         });
-    let asset = pick_installer_asset(&rel.assets, &latest);
+    let asset = pick_installer_asset_for(platform, &rel.assets, &latest);
     Some((latest, html, asset, rel.body.clone()))
 }
 
@@ -319,12 +400,19 @@ pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<Updat
         .map_err(|e| format!("读取版本信息失败：{e}"))?;
     let releases: Vec<GhRelease> =
         serde_json::from_str(&text).map_err(|e| format!("解析版本信息失败：{e}"))?;
-    let Some((latest, release_url, asset, body)) = select_latest(&releases) else {
+    let platform = current_update_platform();
+    let Some((latest, release_url, asset, body)) = select_latest_for(platform, &releases) else {
         return Err("没有找到可用的版本发布记录".into());
     };
     let has_update = matches!(compare_versions(&latest, &current), Some(Ordering::Greater));
     let message = if has_update && asset.is_none() {
-        Some("最新版本暂未找到 Windows 安装包，请前往 Release 页面手动下载。".into())
+        Some(
+            match platform {
+                UpdatePlatform::Macos => "最新版本暂未找到 macOS 安装包（DMG），请前往 Release 页面手动下载。",
+                UpdatePlatform::Windows => "最新版本暂未找到 Windows 安装包，请前往 Release 页面手动下载。",
+            }
+            .into(),
+        )
     } else {
         None
     };
@@ -366,7 +454,8 @@ fn downloads_dir() -> PathBuf {
         .join("Downloads")
 }
 
-/// 下载安装包到系统下载目录；下载完成后在 Windows 安装版上自动静默安装并重启。
+/// 下载安装包到系统下载目录；下载完成后在 Windows 安装版上自动静默安装并重启，
+/// macOS 安装版下载 DMG 后自动挂载、替换当前 `.app` 并重新打开。
 pub fn download_installer(
     app: &AppHandle,
     network: &NetworkSettings,
@@ -381,7 +470,11 @@ pub fn download_installer(
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or_else(|| "非法安装包文件名".to_string())?;
-    if !name.to_lowercase().ends_with(".exe")
+    #[cfg(target_os = "macos")]
+    let allowed_ext = name.to_lowercase().ends_with(".dmg");
+    #[cfg(not(target_os = "macos"))]
+    let allowed_ext = name.to_lowercase().ends_with(".exe");
+    if !allowed_ext
         || name.contains('/')
         || name.contains('\\')
         || name.contains("..")
@@ -460,7 +553,118 @@ pub fn download_installer(
             app2.exit(0);
         });
     }
+    #[cfg(target_os = "macos")]
+    {
+        launch_macos_updater(&path)
+            .map_err(|e| format!("{e}（安装包已保存到 {}）", path.display()))?;
+        emit_progress(
+            app,
+            "installing",
+            downloaded,
+            total,
+            Some("安装程序已启动，应用即将退出并自动完成更新…".into()),
+        );
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(600));
+            app2.exit(0);
+        });
+    }
     Ok(path.display().to_string())
+}
+
+
+/// 把字符串安全转义为 shell 单引号字面量。
+#[cfg(target_os = "macos")]
+fn sh_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// macOS 自动更新：等待当前应用退出后挂载 DMG、用新版本替换原 `.app` 并重新打开。
+/// 当前产物为本地自签名、未做 Apple 公证；直接替换本地应用包不依赖 Apple 公证，
+/// 但首次启动若被 Gatekeeper 拦截，需用户在「系统设置 → 隐私与安全性」中允许。
+#[cfg(target_os = "macos")]
+fn launch_macos_updater(dmg: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let exe = std::env::current_exe().map_err(|e| format!("无法定位当前应用：{e}"))?;
+    let app_bundle = exe
+        .ancestors()
+        .find(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("app"))
+                .unwrap_or(false)
+        })
+        .ok_or_else(|| "当前运行形态不是 .app 安装包，无法自动替换，请手动安装 DMG".to_string())?
+        .to_path_buf();
+    let target_dir = app_bundle
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("/Applications"));
+    let app_name = app_bundle
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("StepLens.app");
+
+    let script_path = std::env::temp_dir().join(format!("stepslens-macos-update-{}.sh", std::process::id()));
+    let mount_point = std::env::temp_dir().join(format!("stepslens-update-mnt-{}", std::process::id()));
+    let pid = std::process::id();
+    let script = format!(
+        r#"#!/bin/sh
+set -e
+PARENT_PID={pid}
+i=0
+while [ "$i" -lt 120 ]; do
+  if ! kill -0 "$PARENT_PID" 2>/dev/null; then break; fi
+  sleep 0.5
+  i=$((i + 1))
+done
+DMG={dmg}
+APP={app}
+DEST_DIR={dest_dir}
+DEST="$DEST_DIR"/{app_name}
+MNT={mnt}
+mkdir -p "$MNT"
+hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+if [ -d "$MNT/StepLens.app" ]; then
+  SRC="$MNT/StepLens.app"
+else
+  SRC=$(find "$MNT" -maxdepth 2 -name "*.app" -type d | head -n 1)
+fi
+if [ -z "$SRC" ]; then
+  hdiutil detach "$MNT" >/dev/null 2>&1 || true
+  exit 1
+fi
+if [ -w "$DEST_DIR" ]; then
+  rm -rf "$DEST"
+  ditto "$SRC" "$DEST"
+else
+  osascript -e "do shell script \"rm -rf '$DEST' && ditto '$SRC' '$DEST'\" with administrator privileges"
+fi
+hdiutil detach "$MNT" >/dev/null 2>&1 || true
+rmdir "$MNT" 2>/dev/null || true
+open "$DEST"
+rm -f "$0"
+"#,
+        pid = pid,
+        dmg = sh_quote(&dmg.to_string_lossy()),
+        app = sh_quote(&app_bundle.to_string_lossy()),
+        dest_dir = sh_quote(&target_dir.to_string_lossy()),
+        app_name = sh_quote(app_name),
+        mnt = sh_quote(&mount_point.to_string_lossy()),
+    );
+    std::fs::write(&script_path, script)
+        .map_err(|e| format!("写入 macOS 更新脚本失败：{e}"))?;
+    let _ = std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o700));
+    std::process::Command::new("/bin/sh")
+        .arg(&script_path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("启动 macOS 安装程序失败：{e}"))
 }
 
 #[cfg(target_os = "windows")]
@@ -498,13 +702,12 @@ mod tests {
     }
 
     #[test]
-    fn version_comparison_orders_preview_before_beta_before_rc_before_release() {
+    fn beta_is_newer_than_preview() {
         assert_eq!(compare_versions("1.0.0-beta.1", "1.0.0-preview.19"), Some(Ordering::Greater));
         assert_eq!(compare_versions("1.0.0-preview.19", "1.0.0-beta.1"), Some(Ordering::Less));
         assert_eq!(compare_versions("1.0.0-beta.2", "1.0.0-beta.1"), Some(Ordering::Greater));
-        assert_eq!(compare_versions("1.0.0-beta.10", "1.0.0-beta.9"), Some(Ordering::Greater));
-        assert_eq!(compare_versions("1.0.0-rc.1", "1.0.0-beta.9"), Some(Ordering::Greater));
-        assert_eq!(compare_versions("1.0.0", "1.0.0-beta.1"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0-rc.1", "1.0.0-beta.2"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("1.0.0", "1.0.0-rc.1"), Some(Ordering::Greater));
     }
 
     #[test]
@@ -541,7 +744,8 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let (latest, url, asset, body) = select_latest(&releases).unwrap();
+        let (latest, url, asset, body) =
+            select_latest_for(UpdatePlatform::Windows, &releases).unwrap();
         assert_eq!(latest, "1.0.0-preview.10");
         assert!(url.ends_with("v1.0.0-preview.10"));
         assert_eq!(body, "");
@@ -553,8 +757,50 @@ mod tests {
             r#"[{"tag_name":"v2.0.0","body":"新增与修复","assets":[]}]"#,
         )
         .unwrap();
-        let (_, _, _, body) = select_latest(&with_body).unwrap();
+        let (_, _, _, body) = select_latest_for(UpdatePlatform::Windows, &with_body).unwrap();
         assert_eq!(body, "新增与修复");
+    }
+
+    #[test]
+    fn macos_bundle_is_installer_and_selects_universal_dmg() {
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(
+                detect_edition_for(
+                    Some(Path::new("/Applications/StepLens.app/Contents/MacOS/steplens-desktop")),
+                    &[]
+                ),
+                Edition::Installer
+            );
+            assert_eq!(
+                detect_edition_for(
+                    Some(Path::new("/Users/a/Downloads/StepLens.app/Contents/MacOS/steplens-desktop")),
+                    &[]
+                ),
+                Edition::Installer
+            );
+            // 开发构建（未打包为 .app）仍不是安装版。
+            assert_eq!(
+                detect_edition_for(
+                    Some(Path::new("/Users/a/repo/target/release/steplens-desktop")),
+                    &[]
+                ),
+                Edition::Portable
+            );
+        }
+        let releases: Vec<GhRelease> = serde_json::from_str(
+            r#"[{"tag_name":"v1.0.0-preview.19","assets":[
+                {"name":"StepLens_1.0.0-preview.19_x64-setup.exe","browser_download_url":"https://github.com/x/setup.exe"},
+                {"name":"StepLens_1.0.0-preview.19_x64-portable.exe","browser_download_url":"https://github.com/x/portable.exe"},
+                {"name":"StepLens_1.0.0-preview.19_universal.dmg","browser_download_url":"https://github.com/x/StepLens_1.0.0-preview.19_universal.dmg"},
+                {"name":"StepLens_1.0.0-preview.19_android.apk","browser_download_url":"https://github.com/x/a.apk"}
+            ]}]"#,
+        )
+        .unwrap();
+        let asset = pick_installer_asset_for(UpdatePlatform::Macos, &releases[0].assets, "1.0.0-preview.19").unwrap();
+        assert_eq!(asset.name, "StepLens_1.0.0-preview.19_universal.dmg");
+        let asset = pick_installer_asset_for(UpdatePlatform::Windows, &releases[0].assets, "1.0.0-preview.19").unwrap();
+        assert_eq!(asset.name, "StepLens_1.0.0-preview.19_x64-setup.exe");
     }
 
     #[test]

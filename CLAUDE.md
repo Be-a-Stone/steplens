@@ -12,7 +12,7 @@
   - `apps/mobile/`：Capacitor Android Beta 前端（含无障碍/MediaProjection 录制与权限插件）。
   - `apps/landing/`：纯静态落地页（`index.html`、`styles.css`、`main.js`、`download-config.js`、`assets/`，无构建步骤）。
   - `scripts/`：版本、打包、发布、Android 签名构建脚本。
-- 版本阶段：`0.1.0`–`0.9.0` 为测试版；`1.0.0-preview.N` 为预览版（`bump preview`）；`1.0.0-beta.N` 为 Beta 版（`bump beta`，当前处于此阶段）；稳定后去掉预发布后缀发布正式版 `1.0.0`。
+- 版本阶段：`0.1.0`–`0.9.0` 为测试版；`1.0.0-preview.N` 为预览版（历史阶段，`bump preview`）；当前处于 **Beta 阶段**（`1.0.0-beta.N`，用 `bump beta` 递增）；稳定后去掉预发布后缀发布正式版 `1.0.0`。
 - 与用户沟通使用中文。
 
 ## 平台代码组织：按目录隔离
@@ -30,11 +30,11 @@
 
 ## 版本规范（SemVer + preview / beta 递增）
 
-- 遵循语义化版本：修复 → patch；向后兼容的新功能 → minor；破坏性变更 → major；预览期在 `1.0.0-preview.N` 上 `bump preview`，进入 Beta 阶段后用 `bump beta`（`1.0.0-preview.N -> 1.0.0-beta.1`，之后递增 Beta 序号）。在提交信息与 CHANGELOG 中写明本次 SemVer 归类及理由。
-- 预发布阶段顺序：`preview` < `beta` < `rc` < 正式版；`update.rs` 的版本比较按阶段排序，不按标识字典序。
+- 遵循语义化版本：修复 → patch；向后兼容的新功能 → minor；破坏性变更 → major；Beta 期在 `1.0.0-beta.N` 上 `bump beta`（历史预览期使用 `bump preview`）。在提交信息与 CHANGELOG 中写明本次 SemVer 归类及理由。
+- 预发布阶段顺序：`dev` < `preview` < `alpha` < `beta` < `rc` < 正式版；`update.rs` 的版本比较按阶段排序，不按标识字典序。
 - 版本号命令：
   - `bash scripts/version.sh show`
-  - `bash scripts/version.sh bump preview|beta`（或 `patch|minor|major|release|set <version>`）
+  - `bash scripts/version.sh bump beta`（或 `bump preview|patch|minor|major|release|set <version>`）
 - `scripts/version.sh` 会同步三处：根 `Cargo.toml`（`[workspace.package].version`）、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json`。
 - 还需要同步以下位置，保证版本一致：
   - `Cargo.lock`（`steplens-core` / `steplens-desktop` 两处 version，可由 `cargo check`/`cargo metadata` 触发更新或手动同步）。
@@ -63,7 +63,7 @@
 
 ### `npm run package:win`（`scripts/windows/package.sh`）做什么
 
-- 未设置 `STEPLENS_NO_BUMP=1` 时自动递增版本：预览版 `bump preview`，Beta 版 `bump beta`，否则 `bump patch`。
+- 未设置 `STEPLENS_NO_BUMP=1` 时自动递增版本：Beta 版 `bump beta`、预览版 `bump preview`，否则 `bump patch`。
 - 执行 `npx tauri build`（release + NSIS 安装包）。
 - 产物归档到 `~/Desktop/result/<版本>/`（Windows 即 `C:\Users\admin\Desktop\result\<版本>\`，可用 `STEPLENS_RESULT_DIR` 覆盖）：
   - `StepLens_<版本>_x64-setup.exe`（NSIS 安装包）

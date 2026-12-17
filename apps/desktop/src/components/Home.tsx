@@ -115,12 +115,85 @@ export default function Home({
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoPlanPreview, setAutoPlanPreview] = useState<AutoPlanPreview | null>(null);
   const autoModal = useModalClose(() => setAutoPlanPreview(null));
+  // 「AI 自动生成处于测试阶段」提示：5 秒内不可关闭，可选择「下次不提示」并持久化到设置。
+  const [aiTestNoticeOpen, setAiTestNoticeOpen] = useState(false);
+  const [aiTestLockLeft, setAiTestLockLeft] = useState(5);
+  const [aiTestDismissNext, setAiTestDismissNext] = useState(false);
+  const [aiTestDismissedPref, setAiTestDismissedPref] = useState(false);
+  const [aiTestPendingAutoText, setAiTestPendingAutoText] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getSettings()
+      .then((st) => {
+        if (!cancelled) setAiTestDismissedPref(!!st.aiAutoTestDismissed);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!aiTestNoticeOpen) return;
+    setAiTestLockLeft(5);
+    const timer = window.setInterval(() => {
+      setAiTestLockLeft((v) => {
+        if (v <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+        return v - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [aiTestNoticeOpen]);
+
+  const openAiTestNotice = () => {
+    setAiTestDismissNext(false);
+    setAiTestNoticeOpen(true);
+  };
+
+  const closeAiTestNotice = () => {
+    if (aiTestLockLeft > 0) return;
+    setAiTestNoticeOpen(false);
+    if (aiTestDismissNext && !aiTestDismissedPref) {
+      setAiTestDismissedPref(true);
+      api
+        .getSettings()
+        .then((st) => api.saveSettings({ ...st, aiAutoTestDismissed: true }))
+        .catch((e) => toast(`保存「下次不提示」失败：${e}`));
+    }
+    const pending = aiTestPendingAutoText;
+    setAiTestPendingAutoText(null);
+    if (pending !== null) {
+      void handleAutoNow(pending);
+    }
+  };
+
+  // 测试提示弹窗：5 秒锁定结束前拦截 Esc。
+  useEffect(() => {
+    if (!aiTestNoticeOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (aiTestLockLeft <= 0) closeAiTestNotice();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [aiTestNoticeOpen, aiTestLockLeft, aiTestDismissNext, aiTestDismissedPref]);
 
   // 全局快捷键触发：关闭设置并切换到请求的工作模式（新建 AI 文档快捷键）。
   useEffect(() => {
     if (!modeRequest) return;
     setShowSettings(false);
     setMode(modeRequest.mode);
+    if (modeRequest.mode === "auto" && !aiTestDismissedPref) {
+      openAiTestNotice();
+    }
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".home-main-scroll");
       if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
@@ -186,7 +259,8 @@ export default function Home({
   };
 
   // AI 自动生成：先用 LLM 生成计划，再由用户确认后执行。
-  const handleAuto = async (text: string) => {
+  // 首次使用（或未勾选「下次不提示」）时先弹出测试阶段提示，关闭后再继续规划。
+  const handleAutoNow = async (text: string) => {
     if (!text) {
       setAutoNotice("请先输入要生成的教程需求，例如「生成一个 Java 环境配置教程」。");
       return;
@@ -202,6 +276,19 @@ export default function Home({
     } finally {
       setAutoBusy(false);
     }
+  };
+
+  const handleAuto = async (text: string) => {
+    if (!text) {
+      setAutoNotice("请先输入要生成的教程需求，例如「生成一个 Java 环境配置教程」。");
+      return;
+    }
+    if (!aiTestDismissedPref) {
+      setAiTestPendingAutoText(text);
+      openAiTestNotice();
+      return;
+    }
+    await handleAutoNow(text);
   };
 
   const confirmAuto = async () => {
@@ -329,7 +416,10 @@ export default function Home({
                 role="tab"
                 aria-selected={mode === "auto"}
                 className={`mode-tab ${mode === "auto" ? "on" : ""}`}
-                onClick={() => setMode("auto")}
+                onClick={() => {
+                  setMode("auto");
+                  if (!aiTestDismissedPref) openAiTestNotice();
+                }}
               >
                 <span className="mode-tab-icon">
                   <Icon name="sparkles" size={16} />
@@ -511,6 +601,52 @@ export default function Home({
           </div>
         </main>
       </div>
+
+      {aiTestNoticeOpen && (
+        <div
+          className="modal-back"
+          role="presentation"
+          onClick={() => closeAiTestNotice()}
+        >
+          <div
+            className="modal ai-test-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="AI 自动生成测试阶段提示"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <span className="modal-icon ai-test-icon">
+                <Icon name="sparkles" size={18} />
+              </span>
+              <div>
+                <h3>AI 自动生成处于测试阶段</h3>
+                <p>
+                  AI 自动生成尚在测试阶段，操作规划与执行结果可能不稳定；执行期间请勿操作鼠标键盘，并在确认计划后再开始执行。
+                </p>
+              </div>
+            </div>
+            <div className="ai-test-foot">
+              <label className="ai-test-check">
+                <input
+                  type="checkbox"
+                  checked={aiTestDismissNext}
+                  onChange={(e) => setAiTestDismissNext(e.target.checked)}
+                />
+                <span>下次不提示</span>
+              </label>
+              <button
+                type="button"
+                className={`btn primary ai-test-close ${aiTestLockLeft > 0 ? "locked" : ""}`}
+                disabled={aiTestLockLeft > 0}
+                onClick={closeAiTestNotice}
+              >
+                {aiTestLockLeft > 0 ? `我知道了（${aiTestLockLeft}s）` : "我知道了"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {autoPlanPreview && (
         <div

@@ -5,15 +5,15 @@
 #   ./scripts/version.sh bump             # patch +1（默认）
 #   ./scripts/version.sh bump minor       # minor +1
 #   ./scripts/version.sh bump major       # major +1
+#   ./scripts/version.sh bump beta        # Beta 号 +1（1.0.0-beta.1 -> 1.0.0-beta.2）
 #   ./scripts/version.sh bump preview     # 预览号 +1（1.0.0-preview.1 -> 1.0.0-preview.2）
-#   ./scripts/version.sh bump beta        # 进入 / 递增 Beta（1.0.0-preview.N -> 1.0.0-beta.1，1.0.0-beta.1 -> 1.0.0-beta.2）
-#   ./scripts/version.sh bump release     # 去掉预发布后缀（1.0.0-preview.N / 1.0.0-beta.N -> 1.0.0）
+#   ./scripts/version.sh bump release     # 去掉预发布后缀（1.0.0-beta.N -> 1.0.0）
 #   ./scripts/version.sh set 1.0.0-beta.1  # 直接指定
 #
 # 版本阶段约定：
 #   - 测试版：0.x.y（0.1.0 – 0.9.0），功能探索与验证阶段。
-#   - 预览版：1.0.0-preview.N（语义化预发布版本）；预览期用 `bump preview` 递增。
-#   - Beta 版：1.0.0-beta.N；预览阶段结束后用 `bump beta` 进入并递增 Beta 序号。
+#   - 预览版：1.0.0-preview.N（历史阶段，保留兼容）。
+#   - Beta 版：1.0.0-beta.N（当前阶段）；使用 `bump beta` 递增。
 #   - 正式版：去掉预发布后缀后的 1.0.0 及以后。
 #
 # 打包时版本号会体现在安装包 / APK 文件名与 Release tag 中。
@@ -47,13 +47,6 @@ bump() {
   local major minor patch
   IFS='.' read -r major minor patch <<< "$base"
   case "$kind" in
-    preview)
-      if [[ "$pre" =~ ^preview\.([0-9]+)$ ]]; then
-        echo "$base-preview.$((BASH_REMATCH[1] + 1))"
-      else
-        echo "$base-preview.1"
-      fi
-      ;;
     beta)
       if [[ "$pre" =~ ^beta\.([0-9]+)$ ]]; then
         echo "$base-beta.$((BASH_REMATCH[1] + 1))"
@@ -64,6 +57,8 @@ bump() {
     pre*)
       if [[ "$pre" =~ ^preview\.([0-9]+)$ ]]; then
         echo "$base-preview.$((BASH_REMATCH[1] + 1))"
+      elif [[ "$pre" =~ ^beta\.([0-9]+)$ ]]; then
+        echo "$base-beta.$((BASH_REMATCH[1] + 1))"
       else
         echo "$base-preview.1"
       fi
@@ -76,7 +71,7 @@ bump() {
       ;;
     minor) echo "$major.$((minor + 1)).0" ;;
     major) echo "$((major + 1)).0.0" ;;
-    *) echo "未知类型：$kind（可选 patch|minor|major|preview|beta|release）" >&2; exit 1 ;;
+    *) echo "未知类型：$kind（可选 patch|minor|major|preview|release）" >&2; exit 1 ;;
   esac
 }
 
@@ -91,9 +86,9 @@ case "$cmd" in
     echo "$new"
     ;;
   set)
-    [ -n "${2:-}" ] || { echo "用法：$0 set <x.y.z[-preview.N|-beta.N]>" >&2; exit 1; }
+    [ -n "${2:-}" ] || { echo "用法：$0 set <x.y.z[-beta.N|preview.N]>" >&2; exit 1; }
     write_all "$2"
     echo "版本号设为 $2" 1>&2
     ;;
-  *) echo "用法：$0 [show|bump [patch|minor|major|preview|beta|release]|set <version>]" >&2; exit 1 ;;
+  *) echo "用法：$0 [show|bump [patch|minor|major|beta|preview|release]|set <version>]" >&2; exit 1 ;;
 esac

@@ -230,12 +230,12 @@ function paths(name: IconName): ReactNode {
       return (
         <>
           <circle cx="12" cy="12" r="9" />
-          <path d="M12 11v5M12 8h.01" />
+          <path d="M12 11v5M12 7.5h.01" />
         </>
       );
     case "star":
       return (
-        <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
+        <path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5 6.8 19.2l1-5.8L3.6 9.3l5.8-.8z" />
       );
     default:
       return null;

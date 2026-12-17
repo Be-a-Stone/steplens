@@ -29,7 +29,7 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
   { id: "version", label: "版本检测", desc: "检查最新版本、更新说明与自动安装", icon: "download" },
   { id: "network", label: "网络配置", desc: "更新与网络请求的代理 / PAC 设置", icon: "app" },
   { id: "hotkeys", label: "全局快捷键", desc: "开始 / 结束录制的快捷键", icon: "keyboard" },
-  { id: "about", label: "关于", desc: "当前版本与项目支持", icon: "info" },
+  { id: "about", label: "关于", desc: "版本信息与开源仓库", icon: "info" },
 ];
 
 export const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = "appearance";
