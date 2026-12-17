@@ -34,16 +34,27 @@ class TokenInfo:
 
 
 class QQClient:
-    def __init__(self, app_id: str, app_secret: str, api_base: str, token_url: str = "https://bots.qq.com/app/getAppAccessToken") -> None:
+    def __init__(
+        self,
+        app_id: str,
+        app_secret: str,
+        api_base: str,
+        token_url: str = "https://bots.qq.com/app/getAppAccessToken",
+        token_owner: "QQClient | None" = None,
+    ) -> None:
         self.app_id = app_id
         self.app_secret = app_secret
         self.api_base = api_base.rstrip("/")
         self.token_url = token_url
+        # 多个网关/环境共享同一个 AppAccessToken，避免重复换取触发频率限制。
+        self.token_owner = token_owner
         self._token: TokenInfo | None = None
         self._token_lock = asyncio.Lock()
         self._msg_seq: dict[str, int] = {}
 
     async def get_token(self, force: bool = False) -> str:
+        if self.token_owner is not None:
+            return await self.token_owner.get_token(force)
         async with self._token_lock:
             now = time.time()
             if not force and self._token and self._token.expires_at - 60 > now:
@@ -79,9 +90,11 @@ class QQClient:
             raise QQError(f"gateway HTTP {r.status_code}: {r.text[:160]}")
         return r.json()["url"]
 
-    async def _post_message(self, path: str, content: str, msg_id: str | None = None) -> dict[str, Any]:
+    async def _post_message(self, path: str, content: str, msg_id: str | None = None, msg_seq: int | None = None) -> dict[str, Any]:
         token = await self.get_token()
         payload: dict[str, Any] = {"content": content, "msg_type": 0}
+        if msg_seq is not None:
+            payload["msg_seq"] = msg_seq
         if msg_id:
             seq = self._msg_seq.get(msg_id, 0) + 1
             self._msg_seq[msg_id] = seq
@@ -97,17 +110,19 @@ class QQClient:
                 token = await self.get_token(force=True)
                 r = await client.post(f"{self.api_base}{path}", headers=self.headers(token), json=payload)
         if r.status_code not in (200, 201):
+            log.error("send message HTTP %s path=%s body=%s", r.status_code, path, r.text[:200])
             raise QQError(f"send message HTTP {r.status_code}: {r.text[:200]}")
+        log.info("send message HTTP %s path=%s len=%d", r.status_code, path, len(content))
         try:
             return r.json()
         except Exception:  # noqa: BLE001
             return {}
 
-    async def send_group_message(self, group_openid: str, content: str, msg_id: str | None = None) -> dict[str, Any]:
-        return await self._post_message(f"/v2/groups/{group_openid}/messages", content, msg_id)
+    async def send_group_message(self, group_openid: str, content: str, msg_id: str | None = None, msg_seq: int | None = None) -> dict[str, Any]:
+        return await self._post_message(f"/v2/groups/{group_openid}/messages", content, msg_id, msg_seq)
 
-    async def send_c2c_message(self, user_openid: str, content: str, msg_id: str | None = None) -> dict[str, Any]:
-        return await self._post_message(f"/v2/users/{user_openid}/messages", content, msg_id)
+    async def send_c2c_message(self, user_openid: str, content: str, msg_id: str | None = None, msg_seq: int | None = None) -> dict[str, Any]:
+        return await self._post_message(f"/v2/users/{user_openid}/messages", content, msg_id, msg_seq)
 
 
 async def gateway_session(
@@ -116,14 +131,18 @@ async def gateway_session(
     on_event,
     status: dict[str, Any],
     stop_event: asyncio.Event,
+    tag: str = "prod",
 ) -> None:
     """One WebSocket gateway lifecycle: identify, heartbeat, dispatch events.
 
+    `tag` distinguishes the production gateway from the sandbox gateway so
+    both can be connected at once (sandbox groups only deliver events on the
+    sandbox gateway).
     Raises on fatal errors; caller handles reconnect/backoff.
     """
     token = await client.get_token()
     gateway_url = await client.get_gateway()
-    log.info("connecting to QQ gateway...")
+    log.info("[%s] connecting to QQ gateway %s ...", tag, gateway_url.split("?")[0])
     async with websockets.connect(gateway_url, ping_interval=None, ping_timeout=None, close_timeout=5, max_size=8 * 1024 * 1024) as ws:
         heartbeat_task: asyncio.Task | None = None
         last_seq: int | None = None
@@ -159,6 +178,7 @@ async def gateway_session(
             heartbeat_task = asyncio.create_task(heartbeat())
             status["connected"] = True
             status["gateway"] = gateway_url
+            status.setdefault("gateways", {})[tag] = {"connected": True, "ready": False, "url": gateway_url}
 
             while not stop_event.is_set():
                 try:
@@ -167,7 +187,7 @@ async def gateway_session(
                     continue
                 except websockets.ConnectionClosed as exc:  # type: ignore[attr-defined]
                     status["connected"] = False
-                    log.warning("gateway closed: code=%s reason=%s", getattr(exc, "code", "?"), getattr(exc, "reason", ""))
+                    log.warning("[%s] gateway closed: code=%s reason=%s", tag, getattr(exc, "code", "?"), getattr(exc, "reason", ""))
                     return
                 try:
                     msg = json.loads(raw)
@@ -179,6 +199,9 @@ async def gateway_session(
                     last_seq = msg["s"]
                 if op == 11:  # heartbeat ack
                     continue
+                if op == 16:  # server request to start/resume session (rare)
+                    log.info("[%s] gateway op 16 (session resume requested)", tag)
+                    continue
                 if op == 0:
                     t = msg.get("t")
                     status["lastEventAt"] = int(time.time())
@@ -187,15 +210,20 @@ async def gateway_session(
                         session_id = msg.get("d", {}).get("session_id")
                         status["sessionId"] = session_id
                         status["ready"] = True
-                        log.info("gateway READY, session established")
+                        status.setdefault("gateways", {}).setdefault(tag, {})["ready"] = True
+                        user = (msg.get("d") or {}).get("user") or {}
+                        log.info("[%s] gateway READY, session established (bot=%s)", tag, user.get("username", "?"))
                     else:
+                        if t not in ("READY",):
+                            log.info("[%s] gateway dispatch event=%s", tag, t)
+                        msg["_gateway"] = tag
                         asyncio.create_task(on_event(msg))
                 elif op == 7:  # reconnect
-                    log.info("gateway asked to reconnect (op 7)")
+                    log.info("[%s] gateway asked to reconnect (op 7)", tag)
                     status["connected"] = False
                     return
                 elif op == 9:  # invalid session
-                    log.info("gateway invalid session (op 9), will re-identify")
+                    log.info("[%s] gateway invalid session (op 9), will re-identify", tag)
                     status["connected"] = False
                     return
                 elif op == 1:  # server request immediate heartbeat
@@ -205,5 +233,7 @@ async def gateway_session(
         finally:
             status["connected"] = False
             status["ready"] = False
+            if isinstance(status.get("gateways"), dict):
+                status["gateways"][tag] = {"connected": False, "ready": False, "url": gateway_url}
             if heartbeat_task:
                 heartbeat_task.cancel()

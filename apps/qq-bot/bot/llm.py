@@ -3,8 +3,10 @@
 Calls `POST {base_url}/responses` (OpenAI Responses API shape):
 - `instructions` carries the system prompt;
 - `input` carries the user content;
-- `max_output_tokens` caps output (reasoning models may emit `reasoning` items
-  before the final `message`; we extract only `output_text` parts).
+- `max_output_tokens` caps output; requests set `reasoning.effort="none"` and
+  `enable_thinking=false` for plain-text mode (no chain-of-thought requested).
+  Responses may still include `reasoning` items; only `message` / `output_text`
+  parts are extracted.
 
 Used for:
 1. Answering product questions grounded in the knowledge base.
@@ -91,17 +93,23 @@ class LLMClient:
     def enabled(self) -> bool:
         return bool(self.api_key)
 
-    async def _respond(self, instructions: str, user_input: str, temperature: float = 0.2, max_output_tokens: int = 1200) -> str:
-        if not self.api_key:
-            raise LLMError("LLM_API_KEY 未配置")
-        payload: dict[str, Any] = {
+    def build_payload(self, instructions: str, user_input: str, temperature: float = 0.2, max_output_tokens: int = 1200) -> dict[str, Any]:
+        """纯文本模式请求体：显式关闭思考/推理，不请求 reasoning 输出。"""
+        return {
             "model": self.model,
             "instructions": instructions,
             "input": user_input,
             "temperature": temperature,
             "max_output_tokens": max_output_tokens,
             "stream": False,
+            "reasoning": {"effort": "none"},
+            "enable_thinking": False,
         }
+
+    async def _respond(self, instructions: str, user_input: str, temperature: float = 0.2, max_output_tokens: int = 1200) -> str:
+        if not self.api_key:
+            raise LLMError("LLM_API_KEY 未配置")
+        payload = self.build_payload(instructions, user_input, temperature, max_output_tokens)
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             r = await client.post(
                 f"{self.base_url}/responses",
@@ -116,6 +124,10 @@ class LLMClient:
             raise LLMError("invalid LLM response JSON") from exc
         if isinstance(data, dict) and data.get("error"):
             raise LLMError(f"LLM API error: {str(data['error'])[:200]}")
+        if isinstance(data, dict):
+            types = [it.get("type") for it in (data.get("output") or []) if isinstance(it, dict)]
+            if "reasoning" in types:
+                log.warning("LLM returned a reasoning item despite text-only mode; ignoring it")
         text = extract_output_text(data)
         if not text:
             status = data.get("status") if isinstance(data, dict) else None

@@ -33,6 +33,8 @@ class Settings:
     qq_app_secret: str
     qq_sandbox: bool = False
     qq_use_ws: bool = True
+    # 同时连接 sandbox 网关：沙箱群消息只在 sandbox 网关推送。
+    qq_connect_sandbox: bool = True
 
     github_token: str = ""
     github_repo: str = "Be-a-Stone/steplens"
@@ -87,6 +89,7 @@ def load_settings() -> Settings:
         qq_app_secret=_env("QQ_APP_SECRET"),
         qq_sandbox=_env("QQ_SANDBOX", "0") in ("1", "true", "True", "yes"),
         qq_use_ws=_env("QQ_USE_WS", "1") not in ("0", "false", "False", "no"),
+        qq_connect_sandbox=_env("QQ_CONNECT_SANDBOX", "1") not in ("0", "false", "False", "no"),
         github_token=_env("GITHUB_TOKEN"),
         github_repo=_env("GITHUB_REPO", "Be-a-Stone/steplens") or "Be-a-Stone/steplens",
         github_api_base=_env("GITHUB_API_BASE", "https://api.github.com") or "https://api.github.com",

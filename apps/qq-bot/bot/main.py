@@ -55,6 +55,12 @@ class Bot:
         self.state = StateStore(settings.state_dir)
         self.kb = KnowledgeBase.from_bundle(self._bundle())
         self.qq = QQClient(settings.qq_app_id, settings.qq_app_secret, settings.qq_api_base, settings.token_url)
+        # 沙箱网关独立客户端：沙箱群消息只在 sandbox 网关推送，生产群走生产网关。
+        self.qq_sandbox = (
+            QQClient(settings.qq_app_id, settings.qq_app_secret, "https://sandbox.api.sgroup.qq.com", settings.token_url, token_owner=self.qq)
+            if settings.qq_connect_sandbox
+            else None
+        )
         self.llm = LLMClient(settings.llm_api_key, settings.llm_base_url, settings.llm_model, settings.llm_timeout)
         self.github = GitHubClient(settings.github_token, settings.github_repo, settings.github_api_base)
         self.started_at = int(time.time())
@@ -98,37 +104,46 @@ class Bot:
     # ---------------- message handling ----------------
     async def on_event(self, msg: dict[str, Any]) -> None:
         try:
-            await self._handle_dispatch(msg.get("t", ""), msg.get("d") or {})
+            await self._handle_dispatch(msg.get("t", ""), msg.get("d") or {}, gateway=msg.get("_gateway", "prod"))
         except Exception:  # noqa: BLE001
             log.exception("event handling failed for %s", msg.get("t"))
 
     async def _reply(self, ctx: dict[str, Any], content: str) -> None:
         # QQ content limit is generous, but keep replies compact.
         content = content.strip()[:1800]
+        msg_id = ctx.get("msg_id")
+        msg_seq = ctx.get("msg_seq", 1)
         try:
+            client = self.qq_sandbox if (ctx.get("sandbox") and self.qq_sandbox is not None) else self.qq
             if ctx["kind"] == "group":
-                await self.qq.send_group_message(ctx["target"], content, ctx.get("msg_id"))
+                await client.send_group_message(ctx["target"], content, msg_id, msg_seq)
             else:
-                await self.qq.send_c2c_message(ctx["target"], content, ctx.get("msg_id"))
+                await client.send_c2c_message(ctx["target"], content, msg_id, msg_seq)
+            log.info("reply sent kind=%s gateway=%s len=%d", ctx["kind"], ctx.get("gateway", "prod"), len(content))
         except Exception as exc:  # noqa: BLE001
-            log.error("reply failed: %s", exc)
+            log.error("reply failed kind=%s gateway=%s: %s", ctx["kind"], ctx.get("gateway", "prod"), exc)
 
-    async def _handle_dispatch(self, event_type: str, d: dict[str, Any]) -> None:
+    async def _handle_dispatch(self, event_type: str, d: dict[str, Any], gateway: str = "prod") -> None:
+        sandbox = gateway == "sandbox"
         if event_type == "GROUP_AT_MESSAGE_CREATE":
             group_openid = d.get("group_openid") or (d.get("group_id") or "")
             author = d.get("author") or {}
             user_id = author.get("member_openid") or author.get("id") or ""
-            ctx = {"kind": "group", "target": group_openid, "msg_id": d.get("id"), "user_id": user_id, "group": group_openid}
+            ctx = {"kind": "group", "target": group_openid, "msg_id": d.get("id"), "user_id": user_id, "group": group_openid, "sandbox": sandbox, "gateway": gateway}
         elif event_type == "C2C_MESSAGE_CREATE":
             author = d.get("author") or {}
-            user_id = author.get("user_openid") or author.get("id") or ""
-            ctx = {"kind": "c2c", "target": user_id, "msg_id": d.get("id"), "user_id": user_id, "group": ""}
+            user_id = author.get("openid") or author.get("user_openid") or author.get("id") or ""
+            ctx = {"kind": "c2c", "target": user_id, "msg_id": d.get("id"), "user_id": user_id, "group": "", "sandbox": sandbox, "gateway": gateway}
         else:
             log.debug("ignored event %s", event_type)
             return
 
         msg_id = ctx.get("msg_id") or ""
-        if not msg_id or self.state.seen_before(msg_id):
+        if not msg_id:
+            log.warning("event=%s missing msg id; ignored", event_type)
+            return
+        if self.state.seen_before(msg_id):
+            log.debug("duplicate event %s ignored", msg_id)
             return
         if ctx["kind"] == "group" and self.settings.allowed_groups and ctx["group"] not in self.settings.allowed_groups:
             log.info("ignored message from non-allowed group")
@@ -136,8 +151,12 @@ class Bot:
 
         text = self._clean_content(d.get("content", ""))
         if not text:
+            # QQ 群里只 @ 机器人不输入文字时也要回应，避免用户以为机器人没上线。
+            raw = d.get("content", "") or ""
+            log.info("event=%s kind=%s empty_content -> prompt", event_type, ctx["kind"])
+            await self._reply(ctx, HELP_EN if (ctx["kind"] == "group" and not raw.strip()) else HELP_ZH)
             return
-        log.info("event=%s kind=%s len=%d", event_type, ctx["kind"], len(text))
+        log.info("event=%s kind=%s lang=%s len=%d", event_type, ctx["kind"], self._detect_lang(text), len(text))
 
         if not self.state.allow_rate(ctx["user_id"], "msg", self.settings.rate_limit_per_minute, self.settings.rate_limit_per_day):
             await self._reply(ctx, "你发送得太频繁啦，请稍后再试。")
@@ -269,18 +288,17 @@ class Bot:
         await self._reply(ctx, answer)
 
     # ---------------- gateway loop / health ----------------
-    async def gateway_loop(self) -> None:
+    async def gateway_loop(self, client: QQClient | None = None, tag: str = "prod") -> None:
+        client = client or self.qq
         backoff = 1.0
         while not self.stop_event.is_set():
             try:
-                await gateway_session(self.qq, INTENT_GROUP_AND_C2C_EVENT, self.on_event, self.status, self.stop_event)
+                await gateway_session(client, INTENT_GROUP_AND_C2C_EVENT, self.on_event, self.status, self.stop_event, tag=tag)
                 backoff = 1.0
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001
-                log.warning("gateway session ended: %s", exc)
-            self.status["connected"] = False
-            self.status["ready"] = False
+                log.warning("[%s] gateway session ended: %s", tag, exc)
             if self.stop_event.is_set():
                 break
             try:
@@ -294,14 +312,20 @@ class Bot:
 
         async def health(_request: web.Request) -> web.Response:
             connected = bool(self.status.get("ready"))
+            gateways = self.status.get("gateways") or {}
             body = {
                 "ok": True,
                 "status": "connected" if connected else "connecting",
                 "uptimeSeconds": int(time.time()) - self.started_at,
                 "connected": bool(self.status.get("connected")),
                 "ready": connected,
+                "gateways": {
+                    k: {"connected": bool(v.get("connected")), "ready": bool(v.get("ready"))}
+                    for k, v in gateways.items()
+                },
                 "lastHeartbeat": self.status.get("lastHeartbeat"),
                 "lastEventAt": self.status.get("lastEventAt"),
+                "lastEventType": self.status.get("lastEventType"),
                 "kb": self.kb.stats,
                 "llm": self.llm.enabled,
                 "github": self.settings.has_github,
@@ -314,9 +338,10 @@ class Bot:
 
     async def run(self) -> None:
         log.info(
-            "starting StepLens QQ bot: app_id=%s sandbox=%s llm=%s github=%s kb_chunks=%d",
+            "starting StepLens QQ bot: app_id=%s sandbox=%s connect_sandbox=%s llm=%s github=%s kb_chunks=%d",
             self.settings.qq_app_id[:4] + "****",
             self.settings.qq_sandbox,
+            self.qq_sandbox is not None,
             self.llm.enabled,
             self.settings.has_github,
             self.kb.stats.get("chunks", 0),
@@ -333,7 +358,17 @@ class Bot:
             log.warning("health server disabled: %s", exc)
             runner = None
 
-        tasks = [asyncio.create_task(self.gateway_loop()), asyncio.create_task(self.refresh_kb_loop())]
+        tasks = [asyncio.create_task(self.gateway_loop(self.qq, "prod")), asyncio.create_task(self.refresh_kb_loop())]
+        if self.qq_sandbox is not None:
+            # 稍作错峰，避免生产与沙箱网关同时握手触发 QQ 频率限制。
+            async def _sandbox_delayed() -> None:
+                try:
+                    await asyncio.sleep(3.0)
+                except asyncio.CancelledError:
+                    return
+                await self.gateway_loop(self.qq_sandbox, "sandbox")
+
+            tasks.append(asyncio.create_task(_sandbox_delayed()))
         try:
             await self.stop_event.wait()
         finally:

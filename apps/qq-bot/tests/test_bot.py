@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bot.config import Settings, load_settings  # noqa: E402
 from bot.kb import KnowledgeBase, load_local_bundle  # noqa: E402
-from bot.llm import extract_output_text, fallback_structure_issue, parse_issue_json  # noqa: E402
+from bot.llm import LLMClient, extract_output_text, fallback_structure_issue, parse_issue_json  # noqa: E402
 from bot.main import Bot  # noqa: E402
 from bot.state import StateStore  # noqa: E402
 
@@ -33,11 +33,11 @@ class DummyQQ:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, str | None]] = []
 
-    async def send_group_message(self, group_openid: str, content: str, msg_id: str | None = None):
+    async def send_group_message(self, group_openid: str, content: str, msg_id: str | None = None, msg_seq: int | None = None):
         self.sent.append(("group", content, msg_id))
         return {}
 
-    async def send_c2c_message(self, user_openid: str, content: str, msg_id: str | None = None):
+    async def send_c2c_message(self, user_openid: str, content: str, msg_id: str | None = None, msg_seq: int | None = None):
         self.sent.append(("c2c", content, msg_id))
         return {}
 
@@ -155,6 +155,20 @@ class BotTests(unittest.TestCase):
         sent = self.bot.qq.sent  # type: ignore[attr-defined]
         self.assertEqual(len(sent), 1)
 
+    def test_empty_at_message_gets_prompt_reply(self) -> None:
+        ctx = {"kind": "group", "target": "G1", "msg_id": "m-empty", "user_id": "U9", "group": "G1"}
+
+        async def run():
+            await self.bot._handle_dispatch(
+                "GROUP_AT_MESSAGE_CREATE",
+                {"id": "evt-empty", "group_openid": "G1", "author": {"member_openid": "U9"}, "content": "  <@!123>  "},
+            )
+
+        asyncio.run(run())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("帮助", sent[0][1])
+
     def test_extract_output_text_from_responses_payload(self) -> None:
         payload = {
             "status": "completed",
@@ -167,6 +181,17 @@ class BotTests(unittest.TestCase):
         self.assertEqual(extract_output_text({"output_text": "OK"}), "OK")
         self.assertEqual(extract_output_text({"output": []}), "")
         self.assertEqual(extract_output_text({}), "")
+
+    def test_llm_payload_is_text_only_without_reasoning(self) -> None:
+        client = LLMClient("k", "https://example.test/v1", "deepseek-v4.1-flash-1214")
+        payload = client.build_payload("sys", "user")
+        self.assertEqual(payload["reasoning"], {"effort": "none"})
+        self.assertIs(payload["enable_thinking"], False)
+        self.assertEqual(payload["input"], "user")
+        self.assertEqual(payload["instructions"], "sys")
+        # 不应通过 thinking 对象或 reasoning.effort=low/medium 请求思考内容
+        self.assertNotIn("thinking", payload)
+        self.assertNotEqual(payload["reasoning"].get("effort"), "low")
 
     def test_parse_issue_json_and_fallback(self) -> None:
         data = parse_issue_json('```json\n{"title": "导出失败", "body": "details", "labels": ["bug", "from-qq"]}\n```')
