@@ -70,7 +70,7 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
             </span>
             <span className="mode-tab-text">
               <b>手动录制</b>
-              <small>自己操作，边录边截图</small>
+              <small>边操作边截图</small>
             </span>
           </button>
           <button
@@ -84,9 +84,8 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
             </span>
             <span className="mode-tab-text">
               <b>AI 自动生成</b>
-              <small>描述需求，自动成文</small>
+              <small>描述需求成文</small>
             </span>
-            <span className="mode-badge">预览版</span>
           </button>
         </div>
 
@@ -101,16 +100,10 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
                 : "描述要录制的操作，或输入文档标题…"
             }
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submit();
-              }
-            }}
           />
           <div className="composer-foot">
             <span className="composer-hint">
-              {auto ? "界面预览 · 不会执行自动操控" : "Enter 新建 · Shift+Enter 换行"}
+              {auto ? "仅界面预览 · 不执行操控" : "留空将使用默认标题"}
             </span>
             <button className="btn primary with-icon" onClick={submit}>
               <Icon name={auto ? "sparkles" : "plus"} size={16} />

@@ -416,7 +416,10 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                     };
                     return (
                       <div className="annotation-control">
-                        <label htmlFor="ann-size">自动圈选大小</label>
+                        <div className="annotation-head">
+                          <label htmlFor="ann-size">自动圈选大小</label>
+                          <span className="annotation-value">{(diameter * 100).toFixed(1)}%</span>
+                        </div>
                         <input
                           id="ann-size"
                           type="range"
@@ -427,7 +430,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                           onChange={(e) => resize(Number(e.target.value))}
                           onPointerUp={flushSave}
                         />
-                        <span className="annotation-value">{(diameter * 100).toFixed(1)}%</span>
                       </div>
                     );
                   })()}
@@ -463,13 +465,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                   <div className="step-actions">
                     <button
                       className="btn small ghost with-icon"
-                      onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
-                    >
-                      <Icon name="eyeOff" size={14} />
-                      {activeStep.hidden ? "取消隐藏" : "隐藏"}
-                    </button>
-                    <button
-                      className="btn small ghost with-icon"
                       onClick={() => reorder(activeStep.id, -1)}
                     >
                       <Icon name="chevronUp" size={14} />
@@ -481,6 +476,13 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                     >
                       <Icon name="chevronDown" size={14} />
                       下移
+                    </button>
+                    <button
+                      className="btn small ghost with-icon"
+                      onClick={() => updateStep(activeStep.id, { hidden: !activeStep.hidden })}
+                    >
+                      <Icon name="eyeOff" size={14} />
+                      {activeStep.hidden ? "取消隐藏" : "隐藏"}
                     </button>
                     <button
                       className="btn small ghost danger with-icon"

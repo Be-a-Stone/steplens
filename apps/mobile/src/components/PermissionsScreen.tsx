@@ -71,7 +71,7 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
           </button>
           <div className="brand-copy">
             <b>权限设置</b>
-            <small>无障碍 · Shizuku · Root · 悬浮窗</small>
+            <small>实时检测授权状态</small>
           </div>
         </div>
         <button className="btn small ghost with-icon" onClick={refresh} disabled={busy}>
