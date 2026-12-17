@@ -21,6 +21,9 @@ else
   if printf '%s' "$CUR" | grep -q -- '-preview\.'; then
     echo "[1/5] 预览版编号 +1（bump preview）"
     bash "$ROOT/scripts/version.sh" bump preview >/dev/null
+  elif printf '%s' "$CUR" | grep -q -- '-beta\.'; then
+    echo "[1/5] Beta 版编号 +1（bump beta）"
+    bash "$ROOT/scripts/version.sh" bump beta >/dev/null
   else
     echo "[1/5] 版本号 patch +1"
     bash "$ROOT/scripts/version.sh" bump patch >/dev/null

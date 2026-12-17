@@ -9,10 +9,10 @@
 - 主要目录：
   - `core/`：Rust 共享核心（领域模型、事件合并、导出、隐私、存储、AI 接口等）。
   - `apps/desktop/`：Tauri 2 桌面端（`src-tauri/` Rust 后端 + `src/` React/TypeScript 前端，`src/preview/` 为浏览器预览 mock）。
-  - `apps/mobile/`：Capacitor Android 预览版前端。
+  - `apps/mobile/`：Capacitor Android Beta 前端（含无障碍/MediaProjection 录制与权限插件）。
   - `apps/landing/`：纯静态落地页（`index.html`、`styles.css`、`main.js`、`download-config.js`、`assets/`，无构建步骤）。
   - `scripts/`：版本、打包、发布、Android 签名构建脚本。
-- 版本阶段：`0.1.0`–`0.9.0` 为测试版；`1.0.0-preview.N` 为预览版（当前处于此阶段，预览期用 `bump preview` 递增）；稳定后去掉预发布后缀发布正式版 `1.0.0`。
+- 版本阶段：`0.1.0`–`0.9.0` 为测试版；`1.0.0-preview.N` 为预览版（`bump preview`）；`1.0.0-beta.N` 为 Beta 版（`bump beta`，当前处于此阶段）；稳定后去掉预发布后缀发布正式版 `1.0.0`。
 - 与用户沟通使用中文。
 
 ## 平台代码组织：按目录隔离
@@ -28,23 +28,26 @@
 - 未经用户明确要求，不要部署阿里云或创建/修改线上状态。
 - 密钥与本地环境不入库：`.env*`、`*.pem` 等已在 `.gitignore` 中，绝不提交。
 
-## 版本规范（SemVer + preview 递增）
+## 版本规范（SemVer + preview / beta 递增）
 
-- 遵循语义化版本：修复 → patch；向后兼容的新功能 → minor；破坏性变更 → major；预览期在 `1.0.0-preview.N` 上 `bump preview`。在提交信息与 CHANGELOG 中写明本次 SemVer 归类及理由。
+- 遵循语义化版本：修复 → patch；向后兼容的新功能 → minor；破坏性变更 → major；预览期在 `1.0.0-preview.N` 上 `bump preview`，进入 Beta 阶段后用 `bump beta`（`1.0.0-preview.N -> 1.0.0-beta.1`，之后递增 Beta 序号）。在提交信息与 CHANGELOG 中写明本次 SemVer 归类及理由。
+- 预发布阶段顺序：`preview` < `beta` < `rc` < 正式版；`update.rs` 的版本比较按阶段排序，不按标识字典序。
 - 版本号命令：
   - `bash scripts/version.sh show`
-  - `bash scripts/version.sh bump preview`（或 `patch|minor|major|release|set <version>`）
+  - `bash scripts/version.sh bump preview|beta`（或 `patch|minor|major|release|set <version>`）
 - `scripts/version.sh` 会同步三处：根 `Cargo.toml`（`[workspace.package].version`）、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json`。
 - 还需要同步以下位置，保证版本一致：
   - `Cargo.lock`（`steplens-core` / `steplens-desktop` 两处 version，可由 `cargo check`/`cargo metadata` 触发更新或手动同步）。
   - `apps/desktop/package-lock.json`（在 `apps/desktop` 执行 `npm install --package-lock-only` 或同步顶部 version 字段）。
+  - `apps/mobile/package.json`、`apps/mobile/package-lock.json` 与 `apps/mobile/android/app/build.gradle`（`versionName` 同步、`versionCode` 递增）。
   - `CHANGELOG.md`：按 Keep a Changelog 新增 `## [<版本>] - <日期>` 条目，分类记录新增/变更/修复/说明，并写明 SemVer 归类理由。
-  - `README.md`：更新顶部状态与版本说明中的当前版本号（如 `1.0.0-preview.19`）。
+  - `README.md`：更新顶部状态与版本说明中的当前版本号（如 `1.0.0-beta.1`）。
   - 落地页：
     - `apps/landing/download-config.js` 的 `version`（`targets` 文件名随 version 拼接；GitHub 直链由 version 生成；macOS DMG 官方产物为 `StepLens_<version>_universal.dmg`，同时支持 arm64 与 x86_64）。
     - `apps/landing/index.html` 中的版本号文案、Release 链接与安装包文件名。
     - `apps/landing/main.js` 中 `EN_TEXT` 里的版本号英文翻译。
-  - 桌面端预览 mock `apps/desktop/src/preview/setup.ts`：当前版本号改为新版本；`check_update` 的 `latestVersion`、下载文件名和链接保持**比当前高一位**的 preview 编号（如当前 preview.20 则 mock latest 为 preview.21），用于演示更新流程。
+    - `apps/landing/docs.js` 中的平台阶段说明；更新后可运行 `python apps/qq-bot/scripts/build_kb.py` 同步机器人知识库。
+  - 桌面端预览 mock `apps/desktop/src/preview/setup.ts`：当前版本号改为新版本；`check_update` 的 `latestVersion`、下载文件名和链接保持**比当前高一位**的预发布编号（如当前 beta.1 则 mock latest 为 beta.2），用于演示更新流程。
 
 ## 打包、归档与 GitHub Release
 
@@ -60,7 +63,7 @@
 
 ### `npm run package:win`（`scripts/windows/package.sh`）做什么
 
-- 未设置 `STEPLENS_NO_BUMP=1` 时自动递增版本：预览版 `bump preview`，否则 `bump patch`。
+- 未设置 `STEPLENS_NO_BUMP=1` 时自动递增版本：预览版 `bump preview`，Beta 版 `bump beta`，否则 `bump patch`。
 - 执行 `npx tauri build`（release + NSIS 安装包）。
 - 产物归档到 `~/Desktop/result/<版本>/`（Windows 即 `C:\Users\admin\Desktop\result\<版本>\`，可用 `STEPLENS_RESULT_DIR` 覆盖）：
   - `StepLens_<版本>_x64-setup.exe`（NSIS 安装包）
@@ -72,7 +75,7 @@
 ### GitHub Release 说明统一结构
 
 - 由 `scripts/windows/release-notes.mjs`（`buildReleaseNotes(version, repo)`）自动生成，`publish-release.sh`（gh 与 REST 路径）与 `publish-release.mjs` 均调用：
-  1. 标题：`## StepLens v<版本>（测试版 / 预览版 / 正式版）`
+  1. 标题：`## StepLens v<版本>（测试版 / 预览版 / Beta 版 / 正式版）`
   2. 版本概述段落（阶段说明 + 指向 What's new）
   3. `### Download` 表格：逐行列出 Windows 安装包 `StepLens_<版本>_x64-setup.exe`、便携版 `StepLens_<版本>_x64-portable.exe`、Android `StepLens_<版本>_android.apk` 的 Release 资产下载链接、格式/适用平台与安装方式
   4. `**安装说明**` 列表（含 Windows SmartScreen 未签名提示、Android 未知来源安装、macOS 当前需源码构建）

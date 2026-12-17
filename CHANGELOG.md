@@ -5,7 +5,29 @@
 ## 版本阶段说明
 
 - **测试版（0.x.y）**：`0.1.0` – `0.9.0`。从零到一的功能探索与验证阶段（记录与编辑、圈选/打码/文字标注、HTML/Markdown/Word/PDF 导出、移动端工程、Android 权限与启动引导）。
-- **预览版（1.0.0-preview.N）**：自 `1.0.0-preview.1` 起。桌面端与移动端核心流程均已实现，功能范围达到预览标准；预览期以 `1.0.0-preview.N` 递增，稳定后去掉预发布后缀发布正式版 `1.0.0`。
+- **预览版（1.0.0-preview.N）**：自 `1.0.0-preview.1` 至 `1.0.0-preview.19`。桌面端与移动端核心流程均已实现，功能范围达到预览标准；预览期以 `1.0.0-preview.N` 递增。
+- **Beta 版（1.0.0-beta.N）**：自 `1.0.0-beta.1` 起。预览阶段结束后的公开测试阶段，补齐 Android 原生录制与 Shizuku 授权等能力；以 `1.0.0-beta.N` 递增，稳定后去掉预发布后缀发布正式版 `1.0.0`。
+
+## [1.0.0-beta.1] - 2026-12-17
+
+### 新增
+- **设置「关于」分类**：桌面端与 Android 端设置新增「关于」，展示当前软件版本号、运行形态（桌面端）与开源仓库 `Be-a-Stone/steplens`，并提供「项目制作不易，顺手点个 Star」引导卡片；桌面端可一键在浏览器打开 GitHub 仓库。
+- **Android 端原生录制**：新增 `RecorderBridge` 插件与屏幕采集前台服务（MediaProjection + ImageReader）；在编辑器中点击「开始录制」并授权屏幕共享后，无障碍服务会记录其他应用中的点击 / 长按控件（文字与屏幕坐标）并截图，返回 StepLens 点击「结束录制」即可自动追加步骤与圈选。空文档编辑器也可直接开始录制，重开文档可加载真实截图。
+- **Android 端 Shizuku 授权集成**：引入 `dev.rikka.shizuku:api/provider` 并在清单中声明 `ShizukuProvider`，应用会出现在 Shizuku 授权应用列表中；权限页「去开启」在 Shizuku 服务运行时直接发起授权请求，并区分服务未运行 / 未授权状态。
+
+### 变更
+- **版本阶段切换**：版本号由预览版 `1.0.0-preview.19` 切换为 Beta 版 `1.0.0-beta.1`；`scripts/version.sh` 新增 `bump beta`，`package.sh` 在 Beta 期自动递增 Beta 序号，`release-notes.mjs` 支持「Beta 版」阶段标识。
+- 更新模块 `update.rs` 的预发布版本比较改为按阶段排序（`preview` < `beta` < `rc` < 正式版），确保从 `1.0.0-preview.19` 可以正确识别 `1.0.0-beta.1` 为更新版本。
+- Android 端最低系统版本提升至 Android 7.0（API 24，Shizuku SDK 要求）；移动端版本号同步为 `1.0.0-beta.1`（`versionCode` 9），设置页「关于」直接读取该版本号。
+- 落地页、产品文档、README 与 QQ 机器人知识库同步 Beta 阶段与 Android 录制说明。
+
+### 修复
+- 修复 Android 端无法录制文档的问题：原因是此前「开始录制」仅为占位提示、空文档编辑器不显示录制入口，且缺少原生采集能力；现已在 Android 端实现可用的点击 / 长按录制流程（文本输入、滚动等更多操作识别将在后续版本补齐）。
+- 修复 Shizuku 授权列表中找不到 StepLens 的问题：补齐 Shizuku SDK 与 Provider 声明后应用可被 Shizuku 识别并请求授权。
+
+### 说明
+- 版本归类：`1.0.0-preview.19` → `1.0.0-beta.1`（SemVer 预发布阶段由 preview 进入 beta，仍处于 `1.0.0` 预发布阶段；新增 Android 录制与「关于」属于向后兼容的新功能）。
+- 已在 MuMu 模拟器（Android 15）实测 Android 录制生成步骤与截图、录制状态展示与结束导入；已在浏览器与模拟器验证「关于」页面与版本号展示。Shizuku 授权列表需在安装有 Shizuku 服务的设备上进一步验证。
 
 ## [1.0.0-preview.19] - 2026-12-16
 

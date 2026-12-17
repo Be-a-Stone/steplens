@@ -82,7 +82,7 @@
               id: "overview",
               title: "产品概览",
               lead: "StepLens 在你正常操作软件时安静地记录每一次点击，在截图上自动圈出被点中的控件并生成说明文字，录制结束即可得到一份可直接分发、分步阅读的操作手册。",
-              tags: ["纯本地操作", "Rust 核心", "桌面 + Android 预览"],
+              tags: ["纯本地操作", "Rust 核心", "桌面 + Android Beta"],
               sections: [
                 {
                   id: "what-is-steplens",
@@ -110,7 +110,7 @@
 <tbody>
 <tr><td>Windows 10 / 11 x64</td><td>NSIS 安装版 / 免安装便携版</td><td>完整功能，含 AI 自动生成（预览）与屏幕操控工具</td></tr>
 <tr><td>macOS 13+</td><td>通用 DMG（Apple Silicon / Intel）</td><td>录制 → 自动圈选 → 编辑 → 导出；AI 自动生成暂不支持</td></tr>
-<tr><td>Android 预览版</td><td>APK</td><td>浏览、编辑示例文档与导出界面体验，录制与真实文件导出待接入</td></tr>
+<tr><td>Android Beta 版</td><td>APK（Android 7.0+）</td><td>无障碍屏幕录制并自动生成步骤与截图，文档浏览、编辑与快速发送；导出界面演示，真实文件导出接入中</td></tr>
 </tbody>
 </table></div>`
                 },
@@ -129,7 +129,7 @@
             {
               id: "install",
               title: "安装与平台支持",
-              lead: "StepLens 提供 Windows 安装版与便携版、macOS 通用 DMG 与 Android 预览版 APK。按平台选择对应产物即可开始使用。",
+              lead: "StepLens 提供 Windows 安装版与便携版、macOS 通用 DMG 与 Android Beta 版 APK。按平台选择对应产物即可开始使用。",
               tags: ["下载", "系统要求"],
               sections: [
                 {
@@ -153,8 +153,8 @@
                 },
                 {
                   id: "install-android",
-                  title: "Android 预览版",
-                  html: `<p>Android 端当前为预览版，可浏览与编辑示例文档、体验导出界面，支持无障碍、Shizuku、Root、悬浮窗四项权限的真实状态检测与首次启动引导；屏幕录制与真实文件导出将在后续版本接入。</p>`
+                  title: "Android Beta 版",
+                  html: `<p>Android 端（Android 7.0+）支持基于无障碍服务与 MediaProjection 的屏幕录制：在编辑器中点击「开始录制」并授权屏幕共享后，点击/长按其他应用中的控件即可自动记录步骤与截图，返回 StepLens 点击「结束录制」即可得到文档；同时支持文档浏览、编辑、快速发送与导出界面演示。</p><p>权限设置支持无障碍、Shizuku、Root、悬浮窗四项真实状态检测与首次启动引导。Shizuku 需先在设备上安装并启动服务，随后在 StepLens 中点击「去开启」发起授权请求，或在 Shizuku 应用的已授权应用列表中找到 StepLens。</p>`
                 },
                 {
                   id: "data-location",
