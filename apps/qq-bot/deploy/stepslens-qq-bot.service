@@ -1,0 +1,31 @@
+[Unit]
+Description=StepLens QQ Official Group Bot
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=stepslens-bot
+Group=stepslens-bot
+WorkingDirectory=/opt/stepslens-qq-bot
+EnvironmentFile=/etc/stepslens-qq-bot/bot.env
+ExecStart=/opt/stepslens-qq-bot/.venv/bin/python -m bot.main
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/stepslens-qq-bot /var/log/stepslens-qq-bot
+MemoryHigh=160M
+MemoryMax=256M
+MemorySwapMax=64M
+CPUQuota=25%
+TasksMax=64
+Nice=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,372 @@
+"""StepLens QQ official group bot entrypoint.
+
+Run: python -m bot.main
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import signal
+import sys
+import time
+from typing import Any
+
+from aiohttp import web
+
+from .config import Settings, load_settings
+from .github import GitHubClient, GitHubError
+from .kb import KnowledgeBase, load_local_bundle, refresh_from_network
+from .llm import LLMClient, LLMError, fallback_structure_issue
+from .logging_setup import setup_logging
+from .qq import INTENT_GROUP_AND_C2C_EVENT, QQClient, QQError, gateway_session
+from .state import StateStore
+
+log = logging.getLogger("bot")
+
+HELP_ZH = (
+    "StepLens 群助手使用说明：\n"
+    "• @我 直接提问产品问题，例如：怎么导出 PDF？\n"
+    "• @我 反馈问题/建议：<描述>，我会整理成 GitHub Issue 并请你确认\n"
+    "• 发送「文档」获取在线文档地址；发送「帮助」查看本说明\n"
+    "文档：https://lyq.homes/docs.html"
+)
+HELP_EN = (
+    "StepLens group assistant:\n"
+    "• @me <question> to ask about StepLens\n"
+    "• @me feedback <details> to file a GitHub issue (with confirmation)\n"
+    "• Send \"docs\" for the docs URL; \"help\" for this message\n"
+    "Docs: https://lyq.homes/docs.html"
+)
+
+ISSUE_PREFIX_RE = re.compile(
+    r"^(?:/issue\b|反馈(?:问题)?\s*[:：]?|问题反馈\s*[:：]?|提个?\s*(?:bug|issue)\s*[:：]?|提交\s*(?:issue|反馈)\s*[:：]?|bug\s*[:：]?|issue\s*[:：]?|建议\s*[:：]?|feedback\s*[:：]?)\s*",
+    re.IGNORECASE,
+)
+ISSUE_KEYWORD_RE = re.compile(r"(反馈问题|问题反馈|提个?\s*(?:bug|issue)|提交\s*(?:issue|反馈)|创建\s*issue|我要反馈|file (?:an? )?issue|report (?:a )?bug)", re.IGNORECASE)
+CONFIRM_RE = re.compile(r"^(确认|确认创建|确定|好的?|可以|y|yes|ok|confirm)$", re.IGNORECASE)
+CANCEL_RE = re.compile(r"^(取消|放弃|算了|不创建|n|no|cancel)$", re.IGNORECASE)
+
+
+class Bot:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.state = StateStore(settings.state_dir)
+        self.kb = KnowledgeBase.from_bundle(self._bundle())
+        self.qq = QQClient(settings.qq_app_id, settings.qq_app_secret, settings.qq_api_base, settings.token_url)
+        self.llm = LLMClient(settings.llm_api_key, settings.llm_base_url, settings.llm_model, settings.llm_timeout)
+        self.github = GitHubClient(settings.github_token, settings.github_repo, settings.github_api_base)
+        self.started_at = int(time.time())
+        self.status: dict[str, Any] = {
+            "ready": False,
+            "connected": False,
+            "lastHeartbeat": None,
+            "lastEventAt": None,
+            "lastEventType": None,
+            "sessionId": None,
+            "gateway": None,
+        }
+        self.stop_event = asyncio.Event()
+
+    def _bundle(self) -> dict[str, Any]:
+        import os
+
+        bundle_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "knowledge.json")
+        return load_local_bundle(bundle_path)
+
+    async def refresh_kb_loop(self) -> None:
+        interval = max(0.5, self.settings.kb_refresh_hours) * 3600
+        while not self.stop_event.is_set():
+            try:
+                bundle = self._bundle()
+                bundle["readme"] = self.kb.readme
+                bundle["docs"] = self.kb.docs
+                bundle["docsVersion"] = self.kb.docs_version
+                updated = await refresh_from_network(self.settings, bundle)
+                changed = updated.get("readme") != self.kb.readme or updated.get("docs") != self.kb.docs
+                if changed:
+                    self.kb = KnowledgeBase.from_bundle(updated)
+                    log.info("knowledge base refreshed from network")
+            except Exception as exc:  # noqa: BLE001
+                log.warning("KB refresh error: %s", exc)
+            try:
+                await asyncio.wait_for(self.stop_event.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                pass
+
+    # ---------------- message handling ----------------
+    async def on_event(self, msg: dict[str, Any]) -> None:
+        try:
+            await self._handle_dispatch(msg.get("t", ""), msg.get("d") or {})
+        except Exception:  # noqa: BLE001
+            log.exception("event handling failed for %s", msg.get("t"))
+
+    async def _reply(self, ctx: dict[str, Any], content: str) -> None:
+        # QQ content limit is generous, but keep replies compact.
+        content = content.strip()[:1800]
+        try:
+            if ctx["kind"] == "group":
+                await self.qq.send_group_message(ctx["target"], content, ctx.get("msg_id"))
+            else:
+                await self.qq.send_c2c_message(ctx["target"], content, ctx.get("msg_id"))
+        except Exception as exc:  # noqa: BLE001
+            log.error("reply failed: %s", exc)
+
+    async def _handle_dispatch(self, event_type: str, d: dict[str, Any]) -> None:
+        if event_type == "GROUP_AT_MESSAGE_CREATE":
+            group_openid = d.get("group_openid") or (d.get("group_id") or "")
+            author = d.get("author") or {}
+            user_id = author.get("member_openid") or author.get("id") or ""
+            ctx = {"kind": "group", "target": group_openid, "msg_id": d.get("id"), "user_id": user_id, "group": group_openid}
+        elif event_type == "C2C_MESSAGE_CREATE":
+            author = d.get("author") or {}
+            user_id = author.get("user_openid") or author.get("id") or ""
+            ctx = {"kind": "c2c", "target": user_id, "msg_id": d.get("id"), "user_id": user_id, "group": ""}
+        else:
+            log.debug("ignored event %s", event_type)
+            return
+
+        msg_id = ctx.get("msg_id") or ""
+        if not msg_id or self.state.seen_before(msg_id):
+            return
+        if ctx["kind"] == "group" and self.settings.allowed_groups and ctx["group"] not in self.settings.allowed_groups:
+            log.info("ignored message from non-allowed group")
+            return
+
+        text = self._clean_content(d.get("content", ""))
+        if not text:
+            return
+        log.info("event=%s kind=%s len=%d", event_type, ctx["kind"], len(text))
+
+        if not self.state.allow_rate(ctx["user_id"], "msg", self.settings.rate_limit_per_minute, self.settings.rate_limit_per_day):
+            await self._reply(ctx, "你发送得太频繁啦，请稍后再试。")
+            return
+        await self._route(ctx, text)
+
+    @staticmethod
+    def _clean_content(content: str) -> str:
+        text = (content or "").strip()
+        text = re.sub(r"^<@!?\d+>\s*", "", text)
+        if text.startswith("/"):
+            text = text[1:]
+        return text.strip()
+
+    def _detect_lang(self, text: str) -> str:
+        cjk = len(re.findall(r"[\u4e00-\u9fff]", text))
+        return "zh" if cjk >= 2 else "en"
+
+    async def _route(self, ctx: dict[str, Any], text: str) -> None:
+        user_id = ctx["user_id"]
+        low = text.lower()
+        pending = self.state.get_pending_issue(user_id)
+
+        if pending:
+            if CANCEL_RE.match(text.strip()):
+                self.state.clear_pending_issue(user_id)
+                await self._reply(ctx, "已取消创建 Issue。")
+                return
+            if CONFIRM_RE.match(text.strip()):
+                await self._create_issue(ctx, pending)
+                return
+
+        if low in ("帮助", "help", "?", "？", "菜单"):
+            await self._reply(ctx, HELP_ZH if self._detect_lang(text) == "zh" else HELP_EN)
+            return
+        if low in ("文档", "docs", "doc", "文档地址"):
+            await self._reply(ctx, "StepLens 产品文档：https://lyq.homes/docs.html\n官网：https://lyq.homes/")
+            return
+
+        # Explicit issue command or feedback intent.
+        m = ISSUE_PREFIX_RE.match(text)
+        if m and len(text) > m.end():
+            feedback = text[m.end():].strip()
+            if len(feedback) < 4:
+                await self._reply(ctx, "请补充更具体的反馈内容，例如：@我 反馈：导出 PDF 时第 3 步截图缺失。")
+                return
+            if not ctx.get("user_id") or not self.state.allow_rate(user_id, "issue", self.settings.issue_limit_per_day, self.settings.issue_limit_per_day):
+                await self._reply(ctx, "今天创建 Issue 的次数已达上限，请明天再试。")
+                return
+            await self._prepare_issue(ctx, feedback)
+            return
+        if ISSUE_KEYWORD_RE.search(text) and len(text) <= 400:
+            # If the message is mostly a bug report/feedback sentence (no question mark), route to issue flow.
+            if "?" not in text and "？" not in text and not re.search(r"(怎么|如何|为什么|在哪|能否|可以吗|how|why|what|where)", text, re.I):
+                await self._prepare_issue(ctx, text)
+                return
+
+        await self._answer_question(ctx, text)
+
+    async def _prepare_issue(self, ctx: dict[str, Any], feedback: str) -> None:
+        lang = self._detect_lang(feedback)
+        if self.llm.enabled:
+            try:
+                draft = await self.llm.structure_issue(feedback)
+            except LLMError as exc:
+                log.warning("LLM issue structuring failed, using fallback: %s", exc)
+                draft = fallback_structure_issue(feedback)
+        else:
+            draft = fallback_structure_issue(feedback)
+        draft["body"] = draft["body"].replace(":placeholder:", feedback)
+        if "from-qq" not in draft["labels"]:
+            draft["labels"].append("from-qq")
+
+        similar = await self.github.search_issues(draft["title"][:60]) if self.settings.has_github else []
+        self.state.set_pending_issue(ctx["user_id"], draft["title"], draft["body"], draft["labels"])
+
+        if self.settings.allow_issue_without_confirm:
+            await self._create_issue(ctx, {"title": draft["title"], "body": draft["body"], "labels": draft["labels"]})
+            return
+
+        lines = []
+        if lang == "en":
+            lines.append("I'm ready to file a GitHub issue:")
+            lines.append(f"Title: {draft['title']}")
+            lines.append("Reply \"confirm\" to create it, or \"cancel\" to discard.")
+        else:
+            lines.append("已整理为 GitHub Issue 草稿：")
+            lines.append(f"标题：{draft['title']}")
+            lines.append("回复「确认」创建，回复「取消」放弃（10 分钟内有效）。")
+        for item in similar[:2]:
+            lines.append(f"可能相关：#{item.get('number')} {item.get('title')}")
+        await self._reply(ctx, "\n".join(lines))
+
+    async def _create_issue(self, ctx: dict[str, Any], draft: dict[str, Any]) -> None:
+        self.state.clear_pending_issue(ctx["user_id"])
+        if not self.settings.has_github:
+            await self._reply(ctx, "GitHub 集成尚未配置，暂时无法创建 Issue。")
+            return
+        try:
+            issue = await self.github.create_issue(draft["title"], draft["body"], draft.get("labels") or ["from-qq"])
+        except GitHubError as exc:
+            log.error("create issue failed: %s", exc)
+            await self._reply(ctx, "创建 Issue 失败，请稍后再试或前往 https://github.com/Be-a-Stone/steplens/issues 手动提交。")
+            return
+        await self._reply(ctx, f"Issue 已创建：#{issue.get('number')} {issue.get('title')}\n{issue.get('html_url')}")
+
+    async def _answer_question(self, ctx: dict[str, Any], question: str) -> None:
+        lang = self._detect_lang(question)
+        context = self.kb.context_for(question, lang=lang, top_k=4)
+        answer = ""
+        if self.llm.enabled and context:
+            try:
+                answer = await self.llm.answer_question(question, context, lang)
+            except LLMError as exc:
+                log.warning("LLM answer failed, using KB fallback: %s", exc)
+        if not answer:
+            answer = self.kb.fallback_answer(question, lang) or ""
+        if not answer:
+            if lang == "en":
+                answer = (
+                    "I couldn't find this in the StepLens docs. Check https://lyq.homes/docs.html "
+                    "or send \"feedback <details>\" to file an issue."
+                )
+            else:
+                answer = (
+                    "文档中暂未找到相关内容。可以查看 https://lyq.homes/docs.html ，"
+                    "或发送「反馈：具体问题」让我帮你创建 GitHub Issue。"
+                )
+        await self._reply(ctx, answer)
+
+    # ---------------- gateway loop / health ----------------
+    async def gateway_loop(self) -> None:
+        backoff = 1.0
+        while not self.stop_event.is_set():
+            try:
+                await gateway_session(self.qq, INTENT_GROUP_AND_C2C_EVENT, self.on_event, self.status, self.stop_event)
+                backoff = 1.0
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                log.warning("gateway session ended: %s", exc)
+            self.status["connected"] = False
+            self.status["ready"] = False
+            if self.stop_event.is_set():
+                break
+            try:
+                await asyncio.wait_for(self.stop_event.wait(), timeout=backoff)
+            except asyncio.TimeoutError:
+                pass
+            backoff = min(backoff * 2, 30.0)
+
+    async def health_app(self) -> web.Application:
+        app = web.Application()
+
+        async def health(_request: web.Request) -> web.Response:
+            connected = bool(self.status.get("ready"))
+            body = {
+                "ok": True,
+                "status": "connected" if connected else "connecting",
+                "uptimeSeconds": int(time.time()) - self.started_at,
+                "connected": bool(self.status.get("connected")),
+                "ready": connected,
+                "lastHeartbeat": self.status.get("lastHeartbeat"),
+                "lastEventAt": self.status.get("lastEventAt"),
+                "kb": self.kb.stats,
+                "llm": self.llm.enabled,
+                "github": self.settings.has_github,
+                "pid": __import__("os").getpid(),
+            }
+            return web.json_response(body)
+
+        app.router.add_get("/health", health)
+        return app
+
+    async def run(self) -> None:
+        log.info(
+            "starting StepLens QQ bot: app_id=%s sandbox=%s llm=%s github=%s kb_chunks=%d",
+            self.settings.qq_app_id[:4] + "****",
+            self.settings.qq_sandbox,
+            self.llm.enabled,
+            self.settings.has_github,
+            self.kb.stats.get("chunks", 0),
+        )
+        runner: web.AppRunner | None = None
+        try:
+            app = await self.health_app()
+            runner = web.AppRunner(app, access_log=None)
+            await runner.setup()
+            site = web.TCPSite(runner, self.settings.health_host, self.settings.health_port)
+            await site.start()
+            log.info("health endpoint listening on http://%s:%d/health", self.settings.health_host, self.settings.health_port)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("health server disabled: %s", exc)
+            runner = None
+
+        tasks = [asyncio.create_task(self.gateway_loop()), asyncio.create_task(self.refresh_kb_loop())]
+        try:
+            await self.stop_event.wait()
+        finally:
+            for t in tasks:
+                t.cancel()
+            if runner:
+                await runner.cleanup()
+            log.info("bot stopped")
+
+
+async def amain() -> None:
+    settings = load_settings()
+    setup_logging(settings.log_file)
+    if not settings.qq_app_id or not settings.qq_app_secret:
+        log.error("QQ_APP_ID / QQ_APP_SECRET not configured; exiting")
+        sys.exit(2)
+    bot = Bot(settings)
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, bot.stop_event.set)
+        except NotImplementedError:  # pragma: no cover
+            pass
+    await bot.run()
+
+
+def main() -> None:
+    try:
+        asyncio.run(amain())
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
