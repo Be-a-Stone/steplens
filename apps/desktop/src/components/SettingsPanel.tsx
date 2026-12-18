@@ -7,6 +7,7 @@ import { applyTheme } from "../theme";
 import HotkeyRecorder, { isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon from "./Icon";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
+import { AI_AUTOMATION_ENABLED } from "../edition";
 
 type Props = {
   category: SettingsCategory;
@@ -35,7 +36,7 @@ const BROWSER_OPTIONS: [BrowserSolution, string][] = [
 
 type HotkeyKey = keyof Settings["hotkeys"];
 
-const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string; placeholderMac: string }[] = [
+const ALL_HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string; placeholderMac: string }[] = [
   { key: "start", label: "开始录制", placeholder: "Ctrl+Shift+F9", placeholderMac: "Command+Shift+F9" },
   { key: "stop", label: "结束录制", placeholder: "Ctrl+Shift+F10", placeholderMac: "Command+Shift+F10" },
   { key: "newDoc", label: "新建录制文档", placeholder: "Ctrl+Shift+F8", placeholderMac: "Command+Shift+F8" },
@@ -43,6 +44,8 @@ const HOTKEY_ROWS: { key: HotkeyKey; label: string; placeholder: string; placeho
   { key: "toggleWindow", label: "显示/隐藏主窗口", placeholder: "Ctrl+Shift+F11", placeholderMac: "Command+Shift+F11" },
   { key: "annotate", label: "屏幕标注", placeholder: "Ctrl+Shift+F6", placeholderMac: "Command+Shift+F6" },
 ];
+
+const HOTKEY_ROWS = ALL_HOTKEY_ROWS.filter((row) => AI_AUTOMATION_ENABLED || row.key !== "newAi");
 
 function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "0 B";
@@ -270,7 +273,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }, []);
 
   useEffect(() => {
-    if (category === "screen") {
+    if (AI_AUTOMATION_ENABLED && category === "screen") {
       checkEnv();
       refreshMcp();
     }
@@ -356,7 +359,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   };
 
   useEffect(() => {
-    if (category !== "ai" || !s) return;
+    if (!AI_AUTOMATION_ENABLED || category !== "ai" || !s) return;
     let cancelled = false;
     setBrowserCheck(null);
     setBrowserCheckError(null);
@@ -769,6 +772,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               onChange={(e) => setAi({ model: e.target.value })}
             />
           </div>
+          {AI_AUTOMATION_ENABLED && (
           <div className="settings-subsec">
             <div className="settings-sec-head">
               <Icon name="app" size={15} />
@@ -808,6 +812,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               浏览器控制扩展才能被自动操控。
             </p>
           </div>
+          )}
           <div className="settings-subsec">
             <div className="settings-sec-head">
               <Icon name="doc" size={15} />
@@ -834,6 +839,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       break;
 
     case "screen":
+      if (!AI_AUTOMATION_ENABLED) break;
       section = (
         <section className="settings-sec">
           <div className="settings-sec-head">
@@ -1219,7 +1225,9 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             <p><b>开始录制</b>：在编辑器中对当前文档开始录制；未打开文档时提示先新建或打开文档。</p>
             <p><b>结束录制</b>：停止当前录制并保存步骤；未在录制时忽略。</p>
             <p><b>新建录制文档</b>：任意页面新建「未命名文档」并进入编辑器；录制进行中时提示先结束录制。</p>
-            <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
+            {AI_AUTOMATION_ENABLED && (
+              <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
+            )}
             <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
             <p><b>屏幕标注</b>：仅在录制中可用；按下后截取当前屏幕并进入标注编辑，保存后作为当前文档的新步骤（屏幕标注）。未录制时按下会给出提示。</p>
           </div>

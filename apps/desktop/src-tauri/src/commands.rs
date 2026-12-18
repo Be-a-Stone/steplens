@@ -9,6 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::capture;
 use crate::state::AppState;
+#[cfg(not(feature = "portable"))]
 use steplens_core::automation::AutoPlan;
 use steplens_core::export::{to_docx, to_html, to_markdown, to_pdf};
 use steplens_core::{Annotation, AnnotationType, Document, ProjectSummary, Rect, Redaction, Settings};
@@ -218,6 +219,7 @@ fn uuid_like() -> String {
     format!("m-{n:x}")
 }
 
+#[cfg(not(feature = "portable"))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoPlanPreview {
@@ -226,6 +228,7 @@ pub struct AutoPlanPreview {
 }
 
 /// 用 LLM 把需求转为执行计划（不执行）。失败时返回明确错误。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub async fn plan_auto_generate(app: AppHandle, requirement: String) -> R<AutoPlanPreview> {
     let (ai, network) = {
@@ -243,6 +246,7 @@ pub async fn plan_auto_generate(app: AppHandle, requirement: String) -> R<AutoPl
 }
 
 /// 用户确认后执行计划：创建文档并在后台逐步生成，返回项目 id。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan) -> R<String> {
     if !crate::automation::platform_supported() {
@@ -264,6 +268,7 @@ pub fn run_auto_generate(app: AppHandle, state: State<AppState>, plan: AutoPlan)
 }
 
 /// 快速安装并自动配置屏幕操控工具（computer_use / windows_cli），进度通过事件推送。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub async fn install_screen_tool(
     app: AppHandle,
@@ -323,34 +328,38 @@ pub async fn install_screen_tool(
 }
 
 /// MCP 服务状态与连接配置。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn mcp_status() -> crate::mcp::McpStatus {
     crate::mcp::status()
 }
 
 /// 启动 MCP 服务（仅监听本机回环地址）。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn mcp_start() -> R<crate::mcp::McpStatus> {
     crate::mcp::start(None)
 }
 
 /// 停止 MCP 服务。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn mcp_stop() -> crate::mcp::McpStatus {
     crate::mcp::stop()
 }
 
 /// 复制 MCP 连接配置到系统剪贴板。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn mcp_copy_config() -> R<()> {
     let cfg = crate::mcp::status().config_json;
-    crate::mcp::copy_text(&cfg)
+    crate::clipboard::copy_text(&cfg)
 }
 
 /// 复制任意文本到系统剪贴板（文档分享等）。
 #[tauri::command]
 pub fn copy_text(text: String) -> R<()> {
-    crate::mcp::copy_text(&text)
+    crate::clipboard::copy_text(&text)
 }
 
 /// 录制中打开屏幕标注窗口：截取当前屏幕并返回标注上下文。
@@ -586,12 +595,14 @@ pub fn set_hotkeys_suspended(app: AppHandle, state: State<AppState>, suspended: 
 }
 
 /// 检测屏幕操控环境：computer-use（agent-desktop）与 Windows CLI（wincli）。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn check_screen_control_env() -> crate::automation::ScreenControlEnv {
     crate::automation::check_screen_control_env()
 }
 
 /// 检测当前所选浏览器方案的控制插件/扩展是否已安装。
+#[cfg(not(feature = "portable"))]
 #[tauri::command]
 pub fn check_browser_control(
     browser: steplens_core::settings::BrowserSolution,

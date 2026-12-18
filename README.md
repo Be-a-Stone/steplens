@@ -150,6 +150,7 @@ cd apps/desktop && npm run package:win
 
 - **安装版**：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时提供「下载新版本安装包」，直接下载对应版本的 Windows 安装包到系统下载目录。
 - **便携版**：点击「检查更新」提示该功能受限，并询问是否跳转到 GitHub 最新 Release 页面；确认后在默认浏览器打开最新 Release 页面。
+- **便携版功能范围**：仅保留手动录制能力，不包含「AI 自动生成 / 自动操控」、屏幕操控环境检测与 MCP 服务（通过独立构建变体 `--features portable` + 前端 `VITE_PORTABLE_BUILD=1` 排除）；安装版保持完整功能。
 - 运行形态通过可执行文件名（`portable`）、安装目录及 NSIS 安装钩子写入的 `install-mode.txt` 标记区分；NSIS 安装版支持自定义安装目录。
 - 可通过环境变量 `STEPLENS_UPDATE_RELEASES_URL` 覆盖版本信息接口（默认 GitHub Releases API）。
 

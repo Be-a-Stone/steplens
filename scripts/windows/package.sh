@@ -32,11 +32,11 @@ else
 fi
 echo "      -> $VERSION"
 
-echo "[2/5] tauri build（release + NSIS）"
+echo "[2/5] 安装版 tauri build（release + NSIS，完整功能）"
 cd "$DESKTOP"
 npx tauri build
 
-echo "[3/5] 归档到 $RESULT/$VERSION/"
+echo "[3/5] 归档到 $RESULT/$VERSION/ 并构建便携版（不含 AI 自动操控）"
 OUT="$RESULT/$VERSION"
 mkdir -p "$OUT"
 
@@ -48,12 +48,17 @@ fi
 cp -f "$SETUP" "$OUT/"
 echo "      Windows 安装包：$OUT/StepLens_${VERSION}_x64-setup.exe"
 
-# 便携版（tauri 的裸 exe）若存在，一并归档并按发布资产名命名。
+# 便携版使用独立的构建变体：Rust feature `portable` + 前端 VITE_PORTABLE_BUILD=1。
+# 产物覆盖 target/release/steplens-desktop.exe，后续 publish-release 上传的即为便携版。
+cd "$DESKTOP"
+VITE_PORTABLE_BUILD=1 npx tauri build --no-bundle --features portable
 PORTABLE_SRC="$ROOT/target/release/steplens-desktop.exe"
-if [ -f "$PORTABLE_SRC" ]; then
-  cp -f "$PORTABLE_SRC" "$OUT/StepLens_${VERSION}_x64-portable.exe"
-  echo "      Windows 便携版：$OUT/StepLens_${VERSION}_x64-portable.exe"
+if [ ! -f "$PORTABLE_SRC" ]; then
+  echo "未找到便携版可执行文件：$PORTABLE_SRC" >&2
+  exit 1
 fi
+cp -f "$PORTABLE_SRC" "$OUT/StepLens_${VERSION}_x64-portable.exe"
+echo "      Windows 便携版：$OUT/StepLens_${VERSION}_x64-portable.exe"
 
 if [ "${STEPLENS_SKIP_ANDROID:-0}" = "1" ]; then
   echo "[4/5] 跳过 Android（STEPLENS_SKIP_ANDROID=1）"

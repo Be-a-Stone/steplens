@@ -16,6 +16,7 @@ import UpdateDialog from "./components/UpdateDialog";
 import Logo from "./components/Logo";
 import Icon from "./components/Icon";
 import { PRESET_PLUGINS, type PluginDef } from "./plugins";
+import { AI_AUTOMATION_ENABLED } from "./edition";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
 
@@ -119,8 +120,9 @@ export default function App() {
     };
   }, [toast]);
 
-  // AI 自动生成：进度与结果状态。
+  // AI 自动生成：进度与结果状态（便携版不包含该功能）。
   useEffect(() => {
+    if (!AI_AUTOMATION_ENABLED) return;
     const un = listen<{ type: string; message?: string; kind?: string }>(
       "sl://auto-status",
       (e) => {
@@ -200,6 +202,7 @@ export default function App() {
           toast(`新建文档失败：${err}`);
         }
       } else if (action === "new_ai") {
+        if (!AI_AUTOMATION_ENABLED) return;
         if (recordingId) {
           toast("正在录制中，请先结束录制");
           return;

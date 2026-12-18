@@ -64,10 +64,11 @@
 ### `npm run package:win`（`scripts/windows/package.sh`）做什么
 
 - 未设置 `STEPLENS_NO_BUMP=1` 时自动递增版本：Beta 版 `bump beta`、预览版 `bump preview`，否则 `bump patch`。
-- 执行 `npx tauri build`（release + NSIS 安装包）。
+- 先执行 `npx tauri build`（release + NSIS 安装包，默认完整功能）。
+- 再执行 `VITE_PORTABLE_BUILD=1 npx tauri build --no-bundle --features portable` 构建便携版变体：Rust `portable` feature 编译排除 `automation`/`mcp`/`tool_install` 及相关命令与 `new_ai` 快捷键，前端按 `AI_AUTOMATION_ENABLED` 隐藏「AI 自动生成」模式、屏幕操控设置与相关按钮。
 - 产物归档到 `~/Desktop/result/<版本>/`（Windows 即 `C:\Users\admin\Desktop\result\<版本>\`，可用 `STEPLENS_RESULT_DIR` 覆盖）：
-  - `StepLens_<版本>_x64-setup.exe`（NSIS 安装包）
-  - `StepLens_<版本>_x64-portable.exe`（便携版，源文件 `target/release/steplens-desktop.exe`）
+  - `StepLens_<版本>_x64-setup.exe`（NSIS 安装包，完整功能）
+  - `StepLens_<版本>_x64-portable.exe`（便携版，仅手动录制，源文件 `target/release/steplens-desktop.exe`）
   - Android 工具链可用时尝试构建 `StepLens_<版本>_android.apk`（`STEPLENS_SKIP_ANDROID=1` 可跳过）。
 - 调用 `scripts/windows/publish-release.sh <版本> <setup.exe>` 发布 GitHub Release（`STEPLENS_SKIP_RELEASE=1` 只打包不发布）。
 - 其他环境变量：`STEPLENS_RESULT_DIR`、`STEPLENS_REPO`、`STEPLENS_RELEASE_TARGET`。

@@ -20,6 +20,7 @@ import { relTime } from "../format";
 import { buildProjectShareText } from "../share";
 import type { PluginDef } from "../plugins";
 import { useModalClose } from "../useModalClose";
+import { AI_AUTOMATION_ENABLED } from "../edition";
 
 type Props = {
   projects: ProjectSummary[];
@@ -188,7 +189,7 @@ export default function Home({
 
   // 全局快捷键触发：关闭设置并切换到请求的工作模式（新建 AI 文档快捷键）。
   useEffect(() => {
-    if (!modeRequest) return;
+    if (!modeRequest || !AI_AUTOMATION_ENABLED) return;
     setShowSettings(false);
     setMode(modeRequest.mode);
     if (modeRequest.mode === "auto" && !aiTestDismissedPref) {
@@ -261,6 +262,7 @@ export default function Home({
   // AI 自动生成：先用 LLM 生成计划，再由用户确认后执行。
   // 首次使用（或未勾选「下次不提示」）时先弹出测试阶段提示，关闭后再继续规划。
   const handleAutoNow = async (text: string) => {
+    if (!AI_AUTOMATION_ENABLED) return;
     if (!text) {
       setAutoNotice("请先输入要生成的教程需求，例如「生成一个 Java 环境配置教程」。");
       return;
@@ -279,6 +281,7 @@ export default function Home({
   };
 
   const handleAuto = async (text: string) => {
+    if (!AI_AUTOMATION_ENABLED) return;
     if (!text) {
       setAutoNotice("请先输入要生成的教程需求，例如「生成一个 Java 环境配置教程」。");
       return;
@@ -292,7 +295,7 @@ export default function Home({
   };
 
   const confirmAuto = async () => {
-    if (!autoPlanPreview) return;
+    if (!AI_AUTOMATION_ENABLED || !autoPlanPreview) return;
     setAutoBusy(true);
     try {
       autoModal.close();
@@ -307,6 +310,8 @@ export default function Home({
       setAutoBusy(false);
     }
   };
+
+  const activeMode: ComposerMode = AI_AUTOMATION_ENABLED ? mode : "manual";
 
   return (
     <div className="screen">
@@ -388,57 +393,59 @@ export default function Home({
                 <Logo size={52} />
               </span>
               <h1>
-                {mode === "manual" ? "录制你的操作，自动成文" : "描述需求，AI 自动生成教程"}
+                {activeMode === "manual" ? "录制你的操作，自动成文" : "描述需求，AI 自动生成教程"}
               </h1>
               <p>
-                {mode === "manual"
+                {activeMode === "manual"
                   ? "手动录制：新建文档后点击「开始录制」，边操作边截图、自动圈选并生成分步文档。"
                   : "AI 自动生成：输入教程需求，确认计划后自动执行——网页步骤在应用内置浏览器中完成，本机操作由 computer-use 工具驱动，全程逐步截图成文。"}
               </p>
             </section>
 
-            <div className="mode-tabs" role="tablist" aria-label="工作模式">
-              <button
-                role="tab"
-                aria-selected={mode === "manual"}
-                className={`mode-tab ${mode === "manual" ? "on" : ""}`}
-                onClick={() => setMode("manual")}
-              >
-                <span className="mode-tab-icon">
-                  <Icon name="cursor" size={16} />
-                </span>
-                <span className="mode-tab-text">
-                  <b>手动录制</b>
-                  <small>自己操作，边录边截图</small>
-                </span>
-              </button>
-              <button
-                role="tab"
-                aria-selected={mode === "auto"}
-                className={`mode-tab ${mode === "auto" ? "on" : ""}`}
-                onClick={() => {
-                  setMode("auto");
-                  if (!aiTestDismissedPref) openAiTestNotice();
-                }}
-              >
-                <span className="mode-tab-icon">
-                  <Icon name="sparkles" size={16} />
-                </span>
-                <span className="mode-tab-text">
-                  <b>AI 自动生成</b>
-                  <small>描述需求，自动完成并成文</small>
-                </span>
-                <span className="mode-badge">预览版</span>
-              </button>
-            </div>
+            {AI_AUTOMATION_ENABLED && (
+              <div className="mode-tabs" role="tablist" aria-label="工作模式">
+                <button
+                  role="tab"
+                  aria-selected={mode === "manual"}
+                  className={`mode-tab ${mode === "manual" ? "on" : ""}`}
+                  onClick={() => setMode("manual")}
+                >
+                  <span className="mode-tab-icon">
+                    <Icon name="cursor" size={16} />
+                  </span>
+                  <span className="mode-tab-text">
+                    <b>手动录制</b>
+                    <small>自己操作，边录边截图</small>
+                  </span>
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === "auto"}
+                  className={`mode-tab ${mode === "auto" ? "on" : ""}`}
+                  onClick={() => {
+                    setMode("auto");
+                    if (!aiTestDismissedPref) openAiTestNotice();
+                  }}
+                >
+                  <span className="mode-tab-icon">
+                    <Icon name="sparkles" size={16} />
+                  </span>
+                  <span className="mode-tab-text">
+                    <b>AI 自动生成</b>
+                    <small>描述需求，自动完成并成文</small>
+                  </span>
+                  <span className="mode-badge">预览版</span>
+                </button>
+              </div>
+            )}
             <div className="mode-desc">
-              {mode === "manual"
+              {activeMode === "manual"
                 ? "手动录制：新建或打开文档后，在编辑器里点击「开始录制」。"
                 : "AI 自动生成：先规划并列出每一步，确认后真实执行并产出分步文档；执行期间请勿操作鼠标键盘。"}
             </div>
 
             <Composer
-              mode={mode}
+              mode={activeMode}
               onCreate={(title) => onCreate(title)}
               onAuto={handleAuto}
               notice={autoNotice}
@@ -602,7 +609,7 @@ export default function Home({
         </main>
       </div>
 
-      {aiTestNoticeOpen && (
+      {AI_AUTOMATION_ENABLED && aiTestNoticeOpen && (
         <div
           className="modal-back"
           role="presentation"
@@ -648,7 +655,7 @@ export default function Home({
         </div>
       )}
 
-      {autoPlanPreview && (
+      {AI_AUTOMATION_ENABLED && autoPlanPreview && (
         <div
           className={`modal-back ${autoModal.closing ? "closing" : ""}`}
           onClick={() => {

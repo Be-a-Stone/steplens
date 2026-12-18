@@ -1,13 +1,113 @@
 mod ai;
 mod annotation;
+#[cfg(not(feature = "portable"))]
 mod automation;
 mod capture;
+mod clipboard;
 mod commands;
+#[cfg(not(feature = "portable"))]
 mod mcp;
 mod network;
 mod state;
+#[cfg(not(feature = "portable"))]
 mod tool_install;
 mod update;
+
+/// 注册前端可调用的 Tauri 命令：便携版不包含 AI 自动操控相关命令。
+#[cfg(not(feature = "portable"))]
+macro_rules! app_invoke_handler {
+    () => {
+        tauri::generate_handler![
+            commands::check_permissions,
+            commands::request_permissions,
+            commands::open_permission_settings,
+            commands::open_permission_page,
+            commands::open_external,
+            commands::reveal_path,
+            commands::get_settings,
+            commands::save_settings,
+            commands::set_hotkeys_suspended,
+            commands::check_screen_control_env,
+            commands::check_browser_control,
+            commands::install_screen_tool,
+            commands::mcp_status,
+            commands::mcp_start,
+            commands::mcp_stop,
+            commands::mcp_copy_config,
+            commands::copy_text,
+            commands::open_annotation,
+            commands::get_annotation_context,
+            commands::save_annotation,
+            commands::cancel_annotation,
+            commands::generate_ai_copy,
+            commands::plan_auto_generate,
+            commands::run_auto_generate,
+            commands::get_update_notice,
+            commands::ack_update,
+            commands::get_app_version,
+            commands::check_update,
+            commands::download_update,
+            commands::list_projects,
+            commands::create_project,
+            commands::load_project,
+            commands::save_project,
+            commands::delete_project,
+            commands::read_shot,
+            commands::add_annotation,
+            commands::add_redaction,
+            commands::clear_annotations,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::recording_active,
+            commands::recording_state,
+            commands::set_recording_paused,
+            commands::export_project,
+        ]
+    };
+}
+
+#[cfg(feature = "portable")]
+macro_rules! app_invoke_handler {
+    () => {
+        tauri::generate_handler![
+            commands::check_permissions,
+            commands::request_permissions,
+            commands::open_permission_settings,
+            commands::open_permission_page,
+            commands::open_external,
+            commands::reveal_path,
+            commands::get_settings,
+            commands::save_settings,
+            commands::set_hotkeys_suspended,
+            commands::copy_text,
+            commands::open_annotation,
+            commands::get_annotation_context,
+            commands::save_annotation,
+            commands::cancel_annotation,
+            commands::generate_ai_copy,
+            commands::get_update_notice,
+            commands::ack_update,
+            commands::get_app_version,
+            commands::check_update,
+            commands::download_update,
+            commands::list_projects,
+            commands::create_project,
+            commands::load_project,
+            commands::save_project,
+            commands::delete_project,
+            commands::read_shot,
+            commands::add_annotation,
+            commands::add_redaction,
+            commands::clear_annotations,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::recording_active,
+            commands::recording_state,
+            commands::set_recording_paused,
+            commands::export_project,
+        ]
+    };
+}
 
 use std::path::PathBuf;
 
@@ -82,52 +182,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::check_permissions,
-            commands::request_permissions,
-            commands::open_permission_settings,
-            commands::open_permission_page,
-            commands::open_external,
-            commands::reveal_path,
-            commands::get_settings,
-            commands::save_settings,
-            commands::set_hotkeys_suspended,
-            commands::check_screen_control_env,
-            commands::check_browser_control,
-            commands::install_screen_tool,
-            commands::mcp_status,
-            commands::mcp_start,
-            commands::mcp_stop,
-            commands::mcp_copy_config,
-            commands::copy_text,
-            commands::open_annotation,
-            commands::get_annotation_context,
-            commands::save_annotation,
-            commands::cancel_annotation,
-            commands::generate_ai_copy,
-            commands::plan_auto_generate,
-            commands::run_auto_generate,
-            commands::get_update_notice,
-            commands::ack_update,
-            commands::get_app_version,
-            commands::check_update,
-            commands::download_update,
-            commands::list_projects,
-            commands::create_project,
-            commands::load_project,
-            commands::save_project,
-            commands::delete_project,
-            commands::read_shot,
-            commands::add_annotation,
-            commands::add_redaction,
-            commands::clear_annotations,
-            commands::start_recording,
-            commands::stop_recording,
-            commands::recording_active,
-            commands::recording_state,
-            commands::set_recording_paused,
-            commands::export_project,
-        ])
+        .invoke_handler(app_invoke_handler!())
         .run(tauri::generate_context!())
         .expect("error while running StepLens");
 }
@@ -200,14 +255,17 @@ pub(crate) fn exit_recording_ui(app: &tauri::AppHandle) {
 pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) -> Result<(), String> {
     use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
-    let pairs = [
+    let mut pairs = vec![
         ("start", "开始录制", hotkeys.start.as_str()),
         ("stop", "结束录制", hotkeys.stop.as_str()),
         ("new_doc", "新建录制文档", hotkeys.new_doc.as_str()),
-        ("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()),
+    ];
+    #[cfg(not(feature = "portable"))]
+    pairs.push(("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()));
+    pairs.extend([
         ("toggle_window", "显示/隐藏主窗口", hotkeys.toggle_window.as_str()),
         ("annotate", "屏幕标注", hotkeys.annotate.as_str()),
-    ];
+    ]);
     let mut parsed: Vec<(&str, &str, String, Shortcut)> = Vec::new();
     for (action, label, raw) in pairs {
         let accel = raw.trim();
