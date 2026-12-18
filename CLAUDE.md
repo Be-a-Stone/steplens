@@ -10,7 +10,9 @@
   - `core/`：Rust 共享核心（领域模型、事件合并、导出、隐私、存储、AI 接口等）。
   - `apps/desktop/`：Tauri 2 桌面端（`src-tauri/` Rust 后端 + `src/` React/TypeScript 前端，`src/preview/` 为浏览器预览 mock）。
   - `apps/mobile/`：Capacitor Android Beta 前端（含无障碍/MediaProjection 录制与权限插件）。
-  - `apps/landing/`：纯静态落地页（`index.html`、`styles.css`、`main.js`、`download-config.js`、`assets/`，无构建步骤）。
+  - `apps/landing/`：纯静态落地页（`index.html`、`styles.css`、`main.js`、`docs.js`、`download-config.js`、`assets/`、`downloads/`，无构建步骤）。
+  - `apps/browser-extension/`：Chrome / Edge Manifest V3 网页录制扩展（点击/输入/滚动/跳转 + 截图，导出 HTML/Markdown/StepLens 项目 zip）。
+  - `skills/steplens-tutorial/`：可独立安装的 Agent Skill（`SKILL.md` + Python 3 标准库脚本 `build_tutorial.py`），生成 StepLens 项目、HTML 与 Markdown 教程；`scripts/package-extras.py` 打包到 `apps/landing/downloads/`。
   - `scripts/`：版本、打包、发布、Android 签名构建脚本。
 - 版本阶段：`0.1.0`–`0.9.0` 为测试版；`1.0.0-preview.N` 为预览版（历史阶段，`bump preview`）；当前处于 **Beta 阶段**（`1.0.0-beta.N`，用 `bump beta` 递增）；稳定后去掉预发布后缀发布正式版 `1.0.0`。
 - 与用户沟通使用中文。

@@ -2859,3 +2859,51 @@ html[data-theme="dark"] .plan-alt:hover {
     padding: 18px 22px 22px;
   }
 }
+
+/* 新能力下载卡片（Agent Skill / 浏览器扩展） */
+.eco-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+.eco-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(247, 249, 252, 0.85);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+.eco-link:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  transform: translateY(-1px);
+}
+.eco-link.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.eco-link.primary:hover {
+  background: var(--brand-2);
+  color: #fff;
+}
+html[data-theme="dark"] .eco-link {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--ink-2);
+}
+html[data-theme="dark"] .eco-link:hover {
+  border-color: var(--brand-bright);
+  color: var(--brand-bright);
+}
+html[data-theme="dark"] .eco-link.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}

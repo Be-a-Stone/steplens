@@ -39,7 +39,7 @@
       themeTitle: "切换浅色 / 深色主题",
       pageTitle: (t) => `${t} · StepLens 文档`,
       metaDesc:
-        "StepLens 产品文档：录制、自动圈选、编辑标注、多格式导出、AI 文案与自动生成、设置与常见问题。",
+        "StepLens 产品文档：录制、自动圈选、编辑标注、多格式导出、AI 文案与自动生成、Agent Skill、浏览器扩展、设置与常见问题。",
       docsBrand: "产品文档",
       prevLabel: "上一页",
       nextLabel: "下一页",
@@ -63,7 +63,7 @@
       themeTitle: "Toggle light / dark theme",
       pageTitle: (t) => `${t} · StepLens Docs`,
       metaDesc:
-        "StepLens product docs: recording, auto highlight, editing and markup, multi-format export, AI copy and AI auto-generate, settings and FAQ.",
+        "StepLens product docs: recording, auto highlight, editing and markup, multi-format export, AI copy and auto-generate, Agent Skill, browser extension, settings and FAQ.",
       docsBrand: "Product docs",
       prevLabel: "Previous",
       nextLabel: "Next",
@@ -122,6 +122,7 @@
 <li>想了解录制时记录了什么：查看 <a href="#auto-highlight">自动圈选与截图</a> 与 <a href="#actions">操作识别</a>。</li>
 <li>准备交付文档：阅读 <a href="#editor">编辑器与步骤管理</a>、<a href="#export">多格式导出与分享</a>。</li>
 <li>需要桌面自动化：查看 <a href="#ai-auto">AI 自动生成</a> 与 <a href="#mcp">MCP 服务</a>。</li>
+<li>其他创作方式：查看 <a href="#skill">Agent Skill 教程制作</a> 与 <a href="#browser-extension">浏览器录制扩展</a>。</li>
 </ul>`
                 },
               ],
@@ -470,6 +471,103 @@
           ],
         },
         {
+          id: "ecosystem",
+          title: "扩展与集成",
+          pages: [
+            {
+              id: "skill",
+              title: "Agent Skill 教程制作",
+              lead: "安装 StepLens 教程制作 Skill 后，在另一台已安装 Python 3 的电脑上，也可以让 Agent 把真实操作整理成带截图与标注的分步教程，输出 StepLens 兼容项目、HTML 与 Markdown。",
+              tags: ["Agent Skill", "跨电脑使用", "Python 3"],
+              sections: [
+                {
+                  id: "skill-what",
+                  title: "它能做什么",
+                  html: `<ul>
+<li>Agent 按照 Skill 指引采集操作步骤与截图，并编写 <code>tutorial.json</code>（标题、说明、操作类型、归一化高亮 / 打码坐标）。</li>
+<li>自带 Python 3 标准库脚本生成 <strong>StepLens 兼容项目</strong>（<code>document.json</code> + <code>shots/</code>）、<strong>单文件 HTML</strong> 与 <strong>Markdown</strong> 教程。</li>
+<li>目标电脑无需安装 StepLens 也能直接产出可分享的教程；若装有 StepLens，可一键安装到应用项目目录继续编辑、打码并导出 Word / PDF。</li>
+</ul>`
+                },
+                {
+                  id: "skill-install",
+                  title: "下载与安装",
+                  html: `<p><a href="downloads/steplens-skill.zip"><strong>下载 StepLens Agent Skill（steplens-skill.zip）</strong></a></p>
+<ol class="docs-steps">
+<li><b>解压</b><br>解压后得到 <code>steplens-tutorial/</code> 目录，内含 <code>SKILL.md</code>、<code>scripts/build_tutorial.py</code>、<code>references/spec.md</code> 与示例。</li>
+<li><b>安装到 Agent 的 skills 目录</b><br>用户名下安装：<code>~/.claude/skills/steplens-tutorial/</code>（Windows 为 <code>%USERPROFILE%\\.claude\\skills\\steplens-tutorial\\</code>）；或放到某个项目的 <code>.claude/skills/steplens-tutorial/</code> 中，仅该项目可用。</li>
+<li><b>确认环境</b><br>目标电脑只需要 Python 3（脚本仅使用标准库），其他位于该电脑上的 Agent 工具只要支持 <code>SKILL.md</code> 格式即可加载。</li>
+</ol>`
+                },
+                {
+                  id: "skill-usage",
+                  title: "使用方式与产物",
+                  html: `<p>安装后直接对 Agent 说「用 stepslens-tutorial Skill 帮我做一个 XX 的图文教程」即可。Agent 会收集步骤与截图、生成 <code>tutorial.json</code>，然后运行：</p>
+<pre><code>python scripts/build_tutorial.py tutorial.json --out ./tutorial-output</code></pre>
+<p>常用参数：<code>--install-steplens</code> 自动安装到本机 StepLens 项目目录；<code>--name</code> 自定义输出文件名；<code>--no-html</code> / <code>--no-markdown</code> 跳过对应格式。输出目录包含：</p>
+<pre><code>tutorial-output/
+├── tutorial.html              # 单文件自包含教程页
+├── tutorial.md                # Markdown 教程
+├── shots/                     # Markdown 引用的截图
+└── steplens-project/
+    └── &lt;id&gt;/
+        ├── document.json      # StepLens 文档数据
+        └── shots/             # 文档截图</code></pre>
+<p>将 <code>steplens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>%APPDATA%\\StepLens\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可看到该教程。</p>`
+                },
+              ],
+            },
+            {
+              id: "browser-extension",
+              title: "浏览器录制扩展",
+              lead: "适用于 Chrome / Edge 的 Manifest V3 扩展，用于更方便地录制网页操作：自动截取每一步画面并导出 StepLens 兼容教程包。",
+              tags: ["Chrome / Edge", "Manifest V3", "网页录制"],
+              sections: [
+                {
+                  id: "extension-features",
+                  title: "功能特性",
+                  html: `<ul>
+<li>录制网页上的点击、双击、右键、输入 / 选择、滚动、快捷键与页面跳转。</li>
+<li>每一步自动截取当前标签页视口截图，并记录控件在截图中的归一化位置用于自动圈选。</li>
+<li>弹窗内可修改教程标题、步骤标题与说明，删除或清空步骤。</li>
+<li>导出教程包（.zip）：包含单文件 HTML、Markdown、<code>shots/</code> 截图，以及可直接放入 StepLens 桌面端的 <code>StepLens-project/&lt;id&gt;/document.json</code> + <code>shots/</code>。</li>
+</ul>
+<div class="docs-note"><b>说明</b>本扩展用于手动录制网页操作；与安装版「AI 自动生成」中系统默认浏览器所需的控制扩展相互独立。</div>`
+                },
+                {
+                  id: "extension-install",
+                  title: "安装扩展",
+                  html: `<p><a href="downloads/steplens-browser-extension.zip"><strong>下载 StepLens 浏览器录制扩展（steplens-browser-extension.zip）</strong></a></p>
+<ol class="docs-steps">
+<li><b>解压</b><br>解压得到 <code>steplens-browser-extension/</code> 目录（包含 <code>manifest.json</code> 等文件）。</li>
+<li><b>打开扩展管理页</b><br>Chrome 访问 <code>chrome://extensions</code>，Edge 访问 <code>edge://extensions</code>。</li>
+<li><b>加载扩展</b><br>开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择解压后的 <code>steplens-browser-extension</code> 目录，并把 StepLens 图标固定到工具栏。</li>
+</ol>`
+                },
+                {
+                  id: "extension-usage",
+                  title: "录制与导出",
+                  html: `<ol class="docs-steps">
+<li><b>开始录制</b><br>打开要演示的网页，点击工具栏中的 StepLens 扩展图标，填写教程标题后点击「开始录制」。</li>
+<li><b>正常操作网页</b><br>点击、输入、滚动或跳转到新页面都会被自动记录并截图；完成后回到弹窗点击「停止录制」。</li>
+<li><b>编辑与导出</b><br>在弹窗中修改标题、步骤标题与说明，点击「导出教程包 (.zip)」（也可单独导出 HTML / Markdown）。</li>
+<li><b>在 StepLens 中继续编辑（可选）</b><br>解压教程包，把 <code>StepLens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>%APPDATA%\\StepLens\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可在文档列表看到该教程，继续打码或导出 Word / PDF。</li>
+</ol>`
+                },
+                {
+                  id: "extension-privacy",
+                  title: "权限与隐私",
+                  html: `<ul>
+<li><code>storage</code> / <code>unlimitedStorage</code>：保存录制步骤与截图到浏览器本地存储。</li>
+<li><code>&lt;all_urls&gt;</code> / <code>activeTab</code> / <code>scripting</code>：在网页中捕获操作事件并截取当前标签页可见区域。</li>
+<li>所有步骤与截图仅保存在本机浏览器中，扩展不会上传任何数据；停止录制后可随时在弹窗中清空。</li>
+</ul>`
+                },
+              ],
+            },
+          ],
+        },
+        {
           id: "settings",
           title: "设置",
           pages: [
@@ -730,6 +828,7 @@
 <li>Want to know what is captured: see <a href="#auto-highlight">Auto highlight &amp; screenshots</a> and <a href="#actions">Action recognition</a>.</li>
 <li>Ready to deliver: read <a href="#editor">Editor &amp; steps</a> and <a href="#export">Export &amp; sharing</a>.</li>
 <li>Desktop automation: see <a href="#ai-auto">AI auto-generate</a> and <a href="#mcp">MCP service</a>.</li>
+<li>Other ways to create: see <a href="#skill">Agent Skill tutorial creator</a> and <a href="#browser-extension">Browser recording extension</a>.</li>
 </ul>`
                 },
               ],
@@ -1070,6 +1169,103 @@
                   html: `<ul>
 <li>UI automation does not guarantee coverage of every third-party installer or custom-drawn UI; clicking relies on accessible control names and some apps may fail with an error state.</li>
 <li>Web steps depend on page text matching or the control extension of the selected browser.</li>
+</ul>`
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: "ecosystem",
+          title: "Extensions & integrations",
+          pages: [
+            {
+              id: "skill",
+              title: "Agent Skill tutorial creator",
+              lead: "Install the StepLens tutorial Skill and any agent on another computer with Python 3 can turn real operations into illustrated step-by-step tutorials, exporting a StepLens-compatible project, HTML and Markdown.",
+              tags: ["Agent Skill", "Cross-machine", "Python 3"],
+              sections: [
+                {
+                  id: "skill-what",
+                  title: "What it does",
+                  html: `<ul>
+<li>The agent follows the Skill to capture steps and screenshots and writes <code>tutorial.json</code> (titles, descriptions, action kinds, normalized highlight / redaction rectangles).</li>
+<li>A bundled Python 3 stdlib-only script generates a <strong>StepLens-compatible project</strong> (<code>document.json</code> + <code>shots/</code>), a <strong>single-file HTML</strong> tutorial and <strong>Markdown</strong>.</li>
+<li>The target machine does not need StepLens installed to produce shareable tutorials. If StepLens is installed, the project can be installed into its documents folder for further editing, redaction and Word / PDF export.</li>
+</ul>`
+                },
+                {
+                  id: "skill-install",
+                  title: "Download & install",
+                  html: `<p><a href="downloads/steplens-skill.zip"><strong>Download the StepLens Agent Skill (steplens-skill.zip)</strong></a></p>
+<ol class="docs-steps">
+<li><b>Unzip</b><br>Unzip to get the <code>steplens-tutorial/</code> folder with <code>SKILL.md</code>, <code>scripts/build_tutorial.py</code>, <code>references/spec.md</code> and an example.</li>
+<li><b>Install into your agent's skills folder</b><br>User-level: <code>~/.claude/skills/steplens-tutorial/</code> (Windows: <code>%USERPROFILE%\\.claude\\skills\\steplens-tutorial\\</code>); or project-level <code>.claude/skills/steplens-tutorial/</code>.</li>
+<li><b>Requirements</b><br>Only Python 3 is needed (standard library only). Any agent client that supports <code>SKILL.md</code> skills can load it.</li>
+</ol>`
+                },
+                {
+                  id: "skill-usage",
+                  title: "Usage & output",
+                  html: `<p>Ask your agent: “Use the stepslens-tutorial Skill to create a visual guide for …”. The agent captures steps and screenshots, writes <code>tutorial.json</code>, then runs:</p>
+<pre><code>python scripts/build_tutorial.py tutorial.json --out ./tutorial-output</code></pre>
+<p>Options: <code>--install-steplens</code> installs the generated project into the local StepLens projects folder; <code>--name</code> sets the output file name; <code>--no-html</code> / <code>--no-markdown</code> skip a format. Output layout:</p>
+<pre><code>tutorial-output/
+├── tutorial.html              # self-contained tutorial page
+├── tutorial.md                # Markdown tutorial
+├── shots/                     # screenshots referenced by Markdown
+└── steplens-project/
+    └── &lt;id&gt;/
+        ├── document.json      # StepLens document data
+        └── shots/             # document screenshots</code></pre>
+<p>Copy <code>steplens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>%APPDATA%\\StepLens\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to see the tutorial.</p>`
+                },
+              ],
+            },
+            {
+              id: "browser-extension",
+              title: "Browser recording extension",
+              lead: "A Manifest V3 extension for Chrome / Edge that makes recording web operations easier: capture each step automatically and export a StepLens-compatible tutorial package.",
+              tags: ["Chrome / Edge", "Manifest V3", "Web recording"],
+              sections: [
+                {
+                  id: "extension-features",
+                  title: "Features",
+                  html: `<ul>
+<li>Records clicks, double-clicks, right-clicks, inputs / selects, scrolling, shortcuts and page navigation.</li>
+<li>Captures a viewport screenshot for each step and stores the control's normalized position for automatic highlighting.</li>
+<li>Edit the tutorial title, step titles and descriptions in the popup; delete steps or clear the session.</li>
+<li>Exports a .zip tutorial package containing single-file HTML, Markdown, <code>shots/</code>, and a ready-to-use <code>StepLens-project/&lt;id&gt;/document.json</code> + <code>shots/</code> for the StepLens desktop app.</li>
+</ul>
+<div class="docs-note"><b>Note</b>This extension is for manually recording web operations; it is separate from the browser control extension used by AI auto-generate with the system default browser.</div>`
+                },
+                {
+                  id: "extension-install",
+                  title: "Install",
+                  html: `<p><a href="downloads/steplens-browser-extension.zip"><strong>Download the StepLens browser recording extension (steplens-browser-extension.zip)</strong></a></p>
+<ol class="docs-steps">
+<li><b>Unzip</b><br>Unzip to get <code>steplens-browser-extension/</code> containing <code>manifest.json</code> and the other files.</li>
+<li><b>Open the extensions page</b><br>Chrome: <code>chrome://extensions</code>; Edge: <code>edge://extensions</code>.</li>
+<li><b>Load the extension</b><br>Enable Developer mode, click “Load unpacked”, select the unzipped <code>steplens-browser-extension</code> folder, and pin the StepLens icon to the toolbar.</li>
+</ol>`
+                },
+                {
+                  id: "extension-usage",
+                  title: "Record & export",
+                  html: `<ol class="docs-steps">
+<li><b>Start recording</b><br>Open the page to demonstrate, click the StepLens extension icon, enter a title and press “开始录制” (Start recording).</li>
+<li><b>Use the page normally</b><br>Clicks, typing, scrolling and navigation are captured with screenshots. Return to the popup and press “停止录制” (Stop recording).</li>
+<li><b>Edit & export</b><br>Adjust titles and descriptions, then export the tutorial package (.zip) or HTML / Markdown individually.</li>
+<li><b>Continue in StepLens (optional)</b><br>Unzip, copy <code>StepLens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>%APPDATA%\\StepLens\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to edit, redact or export Word / PDF.</li>
+</ol>`
+                },
+                {
+                  id: "extension-privacy",
+                  title: "Permissions & privacy",
+                  html: `<ul>
+<li><code>storage</code> / <code>unlimitedStorage</code>: store recording steps and screenshots locally in the browser.</li>
+<li><code>&lt;all_urls&gt;</code> / <code>activeTab</code> / <code>scripting</code>: capture page events and the active tab's visible area.</li>
+<li>All steps and screenshots stay in local browser storage; nothing is uploaded. Clear the session anytime from the popup.</li>
 </ul>`
                 },
               ],

@@ -72,6 +72,12 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 - **macOS 暂不支持自动执行**（返回明确提示），Linux / 移动端未实现。
 - 第三方安装器的 UI 自动化不保证覆盖所有界面；点击依赖控件的可访问名称，部分应用可能失败并给出错误状态。
 
+### 其他制作方式
+
+- **Agent Skill（`skills/steplens-tutorial/`）**：可安装到任意电脑的 Agent Skill。Agent 采集操作步骤与截图并编写 `tutorial.json` 后，运行 `python scripts/build_tutorial.py tutorial.json --out ./tutorial-output` 即可生成 StepLens 兼容项目、单文件 HTML 与 Markdown 教程；加 `--install-steplens` 可直接装入 StepLens 项目目录。仅依赖 Python 3 标准库。
+- **浏览器录制扩展（`apps/browser-extension/`）**：Chrome / Edge 的 Manifest V3 扩展，可录制网页点击、输入、滚动、快捷键与页面跳转，逐步截图并导出含 HTML、Markdown、`shots/` 与 StepLens 兼容项目（`StepLens-project/<id>/document.json` + `shots/`）的教程包。
+- 官网可下载压缩包由 `python scripts/package-extras.py` 生成到 `apps/landing/downloads/`（`steplens-skill.zip`、`steplens-browser-extension.zip`）。
+
 ## 技术栈
 
 | 层 | 选型 |

@@ -571,6 +571,22 @@
     "导出界面演示（真实文件导出接入中）": "Export flow demo (real file export coming soon)",
     "下载 Windows": "Download Windows",
     "下载 Android APK": "Download Android APK",
+    "两种新方式，也能生成 StepLens 教程": "Two more ways to create StepLens tutorials",
+    "除了桌面端录制，还可以用 Agent Skill 在任意电脑制作教程，或用浏览器扩展更方便地录制网页操作。":
+      "Besides desktop recording, use the Agent Skill to create tutorials on any computer, or the browser extension to record web operations more easily.",
+    "Agent Skill": "Agent Skill",
+    "在另一台电脑上，让 Agent 制作教程": "Let an agent create tutorials on another computer",
+    "下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。":
+      "Install the StepLens tutorial Skill and any computer with Python 3 can let an agent capture steps and screenshots and generate a StepLens-compatible project, HTML and Markdown tutorials—no StepLens install required to produce shareable docs.",
+    "下载 Skill (.zip)": "Download Skill (.zip)",
+    "查看使用文档": "View docs",
+    "浏览器扩展": "Browser extension",
+    "网页操作，录完直接成教程": "Record web operations straight into a tutorial",
+    "Chrome / Edge 扩展自动记录网页点击、输入、滚动与页面跳转并逐步截图；导出的教程包同时包含 HTML、Markdown 和可直接放入 StepLens 桌面端的项目文件。":
+      "The Chrome / Edge extension records web clicks, typing, scrolling and navigation with screenshots. The exported package includes HTML, Markdown and project files ready for the StepLens desktop app.",
+    "下载浏览器扩展 (.zip)": "Download browser extension (.zip)",
+    "Agent Skill 下载": "Agent Skill download",
+    "浏览器扩展下载": "Browser extension download",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
