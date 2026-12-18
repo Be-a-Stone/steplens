@@ -722,6 +722,31 @@ pub struct ExportResult {
     pub pdf: String,
 }
 
+/// 写出插件生成文本产物（Markdown / HTML），可选把文档截图复制到同目录 `shots/`。
+#[tauri::command]
+pub fn write_plugin_output(
+    state: State<AppState>,
+    id: String,
+    dir: String,
+    file_name: String,
+    content: String,
+    copy_shots: bool,
+) -> R<String> {
+    if dir.trim().is_empty() {
+        return Err("导出目录不能为空".into());
+    }
+    state.store.load(&id).map_err(err)?;
+    let base = PathBuf::from(&dir);
+    std::fs::create_dir_all(&base).map_err(err)?;
+    if copy_shots {
+        state.store.copy_shots_into(&id, &base).map_err(err)?;
+    }
+    let safe_name = sanitize(&file_name);
+    let path = base.join(safe_name);
+    std::fs::write(&path, content).map_err(err)?;
+    Ok(path.display().to_string())
+}
+
 /// 导出到用户选择的目录，返回生成的文件路径。
 #[tauri::command]
 pub fn export_project(

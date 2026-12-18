@@ -14,6 +14,7 @@ import {
 import AppSidebar from "./AppSidebar";
 import Composer, { type ComposerMode } from "./Composer";
 import PluginPicker from "./PluginPicker";
+import PluginRunner from "./PluginRunner";
 import Icon from "./Icon";
 import Logo from "./Logo";
 import { relTime } from "../format";
@@ -35,6 +36,7 @@ type Props = {
   onToggleRail: () => void;
   plugins: PluginDef[];
   onAddPlugin: (p: PluginDef) => void;
+  onRemovePlugin: (id: string) => void;
   sidebarWidth: number;
   onSidebarWidthChange: (w: number) => void;
   /// 全局快捷键请求切换工作模式（例如新建 AI 文档快捷键）。
@@ -100,6 +102,7 @@ export default function Home({
   onToggleRail,
   plugins,
   onAddPlugin,
+  onRemovePlugin,
   sidebarWidth,
   onSidebarWidthChange,
   modeRequest,
@@ -111,6 +114,7 @@ export default function Home({
     useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY);
   const [showPerm, setShowPerm] = useState(false);
   const [showPlugins, setShowPlugins] = useState(false);
+  const [activePlugin, setActivePlugin] = useState<PluginDef | null>(null);
   const [mode, setMode] = useState<ComposerMode>("manual");
   const [autoNotice, setAutoNotice] = useState<string | undefined>(undefined);
   const [autoBusy, setAutoBusy] = useState(false);
@@ -239,7 +243,7 @@ export default function Home({
   };
 
   const openPlugin = (p: PluginDef) => {
-    toast(`插件「${p.name}」即将上线，本轮为界面占位`);
+    setActivePlugin(p);
   };
 
   const recent = projects.slice(0, 6);
@@ -718,7 +722,17 @@ export default function Home({
         <PluginPicker
           addedIds={plugins.map((p) => p.id)}
           onAdd={onAddPlugin}
+          onRemove={onRemovePlugin}
           onClose={() => setShowPlugins(false)}
+        />
+      )}
+
+      {activePlugin && (
+        <PluginRunner
+          plugin={activePlugin}
+          projects={projects}
+          onClose={() => setActivePlugin(null)}
+          toast={toast}
         />
       )}
     </div>

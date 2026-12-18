@@ -62,6 +62,7 @@ macro_rules! app_invoke_handler {
             commands::recording_state,
             commands::set_recording_paused,
             commands::export_project,
+            commands::write_plugin_output,
         ]
     };
 }
@@ -105,6 +106,7 @@ macro_rules! app_invoke_handler {
             commands::recording_state,
             commands::set_recording_paused,
             commands::export_project,
+            commands::write_plugin_output,
         ]
     };
 }

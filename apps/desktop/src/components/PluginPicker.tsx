@@ -5,11 +5,12 @@ import Icon from "./Icon";
 type Props = {
   addedIds: string[];
   onAdd: (plugin: PluginDef) => void;
+  onRemove: (id: string) => void;
   onClose: () => void;
 };
 
-/// 添加插件弹窗：列出预置插件示例，点击加入插件栏（本轮仅 UI 占位）。
-export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
+/// 添加插件弹窗：列出内置本地插件，可加入或移出插件栏。
+export default function PluginPicker({ addedIds, onAdd, onRemove, onClose }: Props) {
   const { closing, close } = useModalClose(onClose);
   return (
     <div className={`modal-back ${closing ? "closing" : ""}`} onClick={close}>
@@ -26,7 +27,7 @@ export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
           </span>
           <div>
             <h3>添加插件</h3>
-            <p>选择要加入插件栏的插件。本轮为界面占位，不连接真实生成能力。</p>
+            <p>选择要加入插件栏的本地插件。插件仅在本机生成内容或调用本地导出，不依赖 AI 自动操控，安装版与便携版均可使用。</p>
           </div>
         </div>
 
@@ -43,7 +44,12 @@ export default function PluginPicker({ addedIds, onAdd, onClose }: Props) {
                   <small>{p.desc}</small>
                 </div>
                 {added ? (
-                  <span className="plugin-added">已添加</span>
+                  <span className="plugin-added-group">
+                    <span className="plugin-added">已添加</span>
+                    <button className="btn small ghost" onClick={() => onRemove(p.id)}>
+                      移除
+                    </button>
+                  </span>
                 ) : (
                   <button className="btn small primary" onClick={() => onAdd(p)}>
                     添加

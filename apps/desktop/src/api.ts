@@ -367,4 +367,18 @@ export const api = {
       "export_project",
       { id, dir, format },
     ),
+  writePluginOutput: (
+    id: string,
+    dir: string,
+    fileName: string,
+    content: string,
+    copyShots: boolean,
+  ) =>
+    invoke<string>("write_plugin_output", {
+      id,
+      dir,
+      fileName,
+      content,
+      copyShots,
+    }),
 };

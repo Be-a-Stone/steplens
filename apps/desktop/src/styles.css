@@ -3886,3 +3886,163 @@ html.overlay-window #root {
   font-family: var(--mono);
   font-size: 11px;
 }
+
+/* ---------------- 插件运行器 ---------------- */
+.plugin-added-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-runner {
+  width: 760px;
+  max-width: 100%;
+}
+.plugin-runner .modal-head {
+  margin-bottom: 14px;
+}
+.plugin-runner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.plugin-runner-row label {
+  flex: 0 0 76px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.plugin-runner-row select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+.plugin-format-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.plugin-summary {
+  color: var(--faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-preview-block {
+  margin: 10px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.plugin-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 12px;
+}
+.plugin-preview-head code {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.plugin-preview-text {
+  margin: 0;
+  padding: 12px;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+  font: 12px/1.65 var(--mono);
+}
+.plugin-pdf-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.plugin-pdf-summary code,
+.plugin-saved code,
+.plugin-default-dir code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.plugin-notes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.75;
+}
+.plugin-default-dir {
+  margin: 0 0 8px !important;
+  color: var(--faint);
+  font-size: 12px !important;
+}
+.plugin-saved {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ok);
+  font-size: 12px;
+}
+.plugin-saved span {
+  color: var(--sub);
+  min-width: 0;
+  word-break: break-all;
+}
+.plugin-loading,
+.plugin-error,
+.plugin-empty {
+  padding: 22px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--faint);
+  font-size: 12.5px;
+  text-align: center;
+}
+.plugin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-empty p {
+  margin: 0;
+}
+.plugin-error {
+  border-color: var(--red-border, var(--line));
+  color: var(--red, var(--accent));
+}
+.plugin-runner-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}

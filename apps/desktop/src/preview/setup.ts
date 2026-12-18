@@ -399,6 +399,8 @@ function handle(cmd: string, args: any): unknown {
         docx: "~/Downloads/StepLens 文档/StepLens 文档.docx",
         pdf: "~/Downloads/StepLens 文档/StepLens 文档.pdf",
       };
+    case "write_plugin_output":
+      return `${args?.dir || "~/Downloads"}/${args?.fileName || "plugin-output.txt"}`;
 
     // ---- 插件调用 ----
     case "plugin:event|listen":

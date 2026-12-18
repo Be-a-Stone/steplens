@@ -15,7 +15,7 @@ import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
 import Logo from "./components/Logo";
 import Icon from "./components/Icon";
-import { PRESET_PLUGINS, type PluginDef } from "./plugins";
+import { loadEnabledPlugins, saveEnabledPlugins, type PluginDef } from "./plugins";
 import { AI_AUTOMATION_ENABLED } from "./edition";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
@@ -30,7 +30,7 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [plugins, setPlugins] = useState<PluginDef[]>(() => PRESET_PLUGINS.slice(0, 1));
+  const [plugins, setPlugins] = useState<PluginDef[]>(() => loadEnabledPlugins());
   const [sidebarWidth, setSidebarWidth] = useState(290);
   const [homeModeRequest, setHomeModeRequest] = useState<{ mode: ComposerMode; id: number } | null>(
     null,
@@ -38,8 +38,15 @@ export default function App() {
   const modeReqSeq = useRef(0);
   const toastSeq = useRef(0);
 
+  useEffect(() => {
+    saveEnabledPlugins(plugins);
+  }, [plugins]);
+
   const addPlugin = (p: PluginDef) =>
     setPlugins((prev) => (prev.some((x) => x.id === p.id) ? prev : [...prev, p]));
+
+  const removePlugin = (id: string) =>
+    setPlugins((prev) => prev.filter((p) => p.id !== id));
 
   const toast = useCallback((text: string) => {
     const id = ++toastSeq.current;
@@ -312,6 +319,7 @@ export default function App() {
           onToggleRail={() => setRailCollapsed((v) => !v)}
           plugins={plugins}
           onAddPlugin={addPlugin}
+          onRemovePlugin={removePlugin}
           sidebarWidth={sidebarWidth}
           onSidebarWidthChange={setSidebarWidth}
           modeRequest={homeModeRequest}
