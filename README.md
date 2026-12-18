@@ -78,6 +78,17 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 - **浏览器录制扩展（`apps/browser-extension/`）**：Chrome / Edge 的 Manifest V3 扩展，可录制网页点击、输入、滚动、快捷键与页面跳转，逐步截图并导出含 HTML、Markdown、`shots/` 与 StepLens 兼容项目（`StepLens-project/<id>/document.json` + `shots/`）的教程包。
 - 官网可下载压缩包由 `python scripts/package-extras.py` 生成到 `apps/landing/downloads/`（`steplens-skill.zip`、`steplens-browser-extension.zip`）。
 
+### 内置插件（安装版与便携版均可用）
+
+首页侧栏「插件」提供四个本地插件，可添加 / 移除并持久化到浏览器本地配置；点击插件后选择文档即可预览与输出：
+
+- **微信公众号模板生成**：生成内联样式的公众号图文 HTML 与 `shots/` 截图，可复制 HTML 或保存到导出目录。
+- **CSDN 文章生成**：生成带步骤小节、说明与截图引用的 Markdown 文章，可复制或保存。
+- **PDF 手册导出**：复用内置 PDF 导出，把标注/打码/文字合成进截图。
+- **演示大纲生成**：生成按幻灯片分页的 Markdown 大纲（Slides / Marp 可用）。
+
+插件仅在本机处理文档并写出文件（`write_plugin_output` 命令，安装版与便携版均注册），不登录平台、不保存 Cookie、不调用 AI 自动操控/屏幕操控/MCP，因此不会绕过便携版功能限制；一键发布到各平台的可行性与推荐路径见 [docs/research/publishing-feasibility.md](docs/research/publishing-feasibility.md)。
+
 ## 技术栈
 
 | 层 | 选型 |
