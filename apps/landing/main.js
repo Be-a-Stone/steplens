@@ -578,12 +578,16 @@
     "在另一台电脑上，让 Agent 制作教程": "Let an agent create tutorials on another computer",
     "下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。":
       "Install the StepLens tutorial Skill and any computer with Python 3 can let an agent capture steps and screenshots and generate a StepLens-compatible project, HTML and Markdown tutorials—no StepLens install required to produce shareable docs.",
+    "安装方法：解压后将 steplens-tutorial 文件夹复制到 ~/.claude/skills/（Windows 为 %USERPROFILE%\\.claude\\skills\\），或放到项目的 .claude/skills/ 目录。":
+      "Install: unzip, then copy the steplens-tutorial folder into ~/.claude/skills/ (Windows: %USERPROFILE%\\.claude\\skills\\) or your project's .claude/skills/ directory.",
     "下载 Skill (.zip)": "Download Skill (.zip)",
     "查看使用文档": "View docs",
     "浏览器扩展": "Browser extension",
     "网页操作，录完直接成教程": "Record web operations straight into a tutorial",
     "Chrome / Edge 扩展自动记录网页点击、输入、滚动与页面跳转并逐步截图；导出的教程包同时包含 HTML、Markdown 和可直接放入 StepLens 桌面端的项目文件。":
       "The Chrome / Edge extension records web clicks, typing, scrolling and navigation with screenshots. The exported package includes HTML, Markdown and project files ready for the StepLens desktop app.",
+    "加载方法：解压后在 chrome://extensions 或 edge://extensions 开启「开发者模式」，点击「加载已解压的扩展程序」并选择 steplens-browser-extension 目录。":
+      "Load: unzip, open chrome://extensions or edge://extensions, enable Developer mode, click “Load unpacked” and select the steplens-browser-extension folder.",
     "下载浏览器扩展 (.zip)": "Download browser extension (.zip)",
     "Agent Skill 下载": "Agent Skill download",
     "浏览器扩展下载": "Browser extension download",

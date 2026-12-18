@@ -2861,6 +2861,21 @@ html[data-theme="dark"] .plan-alt:hover {
 }
 
 /* 新能力下载卡片（Agent Skill / 浏览器扩展） */
+.eco-method {
+  margin-top: 10px !important;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(27, 117, 104, 0.06);
+  border: 1px solid rgba(27, 117, 104, 0.14);
+  color: var(--ink-2);
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  word-break: break-word;
+}
+html[data-theme="dark"] .eco-method {
+  background: rgba(47, 163, 145, 0.1);
+  border-color: rgba(47, 163, 145, 0.22);
+}
 .eco-links {
   display: flex;
   flex-wrap: wrap;
