@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StepLens 网页教程录制</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="head">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="" width="22" height="22" />
+          <div>
+            <h1>StepLens 网页录制</h1>
+            <p id="statusText" class="status">未开始录制</p>
+          </div>
+        </div>
+        <span id="recDot" class="rec-dot" hidden></span>
+      </header>
+
+      <label class="field">
+        <span>教程标题</span>
+        <input id="docTitle" type="text" placeholder="例如：如何在示例网站导出月报" />
+      </label>
+
+      <section class="actions">
+        <button id="startBtn" class="btn primary" type="button">开始录制</button>
+        <button id="stopBtn" class="btn danger" type="button" hidden>停止录制</button>
+        <button id="clearBtn" class="btn ghost" type="button">清空</button>
+      </section>
+
+      <p class="hint" id="hintText">
+        开始录制后在当前网页正常操作，点击、输入、滚动与页面跳转会自动截图记录。
+      </p>
+
+      <section class="export">
+        <button id="exportZipBtn" class="btn" type="button">导出教程包 (.zip)</button>
+        <button id="exportHtmlBtn" class="btn ghost" type="button">HTML</button>
+        <button id="exportMdBtn" class="btn ghost" type="button">Markdown</button>
+      </section>
+
+      <section class="steps-wrap">
+        <div class="steps-head">
+          <span>已记录步骤</span>
+          <span id="stepCount" class="pill">0</span>
+        </div>
+        <div id="stepsList" class="steps"></div>
+        <p id="emptyTip" class="empty">还没有步骤。点击「开始录制」后在网页上操作即可。</p>
+      </section>
+    </main>
+    <script src="zip.js"></script>
+    <script src="export.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

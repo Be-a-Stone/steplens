@@ -1,0 +1,26 @@
+{
+  "title": "如何在示例网站导出月度报表",
+  "appName": "示例网站",
+  "windowTitle": "示例网站 - 月度报表",
+  "steps": [
+    {
+      "title": "打开报表页面",
+      "description": "登录示例网站后，从左侧导航进入「报表 → 月度报表」。",
+      "kind": "click",
+      "highlight": { "x": 0.04, "y": 0.22, "w": 0.18, "h": 0.05, "shape": "rect" }
+    },
+    {
+      "title": "点击右上角「导出」",
+      "description": "在报表页面右上角工具栏找到「导出」按钮并点击。",
+      "kind": "click",
+      "highlight": { "x": 0.74, "y": 0.08, "w": 0.12, "h": 0.05, "shape": "rect" }
+    },
+    {
+      "title": "选择导出格式",
+      "description": "在弹出菜单中选择「Excel (.xlsx)」，等待文件下载完成。",
+      "kind": "click",
+      "highlight": { "x": 0.66, "y": 0.2, "w": 0.2, "h": 0.08, "shape": "rect" },
+      "redactions": [{ "x": 0.05, "y": 0.1, "w": 0.22, "h": 0.04, "kind": "blur" }]
+    }
+  ]
+}
