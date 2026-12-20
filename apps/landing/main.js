@@ -627,6 +627,20 @@
     "，macOS": ", macOS",
     "），重新打开 StepLens 即可继续编辑、打码与导出 Word / PDF。": ") and reopen StepLens to edit, redact and export Word / PDF.",
     "查看扩展文档 →": "View extension docs →",
+    "从录屏到成稿，再到快速发布准备；每一步都有迹可循，文档与截图始终留在本机。": "From screen capture to polished docs and quick publishing prep—every step is traceable, and documents and screenshots stay on your device.",
+    "插件生成的发布包也只保存在本机，不保存平台 Cookie / AppSecret，不自动登录或发布。": "Publish packages produced by plugins also stay on your device: no platform cookies or AppSecrets are stored, and no login or publishing is automated.",
+    "AI 自动生成 · Windows 安装版": "AI auto-generate · Windows installer",
+    "在安装版首页切到「AI 自动生成」，描述教程需求，由 LLM 规划受约束的操作计划；确认后在 Windows 上真实执行并逐步截图成文。 下载、启动程序等高风险动作会标注，需要先配置 AI Key；便携版不包含 AI 自动操控，macOS 暂不支持自动执行。": "Switch to AI Generate on the installer build's home screen and describe the tutorial. The LLM plans a constrained action sequence; after you confirm, it actually runs on Windows and captures each step into a document. Risky actions like downloads or launching apps are flagged. Requires an AI key; the portable build does not include AI auto-control, and macOS is not supported yet.",
+    "仅安装版提供": "Installer build only",
+    "插件与快速发布": "Plugins & quick publishing",
+    "录完教程，一键准备发布宣传": "Turn a finished tutorial into publish-ready content",
+    "首页侧栏「插件」提供 CSDN、微信公众号、知乎、掘金与 PDF / 演示大纲插件：选择文档即可预览并生成发布包与 shots/ 截图；勾选确认后一键复制正文并打开平台编辑器（公众号打开本地 HTML 预览），由你登录、上传截图并手动确认发布。": "The Plugins area in the sidebar includes CSDN, WeChat Official Accounts, Zhihu, Juejin, PDF and slide outline plugins. Pick a document to preview and generate a publish package with shots/ screenshots; after confirming, one click copies the content and opens the platform editor (or opens a local HTML preview for WeChat). You log in, upload screenshots and confirm publishing manually.",
+    "选择文档，预览发布包": "Choose a document and preview the package",
+    "勾选确认，一键复制 / 打开预览": "Confirm, then copy / open preview in one click",
+    "登录平台上传截图并确认发布": "Log in, upload screenshots and confirm publish",
+    "复制指令给 Agent，自动安装并制作教程": "Send a command to your agent to install and create tutorials",
+    "把官网提供的安装指令发给 Claude Code 或其他支持 SKILL.md 的 Agent，自动下载 steplens-skill.zip 并安装到 skills 目录。目标电脑只需 Python 3，即使不安装 StepLens 也能采集步骤与截图，生成 StepLens 兼容项目、HTML 与 Markdown 教程。": "Send the install command from this website to Claude Code or any agent that supports SKILL.md; it downloads steplens-skill.zip and installs it into the skills folder automatically. The target machine only needs Python 3 and can capture steps and screenshots—and generate a StepLens-compatible project, HTML and Markdown tutorials—without StepLens installed.",
+    "适用于 Chrome / Edge 的 Manifest V3 扩展：打开网页点击开始录制，正常点击、输入、滚动、快捷键与页面跳转都会被记录并逐步截图；在弹窗中编辑标题、说明或删除步骤，导出教程包（HTML、Markdown、shots/ 与 StepLens 兼容项目），也可放入桌面端继续编辑。步骤与截图仅保存在本机浏览器。": "A Manifest V3 extension for Chrome / Edge: open a web page and click start recording; clicks, typing, scrolling, shortcuts and navigation are captured with screenshots. Edit titles, descriptions or delete steps in the popup, then export a tutorial package (HTML, Markdown, shots/ and a StepLens-compatible project) or open it in the desktop app to keep editing. Steps and screenshots stay only in your local browser.",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。

@@ -3432,3 +3432,14 @@ html[data-theme="dark"] .dl-extra-link:hover {
     grid-template-columns: 1fr;
   }
 }
+.voice .voice-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(93, 104, 100, 0.18);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+html[data-theme="dark"] .voice .voice-note {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
