@@ -575,6 +575,7 @@
     "除了桌面端录制，还可以用 Agent Skill 在任意电脑制作教程，或用浏览器扩展更方便地录制网页操作。":
       "Besides desktop recording, use the Agent Skill to create tutorials on any computer, or the browser extension to record web operations more easily.",
     "Agent Skill": "Agent Skill",
+    "Chrome / Edge": "Chrome / Edge",
     "在另一台电脑上，让 Agent 制作教程": "Let an agent create tutorials on another computer",
     "下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。":
       "Install the StepLens tutorial Skill and any computer with Python 3 can let an agent capture steps and screenshots and generate a StepLens-compatible project, HTML and Markdown tutorials—no StepLens install required to produce shareable docs.",

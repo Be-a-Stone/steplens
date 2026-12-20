@@ -3290,3 +3290,145 @@ html[data-theme="dark"] .extra-link:hover {
     align-items: flex-start;
   }
 }
+
+/* ---------------- Hero 扩展与工具下载入口 ---------------- */
+.hero-extras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 780px;
+  margin: 16px auto 0;
+}
+.hero-extras-label {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 6px rgba(8, 36, 52, 0.35);
+}
+.hero-extra-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  text-decoration: none;
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: 0 6px 18px -10px rgba(6, 30, 44, 0.4);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.hero-extra-link:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.48);
+}
+.hero-extra-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.hero-extra-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+  text-align: left;
+}
+.hero-extra-text small {
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 10px;
+  font-weight: 500;
+}
+.hero-extra-text strong {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* 下载弹窗内扩展与工具入口 */
+.dl-extras {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(20, 40, 50, 0.1);
+}
+.dl-extras-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dl-extras-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dl-extra-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(20, 40, 50, 0.12);
+  border-radius: 10px;
+  background: rgba(247, 249, 252, 0.85);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.dl-extra-link:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand);
+  background: #fff;
+}
+.dl-extra-link b {
+  font-size: 13px;
+  font-weight: 650;
+}
+.dl-extra-link small {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .dl-extras {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dark"] .dl-extra-link {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .dl-extra-link:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--brand-bright);
+}
+@media (max-width: 640px) {
+  .hero-extras {
+    gap: 8px;
+    padding: 0 14px;
+  }
+  .hero-extras-label {
+    width: 100%;
+    text-align: center;
+  }
+  .hero-extra-link {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .dl-extras-links {
+    grid-template-columns: 1fr;
+  }
+}
