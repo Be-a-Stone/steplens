@@ -565,6 +565,55 @@
                 },
               ],
             },
+            {
+              id: "plugins",
+              title: "内置插件与快速发布",
+              lead: "首页侧栏插件区可添加、移除并持久化管理本地插件；针对 CSDN、微信公众号、知乎、掘金提供快速发布准备流程，安装版与便携版均可使用。",
+              tags: ["本地插件", "快速发布", "安装版 / 便携版通用"],
+              sections: [
+                {
+                  id: "plugin-mechanism",
+                  title: "插件机制",
+                  html: `<ul>
+<li>首页侧栏「插件」区展示已添加插件，点击「添加插件」可启用或移除；配置持久化到本地存储。</li>
+<li>所有插件在本机完成内容生成与文件写出，不保存 Cookie / AppSecret、不自动登录、不自动发布，也不调用 AI 自动操控 / 屏幕操控 / MCP。</li>
+<li>安装版与便携版均可使用；便携版仍不包含 AI 自动操控功能。</li>
+<li>点击插件后选择文档，可预览内容、复制到剪贴板、保存到默认目录或选择文件夹；面向发布的插件会生成发布包（正文文件 + <code>shots/</code> + <code>发布说明.txt</code>）。</li>
+</ul>`
+                },
+                {
+                  id: "plugin-publish-blogs",
+                  title: "CSDN / 知乎 / 掘金快速发布",
+                  html: `<ol class="docs-steps">
+<li><b>选择文档并检查预览</b><br>在插件窗口选择要发布的文档，检查生成的 Markdown 文章与文件名（如 <code>&lt;标题&gt;.csdn.md</code>）。</li>
+<li><b>勾选确认</b><br>阅读平台能力与限制说明，勾选「我了解……由我手动上传截图并确认发布」后才能点击发布准备按钮。</li>
+<li><b>一键准备并前往编辑器</b><br>点击「复制正文并打开 CSDN / 知乎 / 掘金编辑器」：自动保存发布包到默认导出目录、复制 Markdown 正文到剪贴板，并打开对应编辑器（<code>editor.csdn.net/md/</code>、<code>zhuanlan.zhihu.com/write</code>、<code>juejin.cn/editor/drafts/new</code>）。</li>
+<li><b>粘贴、上传截图并发布</b><br>登录平台账号，粘贴正文，填写标题 / 摘要 / 标签等平台必填项，从发布包的 <code>shots/</code> 文件夹上传截图，检查后手动点击发布。</li>
+</ol>
+<div class="docs-note warn"><b>合规提示</b>CSDN、知乎、掘金均无官方公开文章写入 API；插件不会保存 Cookie、逆向接口或自动发布，避免账号风控与封禁风险。编辑器改版时可随时回到插件重新复制正文。</div>`
+                },
+                {
+                  id: "plugin-publish-wechat",
+                  title: "微信公众号发布准备",
+                  html: `<ol class="docs-steps">
+<li><b>选择文档并勾选确认</b><br>阅读图片与平台限制说明，勾选确认。</li>
+<li><b>保存发布包并打开 HTML 预览</b><br>点击「保存发布包并打开 HTML 预览」：写出内联样式 HTML、<code>shots/</code> 与 <code>发布说明.txt</code>，并用浏览器打开本地预览。</li>
+<li><b>复制到公众号后台</b><br>在预览页全选复制，点击「打开公众号后台」进入 <code>mp.weixin.qq.com</code> 新建图文并粘贴。</li>
+<li><b>上传图片并手动发布</b><br>正文图片需在后台重新上传（JPG / PNG，单张 &lt;1MB），填写封面与摘要，检查后手动保存草稿或发布。</li>
+</ol>
+<p>如需通过官方 API 自动创建草稿，推荐使用外部伴随工具（<code>media/uploadimg</code> → <code>material/add_material</code> → <code>draft/add</code>），凭据放环境变量 / 系统钥匙串并配置 IP 白名单；2025-07 起个人主体与未认证账号等已回收 <code>freepublish/*</code> 发布权限，因此不自动发布或群发。</p>`
+                },
+                {
+                  id: "plugin-local-tools",
+                  title: "PDF 手册与演示大纲",
+                  html: `<ul>
+<li><b>PDF 手册导出</b>：复用内置 PDF 导出，标注、打码与文字会合成进截图；截图同时复制到导出目录的 <code>shots/</code>。</li>
+<li><b>演示大纲生成</b>：生成按幻灯片分页的 Markdown 大纲（<code>---</code> 分隔），可用于 Marp、Slidev、飞书文档等。</li>
+</ul>
+<p>各平台官方 API 能力、登录授权、内容 / 图片限制与封禁风险详见仓库文档 <code>docs/research/publishing-feasibility.md</code>。</p>`
+                },
+              ],
+            },
           ],
         },
         {
@@ -1267,6 +1316,55 @@
 <li><code>&lt;all_urls&gt;</code> / <code>activeTab</code> / <code>scripting</code>: capture page events and the active tab's visible area.</li>
 <li>All steps and screenshots stay in local browser storage; nothing is uploaded. Clear the session anytime from the popup.</li>
 </ul>`
+                },
+              ],
+            },
+            {
+              id: "plugins",
+              title: "Built-in plugins & quick publishing",
+              lead: "Add, remove and persist local plugins from the sidebar plugin area. CSDN, WeChat Official Accounts, Zhihu and Juejin include a quick publishing preparation flow that works in both installer and portable builds.",
+              tags: ["Local plugins", "Quick publishing", "Installer / portable"],
+              sections: [
+                {
+                  id: "plugin-mechanism",
+                  title: "Plugin model",
+                  html: `<ul>
+<li>The sidebar Plugins area lists enabled plugins; use Add plugin to enable or remove them. The selection persists in local storage.</li>
+<li>All plugins generate content and write files locally. They never store cookies / AppSecret, never log in automatically, never publish automatically, and never call AI auto-generate / screen-control / MCP features.</li>
+<li>Available in both installer and portable builds; the portable build still excludes AI auto-generate.</li>
+<li>Pick a document to preview content, copy to clipboard, save to the default folder or choose a folder. Publishing plugins also write a publish package (content file + <code>shots/</code> + <code>发布说明.txt</code>).</li>
+</ul>`
+                },
+                {
+                  id: "plugin-publish-blogs",
+                  title: "Quick publish to CSDN / Zhihu / Juejin",
+                  html: `<ol class="docs-steps">
+<li><b>Choose a document and review</b><br>Select the document in the plugin dialog and review the generated Markdown and file name (e.g. <code>&lt;title&gt;.csdn.md</code>).</li>
+<li><b>Confirm</b><br>Read the platform capability and limits note, then tick the confirmation checkbox before the prepare button becomes available.</li>
+<li><b>Prepare and open the editor</b><br>Click “Copy content and open the CSDN / Zhihu / Juejin editor”: the publish package is saved to the default export folder, Markdown is copied to the clipboard, and the matching editor opens (<code>editor.csdn.net/md/</code>, <code>zhuanlan.zhihu.com/write</code>, <code>juejin.cn/editor/drafts/new</code>).</li>
+<li><b>Paste, upload screenshots and publish</b><br>Log in, paste the content, fill in the platform fields (title / summary / tags), upload screenshots from the package's <code>shots/</code> folder, review and click Publish manually.</li>
+</ol>
+<div class="docs-note warn"><b>Compliance</b>CSDN, Zhihu and Juejin have no official public write API. Plugins never store cookies, reverse-engineer APIs or auto-publish, avoiding account risk controls and bans. If an editor changes, simply copy again from the plugin.</div>`
+                },
+                {
+                  id: "plugin-publish-wechat",
+                  title: "WeChat Official Account preparation",
+                  html: `<ol class="docs-steps">
+<li><b>Choose a document and confirm</b><br>Read the image and platform limits, then tick the confirmation checkbox.</li>
+<li><b>Save package and open HTML preview</b><br>Click “Save package and open HTML preview”: inline-styled HTML, <code>shots/</code> and <code>发布说明.txt</code> are written and the local preview opens in the browser.</li>
+<li><b>Copy into the Official Account backend</b><br>Select all and copy from the preview, click “Open Official Account backend” to open <code>mp.weixin.qq.com</code>, create a new article and paste.</li>
+<li><b>Upload images and publish manually</b><br>Re-upload body images in the backend (JPG / PNG, under 1MB each), set cover and digest, review and save as draft or publish manually.</li>
+</ol>
+<p>For official API draft automation, use an external companion tool (<code>media/uploadimg</code> → <code>material/add_material</code> → <code>draft/add</code>) with credentials in environment variables / OS keychain and an IP allowlist. Since July 2025 personal accounts and unverified accounts lost <code>freepublish/*</code> permissions, so publishing and mass-sending are left manual.</p>`
+                },
+                {
+                  id: "plugin-local-tools",
+                  title: "PDF manual & slide outline",
+                  html: `<ul>
+<li><b>PDF manual export</b>: reuses the built-in PDF export with annotations, redactions and text baked into screenshots; images are also copied to <code>shots/</code>.</li>
+<li><b>Slide outline</b>: generates a slide-separated Markdown outline (<code>---</code>) for Marp, Slidev, Feishu Docs and similar tools.</li>
+</ul>
+<p>For official API capabilities, authentication, content / image limits and ban risks per platform, see <code>docs/research/publishing-feasibility.md</code> in the repository.</p>`
                 },
               ],
             },
