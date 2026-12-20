@@ -70,9 +70,10 @@
 - 再执行 `VITE_PORTABLE_BUILD=1 npx tauri build --no-bundle --features portable` 构建便携版变体：Rust `portable` feature 编译排除 `automation`/`mcp`/`tool_install` 及相关命令与 `new_ai` 快捷键，前端按 `AI_AUTOMATION_ENABLED` 隐藏「AI 自动生成」模式、屏幕操控设置与相关按钮。
 - 产物归档到 `~/Desktop/result/<版本>/`（Windows 即 `C:\Users\admin\Desktop\result\<版本>\`，可用 `STEPLENS_RESULT_DIR` 覆盖）：
   - `StepLens_<版本>_x64-setup.exe`（NSIS 安装包，完整功能）
-  - `StepLens_<版本>_x64-portable.exe`（便携版，仅手动录制，源文件 `target/release/steplens-desktop.exe`）
+  - `StepLens_<版本>_x64-portable.exe`（便携版，保留手动录制/编辑导出/内置插件与可选 AI 文案，不含 AI 自动操控、屏幕操控与 MCP；数据位于 exe 同级 `StepLensData/`，源文件 `target/release/steplens-desktop.exe`）
   - Android 工具链可用时尝试构建 `StepLens_<版本>_android.apk`（`STEPLENS_SKIP_ANDROID=1` 可跳过）。
-- 调用 `scripts/windows/publish-release.sh <版本> <setup.exe>` 发布 GitHub Release（`STEPLENS_SKIP_RELEASE=1` 只打包不发布）。
+- 调用 `scripts/windows/publish-release.sh <版本> <setup.exe> [portable.exe]` 发布 GitHub Release（`STEPLENS_SKIP_RELEASE=1` 只打包不发布）；便携版显式使用归档目录中的 `StepLens_<版本>_x64-portable.exe`，并一并上传归档目录生成的 `SHA256SUMS.txt`。
+- 便携版归档后执行自检：确认不含 AI 自动操控 / 屏幕操控 / MCP 命令，且包含插件与诊断命令。
 - 其他环境变量：`STEPLENS_RESULT_DIR`、`STEPLENS_REPO`、`STEPLENS_RELEASE_TARGET`。
 
 ### GitHub Release 说明统一结构
@@ -80,7 +81,7 @@
 - 由 `scripts/windows/release-notes.mjs`（`buildReleaseNotes(version, repo)`）自动生成，`publish-release.sh`（gh 与 REST 路径）与 `publish-release.mjs` 均调用：
   1. 标题：`## StepLens v<版本>（测试版 / 预览版 / Beta 版 / 正式版）`
   2. 版本概述段落（阶段说明 + 指向 What's new）
-  3. `### Download` 表格：逐行列出 Windows 安装包 `StepLens_<版本>_x64-setup.exe`、便携版 `StepLens_<版本>_x64-portable.exe`、Android `StepLens_<版本>_android.apk` 的 Release 资产下载链接、格式/适用平台与安装方式
+  3. `### Download` 表格：逐行列出 Windows 安装包 `StepLens_<版本>_x64-setup.exe`、便携版 `StepLens_<版本>_x64-portable.exe`、Android `StepLens_<版本>_android.apk` 及 `SHA256SUMS.txt` 的 Release 资产下载链接、格式/适用平台与安装方式
   4. `**安装说明**` 列表（含 Windows SmartScreen 未签名提示、Android 未知来源安装、macOS 当前需源码构建）
   5. `## What's new`：自动从 `CHANGELOG.md` 对应版本条目完整提取
 - 发布通道：优先 `gh` CLI；不可用时回退 GitHub REST API（`publish-release.mjs`，凭据取自本机 `git credential fill` 的 GitHub token）。两条路径在 Release 已存在时都会更新说明并覆盖上传资产（REST 用 `PATCH /repos/<repo>/releases/<id>`）。

@@ -108,7 +108,7 @@
                   html: `<div class="docs-table-wrap"><table>
 <thead><tr><th>平台</th><th>形态</th><th>说明</th></tr></thead>
 <tbody>
-<tr><td>Windows 10 / 11 x64</td><td>NSIS 安装版 / 免安装便携版</td><td>安装版为完整功能，含 AI 自动生成（预览）与屏幕操控工具；便携版仅保留手动录制</td></tr>
+<tr><td>Windows 10 / 11 x64</td><td>NSIS 安装版 / 免安装便携版</td><td>安装版为完整功能，含 AI 自动生成（预览）与屏幕操控工具；便携版保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动操控与屏幕操控</td></tr>
 <tr><td>macOS 13+</td><td>通用 DMG（Apple Silicon / Intel）</td><td>录制 → 自动圈选 → 编辑 → 导出；AI 自动生成暂不支持</td></tr>
 <tr><td>Android Beta 版</td><td>APK（Android 7.0+）</td><td>无障碍屏幕录制并自动生成步骤与截图，文档浏览、编辑与快速发送；导出界面演示，真实文件导出接入中</td></tr>
 </tbody>
@@ -138,7 +138,7 @@
                   title: "Windows",
                   html: `<ul>
 <li><strong>安装版</strong>（<code>StepLens_&lt;版本&gt;_x64-setup.exe</code>）：双击运行按向导安装，支持自定义安装目录，可在应用内检查更新并自动安装新版本。</li>
-<li><strong>便携版</strong>（<code>StepLens_&lt;版本&gt;_x64-portable.exe</code>）：免安装，下载后直接运行；仅保留手动录制功能（不含 AI 自动生成 / 自动操控、屏幕操控与 MCP 服务），检查更新时会提示跳转 GitHub Release 页面。</li>
+<li><strong>便携版</strong>（<code>StepLens_&lt;版本&gt;_x64-portable.exe</code>）：免安装，下载后直接运行；数据保存在 exe 同级的 <code>StepLensData/</code>（可用 <code>STEPLENS_DATA_DIR</code> 覆盖），与安装版 <code>%APPDATA%\\StepLens</code> 隔离。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 自动操控、屏幕操控与 MCP 服务；检查更新为只读检查，提供更新说明与便携版下载链接，需手动下载并替换 exe。</li>
 </ul>
 <p>安装包未做代码签名，首次运行可能触发 SmartScreen 提示，请选择「更多信息 → 仍要运行」。</p>`
                 },
@@ -677,8 +677,8 @@
                   title: "版本检测",
                   html: `<ul>
 <li><strong>安装版</strong>：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时自动解析并展示对应 Release 的更新说明（新增 / 修复 / 变更等条目）。</li>
-<li><strong>下载进度与自动安装</strong>：下载新版本安装包时实时展示已下载大小、总大小与百分比进度条；下载完成后 Windows 安装版自动静默覆盖安装并重启进入新版本。</li>
-<li><strong>便携版</strong>：点击「检查更新」提示该功能受限，并询问是否跳转到 GitHub 最新 Release 页面。</li>
+<li><strong>下载进度与自动安装</strong>：下载新版本安装包时实时展示已下载大小、总大小与百分比进度条；下载完成后校验文件大小与 <code>SHA256SUMS.txt</code> 中的 SHA256，校验通过后 Windows 安装版自动静默覆盖安装并重启进入新版本。</li>
+<li><strong>便携版</strong>：点击「检查更新」进行只读版本检查，展示最新版本、更新说明与 Windows 便携版资产链接；点击「下载便携版」在浏览器打开下载，手动替换 exe 即可升级，不会自动下载或安装。</li>
 </ul>`
                 },
                 {
@@ -767,7 +767,7 @@
                   html: `<ul>
 <li><strong>Windows 首次打开出现 SmartScreen 提示</strong>：安装包未做代码签名，请选择「更多信息 → 仍要运行」。</li>
 <li><strong>macOS 首次打开被阻止</strong>：产物使用本地自签名、未做 Apple 公证，需在「系统设置 → 隐私与安全性」中允许。</li>
-<li><strong>便携版为什么不能自动更新？</strong>便携版检查更新时仅提示并跳转到 GitHub Release 页面，请手动下载新版本。</li>
+<li><strong>便携版为什么不能自动更新？</strong>便携版不执行应用内下载与安装，检查更新只展示更新说明与便携版下载链接；下载新版便携版后退出应用、替换当前 exe 即可，数据目录 <code>StepLensData/</code> 保留不动。</li>
 </ul>`
                 },
               ],

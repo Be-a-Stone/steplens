@@ -166,9 +166,10 @@ cd apps/desktop && npm run package:win
 
 ### 版本检测
 
-- **安装版**：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时提供「下载新版本安装包」，直接下载对应版本的 Windows 安装包到系统下载目录。
-- **便携版**：点击「检查更新」提示该功能受限，并询问是否跳转到 GitHub 最新 Release 页面；确认后在默认浏览器打开最新 Release 页面。
-- **便携版功能范围**：仅保留手动录制能力，不包含「AI 自动生成 / 自动操控」、屏幕操控环境检测与 MCP 服务（通过独立构建变体 `--features portable` + 前端 `VITE_PORTABLE_BUILD=1` 排除）；安装版保持完整功能。
+- **安装版**：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时展示更新说明，下载对应安装包后校验文件大小与 `SHA256SUMS.txt` 中的 SHA256，校验通过才启动安装程序。
+- **便携版**：点击「检查更新」进行只读版本检查，展示最新版本、更新说明与 Windows 便携版资产下载链接，点击「下载便携版」在浏览器打开下载；不自动下载安装，替换 exe 即可升级，数据保存在 exe 同级的 `StepLensData/`。
+- **便携版功能范围**：保留手动录制、编辑导出、内置插件与可选 AI 文案；不包含「AI 自动生成 / 自动操控」、屏幕操控环境检测/工具与 MCP 服务（通过独立构建变体 `--features portable` + 前端 `VITE_PORTABLE_BUILD=1` 排除）；安装版保持完整功能。
+- **数据目录**：安装版数据位于 `%APPDATA%\StepLens`，便携版位于 exe 同级 `StepLensData/`（可用 `STEPLENS_DATA_DIR` 覆盖），两版本的数据、设置、插件配置与 WebView 数据目录相互隔离。
 - 运行形态通过可执行文件名（`portable`）、安装目录及 NSIS 安装钩子写入的 `install-mode.txt` 标记区分；NSIS 安装版支持自定义安装目录。
 - 可通过环境变量 `STEPLENS_UPDATE_RELEASES_URL` 覆盖版本信息接口（默认 GitHub Releases API）。
 

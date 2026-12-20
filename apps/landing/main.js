@@ -815,7 +815,7 @@
     "不保存平台凭据": "No platform credentials stored",
     "下载 StepLens": "Download StepLens",
     "1.0.0-beta.1 Beta 版 · 免费 · 纯本地操作": "1.0.0-beta.1 Beta · Free · Fully local",
-    "安装版完整功能 · 便携版仅手动录制": "Full installer · manual recording only on portable",
+    "安装版完整功能 · 便携版不含 AI 自动操控": "Full installer · portable excludes AI auto-control",
     "录制、自动圈选与操作识别": "Recording, auto highlight and action recognition",
     "多格式导出 HTML / Markdown / Word / PDF": "Export to HTML / Markdown / Word / PDF",
     "AI 文案；AI 自动生成仅安装版": "AI copy; AI auto-generate in installer only",
