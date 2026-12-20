@@ -32,8 +32,8 @@
         file: "StepLens_" + version + "_universal.dmg",
       },
       android: {
-        zh: "Android APK",
-        en: "Android APK",
+        zh: "Android APK（Android 7.0+）",
+        en: "Android APK (Android 7.0+)",
         file: "StepLens_" + version + "_android.apk",
       },
     },

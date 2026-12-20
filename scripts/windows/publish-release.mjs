@@ -44,8 +44,9 @@ async function createOrGet() {
     }),
   });
   if (r.status === 201) {
+    const rel = await r.json();
     console.log(`[release] 创建 ${tag}`);
-    return (await r.json()).upload_url;
+    return { uploadUrl: rel.upload_url, releaseId: rel.id };
   }
   if (r.status === 422) {
     const g = await fetch(`${API}/repos/${REPO}/releases/tags/${tag}`, { headers });
@@ -62,11 +63,34 @@ async function createOrGet() {
       } else {
         console.error(`[release] ${tag} 已存在，但更新说明失败 ${p.status}: ${await p.text()}`);
       }
-      return p.status === 200 ? (await p.json()).upload_url : rel.upload_url;
+      const updated = p.status === 200 ? await p.json() : rel;
+      return { uploadUrl: updated.upload_url, releaseId: updated.id };
     }
   }
   console.error(`[release] 创建 ${tag} 失败 ${r.status}: ${await r.text()}`);
   return null;
+}
+
+async function removeExistingAssets(releaseId, names) {
+  try {
+    const r = await fetch(`${API}/repos/${REPO}/releases/${releaseId}/assets?per_page=100`, { headers });
+    if (!r.ok) return;
+    const assets = await r.json();
+    for (const a of assets) {
+      if (!names.includes(a.name)) continue;
+      const d = await fetch(`${API}/repos/${REPO}/releases/assets/${a.id}`, {
+        method: "DELETE",
+        headers,
+      });
+      if (d.ok || d.status === 204) {
+        console.log(`[release]   - 移除已有资产 ${a.name}`);
+      } else {
+        console.error(`[release]   ! 移除已有资产 ${a.name} 失败 ${d.status}: ${await d.text()}`);
+      }
+    }
+  } catch (e) {
+    console.error(`[release]   ! 读取已有资产失败：${e}`);
+  }
 }
 
 async function upload(uploadUrl, file, name) {
@@ -86,13 +110,14 @@ async function upload(uploadUrl, file, name) {
 }
 
 (async () => {
-  const uploadUrl = await createOrGet();
-  if (!uploadUrl) {
+  const release = await createOrGet();
+  if (!release?.uploadUrl) {
     process.exitCode = 1;
     return;
   }
+  const uploads = [];
   const outDir = path.dirname(setup);
-  await upload(uploadUrl, setup, path.basename(setup));
+  uploads.push([setup, path.basename(setup)]);
   const portable =
     portableArg && portableArg.trim()
       ? portableArg.trim()
@@ -103,7 +128,7 @@ async function upload(uploadUrl, file, name) {
       console.error(`[release]    ! 便携版文件名不符合发布资产命名，跳过：${portable}`);
       process.exitCode = 1;
     } else {
-      await upload(uploadUrl, portable, expectedPortableName);
+      uploads.push([portable, expectedPortableName]);
     }
   } else {
     console.error(`[release]    ! 未找到便携版，跳过：${portable}`);
@@ -111,13 +136,20 @@ async function upload(uploadUrl, file, name) {
   const manifest =
     manifestArg && manifestArg.trim() ? manifestArg.trim() : path.join(outDir, "SHA256SUMS.txt");
   if (fs.existsSync(manifest)) {
-    await upload(uploadUrl, manifest, "SHA256SUMS.txt");
+    uploads.push([manifest, "SHA256SUMS.txt"]);
   } else {
     console.error(`[release]    ! 未找到 SHA256SUMS.txt，跳过：${manifest}`);
   }
   const apk = path.join(outDir, `StepLens_${version}_android.apk`);
   if (fs.existsSync(apk)) {
-    await upload(uploadUrl, apk, path.basename(apk));
+    uploads.push([apk, path.basename(apk)]);
+  }
+  await removeExistingAssets(
+    release.releaseId,
+    uploads.map(([, name]) => name),
+  );
+  for (const [file, name] of uploads) {
+    await upload(release.uploadUrl, file, name);
   }
   console.log(`[release] 完成：https://github.com/${REPO}/releases/tag/${tag}`);
 })();
