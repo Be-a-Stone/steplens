@@ -1170,6 +1170,19 @@
     }
     langOpts.forEach((el) => el.classList.toggle("on", el.dataset.lang === currentLang));
     applyText(currentLang);
+    stageSwitchButtons.forEach((btn) => {
+      const target = btn.getAttribute("data-stage-target");
+      const label =
+        target === "android"
+          ? currentLang === "en"
+            ? "Switch to Android UI"
+            : "切换到 Android 端 UI"
+          : currentLang === "en"
+            ? "Switch to Desktop UI"
+            : "切换到桌面端 UI";
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    });
     renderStep(currentStep);
     if (dlModal && !dlModal.hidden) renderDownloadModal();
     updateThemeUi();
