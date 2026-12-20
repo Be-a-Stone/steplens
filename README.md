@@ -164,7 +164,7 @@ cd apps/desktop && npm run package:win
   ```
   提供 `sl_status`、`sl_screenshot`、`sl_launch_app`、`sl_click_element`、`sl_set_value`、`sl_type_text`、`sl_press_keys`、`sl_wait` 工具，其他 agent 可经 MCP 截图并协同操控本机屏幕与软件。
 
-### 版本检测（设置 → 版本检测）
+### 版本检测
 
 - **安装版**：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时提供「下载新版本安装包」，直接下载对应版本的 Windows 安装包到系统下载目录。
 - **便携版**：点击「检查更新」提示该功能受限，并询问是否跳转到 GitHub 最新 Release 页面；确认后在默认浏览器打开最新 Release 页面。
