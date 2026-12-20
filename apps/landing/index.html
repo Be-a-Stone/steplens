@@ -19,9 +19,9 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261220e" />
-    <script src="download-config.js?v=20261220e" defer></script>
-    <script src="main.js?v=20261220e" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261220f" />
+    <script src="download-config.js?v=20261220f" defer></script>
+    <script src="main.js?v=20261220f" defer></script>
   </head>
   <body>
     <div class="page">
@@ -202,7 +202,7 @@
           </div>
 
           <div class="stage" data-stage-view="desktop">
-            <div class="stage-switch" role="tablist" aria-label="选择界面展示">
+            <div class="stage-switch stage-switch-edge" role="tablist" aria-label="选择界面展示">
               <button
                 type="button"
                 role="tab"
@@ -210,6 +210,7 @@
                 data-stage-target="desktop"
                 aria-selected="true"
               >
+                <span class="stage-edge-dot" aria-hidden="true"></span>
                 桌面端 UI
               </button>
               <button
@@ -219,9 +220,9 @@
                 data-stage-target="android"
                 aria-selected="false"
               >
+                <span class="stage-edge-dot" aria-hidden="true"></span>
                 Android 端 UI
               </button>
-              <span class="stage-switch-hint">在展示区滚动鼠标滚轮切换</span>
             </div>
             <div class="stage-view stage-view-desktop" data-stage-panel="desktop">
             <div class="window">
@@ -331,42 +332,6 @@
               </div>
             </div>
 
-            <div class="phone-float" aria-hidden="true">
-              <div class="phone-screen">
-                <div class="phone-head">
-                  <span class="phone-mark"></span>
-                  <div>
-                    <b>StepLens</b>
-                    <small>分步文档助手</small>
-                  </div>
-                  <span class="phone-badge">Beta 版</span>
-                </div>
-                <div class="phone-title">录制你的操作，<br />自动成文</div>
-                <div class="phone-sub">边操作边截图，自动圈选并生成步骤。</div>
-                <div class="phone-card">
-                  <div class="phone-card-line">
-                    <span class="phone-icon"></span>
-                    <div>
-                      <b>手动录制</b>
-                      <small>自己操作，边录边截图</small>
-                    </div>
-                  </div>
-                  <div class="phone-progress"><i></i></div>
-                </div>
-                <div class="phone-doc">
-                  <span class="phone-doc-cover"></span>
-                  <div>
-                    <b>如何导出月度报表</b>
-                    <small>4 步 · Numbers · 刚刚</small>
-                  </div>
-                  <span class="phone-arrow">→</span>
-                </div>
-                <div class="phone-tabbar">
-                  <span class="on">文档</span>
-                  <span>设置</span>
-                </div>
-              </div>
-            </div>
             </div>
 
             <div class="stage-view stage-view-android" data-stage-panel="android" hidden>
@@ -455,7 +420,7 @@
                 </div>
               </div>
             </div>
-            <p class="stage-hint">在展示区滚动鼠标滚轮切换界面；桌面端可点击左侧步骤查看状态</p>
+            <p class="stage-hint">悬停展示区可在左侧切换桌面端 / Android 端界面；桌面端可点击步骤查看状态</p>
           </div>
         </section>
 

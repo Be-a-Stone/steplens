@@ -363,9 +363,6 @@
   const stagePanels = Array.from(document.querySelectorAll("[data-stage-panel]"));
   const STAGE_VIEWS = ["desktop", "android"];
   let currentStageView = "desktop";
-  let stageWheelAccum = 0;
-  let stageWheelResetTimer = 0;
-  let stageWheelLocked = false;
 
   function renderStageView(view) {
     if (!STAGE_VIEWS.includes(view)) return;
@@ -386,35 +383,6 @@
       renderStageView(btn.getAttribute("data-stage-target") || "desktop");
     });
   });
-
-  if (stageEl) {
-    stageEl.addEventListener(
-      "wheel",
-      (e) => {
-        const rawDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-        if (Math.abs(rawDelta) < 2) return;
-        e.preventDefault();
-        if (stageWheelLocked) return;
-        stageWheelAccum += rawDelta;
-        window.clearTimeout(stageWheelResetTimer);
-        stageWheelResetTimer = window.setTimeout(() => {
-          stageWheelAccum = 0;
-        }, 220);
-        if (Math.abs(stageWheelAccum) < 24) return;
-        const dir = stageWheelAccum > 0 ? 1 : -1;
-        stageWheelAccum = 0;
-        const idx = STAGE_VIEWS.indexOf(currentStageView);
-        const next = STAGE_VIEWS[(idx + dir + STAGE_VIEWS.length) % STAGE_VIEWS.length];
-        renderStageView(next);
-        stageWheelLocked = true;
-        window.setTimeout(() => {
-          stageWheelLocked = false;
-        }, 620);
-      },
-      { passive: false },
-    );
-  }
-
 
   /* ---------------- 界面文案（中 / 英） ---------------- */
   const UI = {
@@ -727,6 +695,7 @@
     "文档浏览与编辑": "Browse and edit documents",
     "快速分享": "Quick share",
     "浅色 / 深色主题": "Light / dark theme",
+    "悬停展示区可在左侧切换桌面端 / Android 端界面；桌面端可点击步骤查看状态": "Hover over the showcase to switch between Desktop UI and Android UI on the left; on desktop, click a step to preview it",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
