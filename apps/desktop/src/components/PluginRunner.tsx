@@ -234,15 +234,42 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
         aria-label={plugin.name}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
-          <span className="modal-icon">
-            <Icon name={plugin.icon} size={18} />
+        <div className="modal-head plugin-runner-head">
+          <span className="modal-icon plugin-hero-icon">
+            <Icon name={plugin.icon} size={20} />
           </span>
-          <div>
-            <h3>{plugin.name}</h3>
+          <div className="plugin-hero-main">
+            <div className="plugin-hero-title">
+              <h3>{plugin.name}</h3>
+              {publish ? (
+                <span className={`plugin-publish-mode ${publish.mode}`}>{publish.modeLabel}</span>
+              ) : (
+                <span className="plugin-publish-mode local">本地工具</span>
+              )}
+            </div>
             <p>{plugin.desc}。全部在本机处理，不依赖 AI 自动操控，安装版与便携版均可使用。</p>
+            <div className="plugin-hero-badges">
+              <span>
+                <Icon name="check" size={11} /> 本地处理
+              </span>
+              <span>
+                <Icon name="check" size={11} /> 不保存 Cookie / 凭据
+              </span>
+              <span>
+                <Icon name="check" size={11} /> 安装版 + 便携版通用
+              </span>
+            </div>
           </div>
         </div>
+
+        <ul className="plugin-highlights" aria-label="功能亮点">
+          {plugin.highlights.map((h) => (
+            <li key={h}>
+              <Icon name="check" size={12} />
+              <span>{h}</span>
+            </li>
+          ))}
+        </ul>
 
         {projects.length === 0 ? (
           <div className="plugin-empty">
@@ -282,6 +309,17 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
               <div className="plugin-loading">正在读取文档…</div>
             ) : (
               <>
+                {!publish && plugin.usageSteps && plugin.usageSteps.length > 0 && (
+                  <section className="plugin-usage-box" aria-label="使用流程">
+                    <div className="plugin-usage-title">使用流程</div>
+                    <ol className="plugin-usage-steps">
+                      {plugin.usageSteps.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+
                 {!isPdf && (
                   <div className="plugin-preview-block">
                     <div className="plugin-preview-head">
@@ -367,11 +405,26 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
                   </section>
                 )}
 
+                <div className="plugin-section-label">注意事项</div>
                 <ul className="plugin-notes">
                   {output.notes.map((note, i) => (
                     <li key={i}>{note}</li>
                   ))}
                 </ul>
+
+                {plugin.faq && plugin.faq.length > 0 && (
+                  <details className="plugin-faq">
+                    <summary>常见问题（{plugin.faq.length}）</summary>
+                    <div className="plugin-faq-list">
+                      {plugin.faq.map((item, i) => (
+                        <div key={i} className="plugin-faq-item">
+                          <b>{item.q}</b>
+                          <p>{item.a}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
 
                 {defaultDir && (
                   <p className="plugin-default-dir">

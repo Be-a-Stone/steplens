@@ -25,6 +25,11 @@ export type PluginPublish = {
   openEditorAfter?: boolean;
 };
 
+export type PluginFaq = {
+  q: string;
+  a: string;
+};
+
 export type PluginDef = {
   id: string;
   name: string;
@@ -36,8 +41,14 @@ export type PluginDef = {
   formatLabel: string;
   /// 输出文件名后缀（PDF 插件沿用导出命令的标题文件名）。
   fileSuffix: string;
+  /// 功能亮点（插件中心与详情页展示）。
+  highlights: string[];
+  /// 本地工具类插件的使用步骤。
+  usageSteps?: string[];
   /// 使用提示与平台限制说明。
   notes: string[];
+  /// 常见问题（可折叠展示）。
+  faq?: PluginFaq[];
   /// 面向快速发布宣传的平台辅助发布配置（可选）。
   publish?: PluginPublish;
 };
@@ -54,10 +65,26 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "article",
     formatLabel: "CSDN Markdown",
     fileSuffix: ".csdn.md",
+    highlights: [
+      "一键复制 Markdown 正文",
+      "自动保存发布包与 shots/ 截图",
+      "直接打开 CSDN Markdown 编辑器",
+      "不保存 Cookie / 不自动发布",
+    ],
     notes: [
       "生成带步骤小节、说明与截图引用的 Markdown 文章，同时把截图复制到同目录 shots/ 文件夹。",
       "CSDN 没有公开的文章发布 API：一键动作只复制正文并打开 CSDN Markdown 编辑器，需登录后手动上传截图并确认发布。",
       "插件不会保存 Cookie 或自动登录、自动发布到 CSDN。",
+    ],
+    faq: [
+      {
+        q: "为什么插件不直接自动发布到 CSDN？",
+        a: "CSDN 没有公开写入 API，调用内部签名接口或自动操作浏览器可能违反平台规则并触发风控。插件只负责准备内容并打开编辑器，由你登录并确认发布。",
+      },
+      {
+        q: "Markdown 里的截图需要手动上传吗？",
+        a: "是的。发布包会生成 shots/ 文件夹并保存全部截图；在 CSDN 编辑器中按步骤插入或批量上传即可。",
+      },
     ],
     publish: {
       platform: "CSDN",
@@ -88,10 +115,26 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "wechat",
     formatLabel: "公众号 HTML",
     fileSuffix: ".wechat.html",
+    highlights: [
+      "内联样式公众号图文 HTML",
+      "一键生成发布包并打开本地预览",
+      "保留高亮 / 打码 / 文字标注",
+      "不保存 AppSecret / 不自动发布",
+    ],
     notes: [
       "生成内联样式的公众号图文 HTML，并把截图复制到同目录 shots/ 文件夹。",
       "公众号正文图片需在后台重新上传（JPG/PNG，单张小于 1MB）；官方草稿 API 需 AppID/AppSecret 与服务器端调用，桌面插件不保存凭据。",
       "插件仅生成草稿与本地预览，不自动登录、不调用公众号发布接口。",
+    ],
+    faq: [
+      {
+        q: "公众号正文图片为什么需要重新上传？",
+        a: "公众号正文图片必须使用微信后台或 uploadimg 接口托管的 URL，外部或本地图片会被过滤；插件会把截图放进 shots/，请在公众号后台上传（单张 JPG/PNG 小于 1MB）。",
+      },
+      {
+        q: "可以自动创建公众号草稿吗？",
+        a: "官方提供 draft/add 等草稿接口，但需要 AppID/AppSecret、服务器端调用与 IP 白名单。桌面插件不保存凭据；如需自动建草稿，请使用外部官方 API 工具并仅保存为草稿，由你在公众号后台发布。",
+      },
     ],
     publish: {
       platform: "微信公众号",
@@ -122,10 +165,22 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "article",
     formatLabel: "知乎 Markdown",
     fileSuffix: ".zhihu.md",
+    highlights: [
+      "适配知乎专栏的图文 Markdown",
+      "一键复制正文并打开专栏编辑器",
+      "自动保存发布包与截图",
+      "不保存 Cookie / 不自动发布",
+    ],
     notes: [
       "生成适合知乎专栏的图文 Markdown，并复制截图到 shots/。",
       "知乎没有官方文章发布 API：一键动作只复制正文并打开专栏编辑器，图片与发布需手动完成。",
       "插件不保存 Cookie、不自动登录或发布。",
+    ],
+    faq: [
+      {
+        q: "知乎支持一键发布吗？",
+        a: "知乎没有官方写作 API。插件会复制 Markdown 并打开专栏编辑器，你只需粘贴、上传截图与填写标题/话题后手动发布。",
+      },
     ],
     publish: {
       platform: "知乎",
@@ -155,10 +210,22 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "article",
     formatLabel: "掘金 Markdown",
     fileSuffix: ".juejin.md",
+    highlights: [
+      "Markdown 优先，适配掘金编辑器",
+      "一键复制正文并打开草稿编辑器",
+      "自动保存发布包与截图",
+      "不保存 Cookie / 不自动发布",
+    ],
     notes: [
       "生成适合掘金的 Markdown 文章，并复制截图到 shots/。",
       "掘金无官方公开写入 API：一键动作只复制正文并打开草稿编辑器，图片需手动上传。",
       "插件不保存 Cookie、不自动登录或发布。",
+    ],
+    faq: [
+      {
+        q: "掘金文章如何带上截图？",
+        a: "发布包中的 shots/ 文件夹保存了全部步骤截图；在掘金编辑器中按步骤上传或拖入即可。",
+      },
     ],
     publish: {
       platform: "掘金",
@@ -188,9 +255,26 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "pdf",
     formatLabel: "PDF（.pdf）",
     fileSuffix: ".pdf",
+    highlights: [
+      "复用内置 PDF 导出引擎",
+      "标注 / 打码 / 文字合成进截图",
+      "自动复制 shots/ 原始截图",
+      "无需联网 / 本地生成",
+    ],
+    usageSteps: [
+      "选择要导出的文档，确认文档标题与步数。",
+      "点击「导出 PDF 到默认目录」或「选择文件夹…」选择导出位置。",
+      "完成后点击「在文件夹中显示」定位 PDF 与 shots/ 截图。",
+    ],
     notes: [
       "复用 StepLens 内置 PDF 导出，把标注、打码与文字合成进截图。",
       "截图会同时复制到导出目录的 shots/ 文件夹，便于后续二次排版。",
+    ],
+    faq: [
+      {
+        q: "PDF 与编辑器里看到的样式一致吗？",
+        a: "PDF 会使用与导出 HTML/Word 相同的步骤内容，并把当前标注、打码与文字合成到截图中。",
+      },
     ],
   },
   {
@@ -201,9 +285,26 @@ export const PRESET_PLUGINS: PluginDef[] = [
     outputKind: "slides",
     formatLabel: "演示大纲 Markdown",
     fileSuffix: ".slides.md",
+    highlights: [
+      "封面 + 每步一页 + 总结页",
+      "标准 Markdown（--- 分页）",
+      "截图引用 shots/ 文件夹",
+      "可用于 Marp / Slidev / 飞书文档",
+    ],
+    usageSteps: [
+      "选择文档并检查生成的幻灯片大纲预览。",
+      "点击「复制大纲 Markdown」或「保存到默认目录」。",
+      "粘贴到 Marp、Slidev、飞书文档等演示工具中。",
+    ],
     notes: [
       "生成按幻灯片分页的 Markdown 大纲（--- 分隔），可直接用于 Marp、Slidev、飞书文档等。",
       "包含封面、每步一张幻灯片与总结页，截图引用同目录 shots/ 文件夹。",
+    ],
+    faq: [
+      {
+        q: "生成的截图能在演示工具里显示吗？",
+        a: "Markdown 引用了 shots/ 文件夹中的截图，请保持大纲文件与 shots/ 在同级目录，或复制到演示工具对应的资源目录。",
+      },
     ],
   },
 ];

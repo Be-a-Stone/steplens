@@ -4149,3 +4149,273 @@ html.overlay-window #root {
   font-family: var(--mono);
   font-size: 11.5px;
 }
+
+/* ---------------- 插件中心 & 插件详情增强 ---------------- */
+.plugin-picker {
+  width: 720px;
+}
+.plugin-picker-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.plugin-picker-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.plugin-picker-step b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+}
+.plugin-picker-step span {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plugin-picker-step small {
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.plugin-picker-list {
+  gap: 9px;
+}
+.plugin-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 12px 13px;
+}
+.plugin-choice.added {
+  opacity: 1;
+  border-color: rgba(27, 117, 104, 0.32);
+}
+.plugin-choice-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.plugin-choice-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+.plugin-choice-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.plugin-mode-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.plugin-mode-tag.publish {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.plugin-mode-tag.local {
+  border-color: transparent;
+  background: var(--surface-3);
+  color: var(--sub);
+}
+.plugin-choice-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.plugin-choice-highlights span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+}
+.plugin-choice-highlights svg {
+  color: var(--brand, var(--accent));
+}
+.plugin-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand, var(--accent));
+  font-weight: 600;
+}
+.plugin-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.plugin-picker-count {
+  margin-right: auto;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.plugin-runner {
+  width: 780px;
+  max-width: 100%;
+  overflow-y: auto;
+}
+.plugin-runner-head {
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.plugin-hero-icon {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 8px !important;
+}
+.plugin-hero-main {
+  min-width: 0;
+  flex: 1;
+}
+.plugin-hero-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plugin-hero-title h3 {
+  margin: 0 !important;
+}
+.plugin-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.plugin-hero-badges span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+}
+.plugin-hero-badges svg {
+  color: var(--brand, var(--accent));
+}
+.plugin-highlights {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.plugin-highlights li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.plugin-highlights svg {
+  color: var(--brand, var(--accent));
+  flex: none;
+}
+.plugin-publish-mode.local {
+  background: var(--surface-3);
+  color: var(--sub);
+}
+.plugin-usage-box {
+  margin: 10px 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.plugin-usage-title {
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.plugin-usage-steps {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.plugin-section-label {
+  margin: 2px 0 4px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.plugin-faq {
+  margin: 0 0 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+.plugin-faq summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plugin-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.plugin-faq-item b {
+  display: block;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plugin-faq-item p {
+  margin: 2px 0 0 !important;
+  color: var(--sub) !important;
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
+@media (max-width: 720px) {
+  .plugin-picker-guide {
+    grid-template-columns: 1fr;
+  }
+  .plugin-choice-head {
+    flex-wrap: wrap;
+  }
+}
