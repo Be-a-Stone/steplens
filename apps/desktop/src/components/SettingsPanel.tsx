@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, type AppVersionInfo, type BrowserSolution, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
+import { api, type AppVersionInfo, type BrowserSolution, type DataInfo, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder, { isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon from "./Icon";
@@ -203,6 +203,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [browserCheckBusy, setBrowserCheckBusy] = useState(false);
   const [browserCheckError, setBrowserCheckError] = useState<string | null>(null);
   const [versionInfo, setVersionInfo] = useState<AppVersionInfo | null>(null);
+  const [dataInfo, setDataInfo] = useState<DataInfo | null>(null);
   const [updateResult, setUpdateResult] = useState<UpdateCheck | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
@@ -397,6 +398,43 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       .then(setVersionInfo)
       .catch(() => {});
   }, [category, versionInfo]);
+
+  useEffect(() => {
+    if (category !== "about" || dataInfo) return;
+    api
+      .getDataInfo()
+      .then(setDataInfo)
+      .catch(() => {});
+  }, [category, dataInfo]);
+
+  const copyDiagnostics = async () => {
+    if (!dataInfo) return;
+    const lines = [
+      `StepLens v${dataInfo.currentVersion}`,
+      `运行形态：${dataInfo.edition === "installer" ? "安装版" : "便携版"}（build=${dataInfo.buildVariant}）`,
+      `程序路径：${dataInfo.exePath}`,
+      `数据目录：${dataInfo.dataDir}`,
+      `项目目录：${dataInfo.projectsDir}`,
+      `设置文件：${dataInfo.settingsPath}`,
+      `插件配置：${dataInfo.pluginsPath}`,
+      `WebView 数据：${dataInfo.webviewDataDir ?? "系统默认（与安装版共享）"}`,
+    ];
+    try {
+      await api.copyText(lines.join("\n"));
+      toast("诊断信息已复制到剪贴板");
+    } catch (e) {
+      toast(`复制诊断信息失败：${e}`);
+    }
+  };
+
+  const openDataDir = async () => {
+    if (!dataInfo) return;
+    try {
+      await api.revealPath(dataInfo.dataDir);
+    } catch (e) {
+      toast(`打开数据目录失败：${e}`);
+    }
+  };
 
   const openReleasePage = async (url: string) => {
     try {
@@ -1274,9 +1312,62 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               <code>{currentVersion ? `v${currentVersion}` : "读取中…"}</code>
             </div>
             <div className="version-row">
+              <span>运行形态</span>
+              <span className={`version-edition ${edition ?? ""}`}>
+                {edition === "installer" ? "安装版" : edition === "portable" ? "便携版" : "检测中…"}
+                {dataInfo ? `（${dataInfo.buildVariant}）` : ""}
+              </span>
+            </div>
+            <div className="version-row">
               <span>项目</span>
               <span className="about-repo-name">StepLens</span>
             </div>
+          </div>
+
+          <div className="version-card about-data-card">
+            <div className="version-row">
+              <span>数据目录</span>
+              <code>{dataInfo?.dataDir ?? "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>项目目录</span>
+              <code>{dataInfo?.projectsDir ?? "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>设置 / 插件</span>
+              <code>{dataInfo ? `${dataInfo.settingsPath} · ${dataInfo.pluginsPath}` : "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>WebView 数据</span>
+              <code>{dataInfo ? (dataInfo.webviewDataDir ?? "系统默认") : "读取中…"}</code>
+            </div>
+            {dataInfo && (
+              <p className="settings-hint about-data-hint">
+                {dataInfo.edition === "portable"
+                  ? "便携版数据保存在 exe 同级的 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
+                  : "安装版数据位于 %APPDATA%\\StepLens（macOS 为 ~/Library/Application Support/StepLens），保留完整功能；与便携版的数据目录相互隔离。"}
+              </p>
+            )}
+          </div>
+          <div className="version-actions about-data-actions">
+            <button
+              type="button"
+              className="btn small ghost with-icon"
+              onClick={copyDiagnostics}
+              disabled={!dataInfo}
+            >
+              <Icon name="doc" size={14} />
+              复制诊断信息
+            </button>
+            <button
+              type="button"
+              className="btn small ghost with-icon"
+              onClick={openDataDir}
+              disabled={!dataInfo}
+            >
+              <Icon name="folder" size={14} />
+              打开数据目录
+            </button>
           </div>
           <div className="about-star-card">
             <div className="about-star-main">

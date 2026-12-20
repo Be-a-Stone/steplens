@@ -1,6 +1,6 @@
 //! 前端可调用的 Tauri 命令。所有命令只做薄封装，逻辑尽量下沉到 core。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde::Serialize;
@@ -413,7 +413,42 @@ pub fn get_app_version() -> crate::update::AppVersionInfo {
     crate::update::app_version_info()
 }
 
-/// 检查更新：安装版请求 GitHub Releases 比较版本；便携版返回受限提示。
+/// 关于页 / 首次启动诊断信息：运行形态、构建变体与各类数据路径。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataInfo {
+    pub current_version: String,
+    pub edition: crate::update::Edition,
+    pub build_variant: String,
+    pub exe_path: String,
+    pub data_dir: String,
+    pub projects_dir: String,
+    pub settings_path: String,
+    pub plugins_path: String,
+    pub webview_data_dir: Option<String>,
+}
+
+#[tauri::command]
+pub fn get_data_info(state: State<AppState>) -> DataInfo {
+    let path_string = |p: &std::path::Path| p.to_string_lossy().to_string();
+    // 首次启动时数据目录可能尚未创建；这里确保目录存在，便于「打开数据目录」。
+    let _ = std::fs::create_dir_all(&state.data_dir);
+    DataInfo {
+        current_version: crate::update::current_version(),
+        edition: crate::update::detect_edition(),
+        build_variant: crate::build_variant().to_string(),
+        exe_path: std::env::current_exe()
+            .map(|p| path_string(&p))
+            .unwrap_or_default(),
+        data_dir: path_string(&state.data_dir),
+        projects_dir: path_string(state.store.root()),
+        settings_path: path_string(&state.settings_path),
+        plugins_path: path_string(&state.plugins_path),
+        webview_data_dir: crate::webview_data_dir().map(|p| path_string(&p)),
+    }
+}
+
+/// 检查更新：安装版与便携版均只读请求 GitHub Releases 比较版本，便携版返回便携版资产链接。
 #[tauri::command]
 pub async fn check_update(state: State<'_, AppState>) -> R<crate::update::UpdateCheck> {
     let network = state.settings.lock().unwrap().network.clone();
@@ -566,24 +601,32 @@ pub fn ack_update(state: State<AppState>, version: String) -> R<()> {
     Ok(())
 }
 
+fn read_plugins_file(path: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<Vec<String>>(&text).ok()
+}
+
+fn write_plugins_file(path: &Path, plugins: &[String]) -> R<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    let json = serde_json::to_string_pretty(plugins).map_err(err)?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(err)?;
+    std::fs::rename(&tmp, path).map_err(err)?;
+    Ok(())
+}
+
 /// 读取已启用插件 id 列表；文件不存在或损坏时返回 None，由前端回退默认/旧配置。
 #[tauri::command]
 pub fn load_plugins(state: State<AppState>) -> Option<Vec<String>> {
-    let text = std::fs::read_to_string(&state.plugins_path).ok()?;
-    serde_json::from_str::<Vec<String>>(&text).ok()
+    read_plugins_file(&state.plugins_path)
 }
 
 /// 原子写入已启用插件 id 列表到数据目录 `plugins.json`。
 #[tauri::command]
 pub fn save_plugins(state: State<AppState>, plugins: Vec<String>) -> R<()> {
-    if let Some(dir) = state.plugins_path.parent() {
-        std::fs::create_dir_all(dir).map_err(err)?;
-    }
-    let json = serde_json::to_string_pretty(&plugins).map_err(err)?;
-    let tmp = state.plugins_path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(err)?;
-    std::fs::rename(&tmp, &state.plugins_path).map_err(err)?;
-    Ok(())
+    write_plugins_file(&state.plugins_path, &plugins)
 }
 
 #[tauri::command]
@@ -845,4 +888,35 @@ fn sanitize(s: &str) -> String {
         .collect();
     let trimmed = cleaned.trim().trim_matches('.').to_string();
     if trimmed.is_empty() { "StepLens 文档".into() } else { trimmed }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_plugins_path(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "steplens-plugins-test-{}-{tag}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("plugins.json")
+    }
+
+    #[test]
+    fn plugins_file_roundtrip_and_invalid_fallback() {
+        let path = temp_plugins_path("roundtrip");
+        assert_eq!(read_plugins_file(&path), None);
+        let ids = vec!["csdn".to_string(), "wechat".to_string()];
+        write_plugins_file(&path, &ids).unwrap();
+        assert_eq!(read_plugins_file(&path), Some(ids));
+        // 空列表表示用户移除了全部插件，必须与「文件不存在」区分。
+        write_plugins_file(&path, &[]).unwrap();
+        assert_eq!(read_plugins_file(&path), Some(vec![]));
+        std::fs::write(&path, "{not json").unwrap();
+        assert_eq!(read_plugins_file(&path), None);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
 }

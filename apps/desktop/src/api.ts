@@ -182,6 +182,18 @@ export type AppVersionInfo = {
   edition: AppEdition;
 };
 
+export type DataInfo = {
+  currentVersion: string;
+  edition: AppEdition;
+  buildVariant: string;
+  exePath: string;
+  dataDir: string;
+  projectsDir: string;
+  settingsPath: string;
+  pluginsPath: string;
+  webviewDataDir: string | null;
+};
+
 export type UpdateCheck = {
   edition: AppEdition;
   currentVersion: string;
@@ -317,6 +329,7 @@ export const api = {
   getUpdateNotice: () => invoke<UpdateNotice | null>("get_update_notice"),
   ackUpdate: (version: string) => invoke<void>("ack_update", { version }),
   getAppVersion: () => invoke<AppVersionInfo>("get_app_version"),
+  getDataInfo: () => invoke<DataInfo>("get_data_info"),
   checkUpdate: () => invoke<UpdateCheck>("check_update"),
   downloadUpdate: (url: string, fileName: string) =>
     invoke<string>("download_update", { url, fileName }),

@@ -259,6 +259,18 @@ function handle(cmd: string, args: any): unknown {
       return null;
     case "get_app_version":
       return { currentVersion: "1.0.0-beta.1", edition: "installer" };
+    case "get_data_info":
+      return {
+        currentVersion: "1.0.0-beta.1",
+        edition: "installer",
+        buildVariant: "full",
+        exePath: "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLens.exe",
+        dataDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens",
+        projectsDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\projects",
+        settingsPath: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\settings.json",
+        pluginsPath: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\plugins.json",
+        webviewDataDir: null,
+      };
     case "check_update":
       return {
         edition: "installer",

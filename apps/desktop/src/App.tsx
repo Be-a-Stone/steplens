@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   api,
+  type DataInfo,
   type Document,
   type PermissionReport,
   type ProjectSummary,
@@ -13,6 +14,7 @@ import Home from "./components/Home";
 import type { ComposerMode } from "./components/Composer";
 import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
+import FirstRunDialog from "./components/FirstRunDialog";
 import Logo from "./components/Logo";
 import Icon from "./components/Icon";
 import { defaultPlugins, loadLegacyEnabledPlugins, resolvePlugins, type PluginDef } from "./plugins";
@@ -22,6 +24,8 @@ type Route = { name: "home" } | { name: "editor"; id: string };
 
 type Toast = { id: number; text: string };
 
+const FIRST_RUN_KEY = "steplens.firstRunInfo.seen.v1";
+
 export default function App() {
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -29,6 +33,7 @@ export default function App() {
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
+  const [firstRunInfo, setFirstRunInfo] = useState<DataInfo | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [plugins, setPlugins] = useState<PluginDef[]>(() => defaultPlugins());
   const [pluginsLoaded, setPluginsLoaded] = useState(false);
@@ -121,6 +126,19 @@ export default function App() {
         if (n) setUpdateNotice(n);
       })
       .catch(() => {});
+    // 首次启动说明：展示运行形态与数据目录，每台设备只提示一次。
+    let seenFirstRun = false;
+    try {
+      seenFirstRun = !!window.localStorage.getItem(FIRST_RUN_KEY);
+    } catch {
+      /* 忽略本地存储异常 */
+    }
+    if (!seenFirstRun) {
+      api
+        .getDataInfo()
+        .then((info) => setFirstRunInfo(info))
+        .catch(() => {});
+    }
   }, [refresh, checkPerms, toast]);
 
   // 录制事件：步骤新增 / 状态变化。
@@ -374,7 +392,21 @@ export default function App() {
         </div>
       ))}
 
-      {updateNotice && (
+      {firstRunInfo && (
+        <FirstRunDialog
+          info={firstRunInfo}
+          onClose={() => {
+            try {
+              window.localStorage.setItem(FIRST_RUN_KEY, "1");
+            } catch {
+              /* 忽略本地存储异常 */
+            }
+            setFirstRunInfo(null);
+          }}
+        />
+      )}
+
+      {updateNotice && !firstRunInfo && (
         <UpdateDialog
           version={updateNotice.version}
           body={updateNotice.body}

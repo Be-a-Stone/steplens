@@ -46,6 +46,7 @@ macro_rules! app_invoke_handler {
             commands::get_update_notice,
             commands::ack_update,
             commands::get_app_version,
+            commands::get_data_info,
             commands::check_update,
             commands::download_update,
             commands::list_projects,
@@ -93,6 +94,7 @@ macro_rules! app_invoke_handler {
             commands::get_update_notice,
             commands::ack_update,
             commands::get_app_version,
+            commands::get_data_info,
             commands::check_update,
             commands::download_update,
             commands::list_projects,
@@ -198,6 +200,26 @@ pub(crate) fn build_variant() -> &'static str {
     } else {
         "full"
     }
+}
+
+/// 构建信息（用于产物自检与支持诊断）：`steplens-desktop --build-info <文件>`。
+pub fn build_info_json() -> String {
+    let portable = cfg!(feature = "portable");
+    serde_json::json!({
+        "version": update::current_version(),
+        "edition": update::detect_edition(),
+        "buildVariant": build_variant(),
+        "aiAutomation": !portable,
+        "mcp": !portable,
+        "screenControl": !portable,
+        "plugins": true,
+    })
+    .to_string()
+}
+
+/// 将构建信息写入指定文件；供无控制台的 Windows GUI 产物在打包脚本中自检。
+pub fn write_build_info(path: &str) -> std::io::Result<()> {
+    std::fs::write(path, build_info_json())
 }
 
 /// Windows 单实例互斥锁：按数据目录生成命名互斥体，避免安装版/便携版或同版本多开
@@ -547,5 +569,29 @@ mod tests {
             let sc = parsed.unwrap();
             assert!(!sc.mods.is_empty(), "macOS 默认快捷键需包含修饰键：{s}");
         }
+    }
+
+    #[test]
+    fn build_variant_matches_compile_feature() {
+        #[cfg(feature = "portable")]
+        assert_eq!(super::build_variant(), "portable");
+        #[cfg(not(feature = "portable"))]
+        assert_eq!(super::build_variant(), "full");
+    }
+
+    #[test]
+    fn data_dirs_are_consistent() {
+        let base = super::data_base_dir();
+        let root = super::data_root();
+        assert_eq!(root.parent(), Some(base.as_path()));
+        assert_eq!(root.file_name().and_then(|s| s.to_str()), Some("projects"));
+        #[cfg(feature = "portable")]
+        {
+            let webview = super::webview_data_dir().expect("便携版必须有独立 WebView 数据目录");
+            assert_eq!(webview.parent(), Some(base.as_path()));
+            assert_eq!(webview.file_name().and_then(|s| s.to_str()), Some("webview"));
+        }
+        #[cfg(not(feature = "portable"))]
+        assert!(super::webview_data_dir().is_none());
     }
 }

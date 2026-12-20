@@ -1,7 +1,7 @@
 //! 版本检测与更新下载（GitHub Releases）。
 //!
-//! 仅安装版允许应用内检查更新与直接下载安装包；便携版返回受限结果，
-//! 由前端确认后跳转到 GitHub 最新 Release 页面。
+//! 安装版可检查更新、下载安装包（SHA256 校验后安装）；便携版仅做只读版本检查，
+//! 展示更新说明与便携版资产下载链接，不自动下载或安装。
 
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
@@ -16,7 +16,6 @@ use crate::network;
 
 pub const RELEASES_API: &str =
     "https://api.github.com/repos/Be-a-Stone/steplens/releases?per_page=30";
-pub const LATEST_RELEASE_PAGE: &str = "https://github.com/Be-a-Stone/steplens/releases/latest";
 const INSTALL_MARKER: &str = "install-mode.txt";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -85,6 +84,7 @@ pub fn current_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+#[cfg_attr(feature = "portable", allow(dead_code))]
 fn install_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     #[cfg(target_os = "windows")]
@@ -380,6 +380,7 @@ fn select_latest_with_asset(
     Some((latest, html, asset, rel.body.clone()))
 }
 
+#[cfg(test)]
 fn select_latest_for(
     platform: UpdatePlatform,
     releases: &[GhRelease],
@@ -504,6 +505,7 @@ fn hex_encode(bytes: &[u8]) -> String {
     out
 }
 
+#[cfg(test)]
 fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
