@@ -431,38 +431,6 @@
           </div>
         </section>
 
-        <section class="voices" id="ecosystem">
-          <h2>两种新方式，也能生成 StepLens 教程</h2>
-          <p class="voices-sub">除了桌面端录制，还可以用 Agent Skill 在任意电脑制作教程，或用浏览器扩展更方便地录制网页操作。</p>
-
-          <div class="wall">
-            <article class="voice">
-              <span class="v-tag">Agent Skill</span>
-              <h3>在另一台电脑上，让 Agent 制作教程</h3>
-              <p>
-                下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。
-              </p>
-              <p class="eco-method">安装方法：解压后将 steplens-tutorial 文件夹复制到 ~/.claude/skills/（Windows 为 %USERPROFILE%\.claude\skills\），或放到项目的 .claude/skills/ 目录。</p>
-              <div class="eco-links">
-                <a class="eco-link primary" href="downloads/steplens-skill.zip" download>下载 Skill (.zip)</a>
-                <a class="eco-link" href="docs.html#skill">查看使用文档</a>
-              </div>
-            </article>
-            <article class="voice">
-              <span class="v-tag">浏览器扩展</span>
-              <h3>网页操作，录完直接成教程</h3>
-              <p>
-                Chrome / Edge 扩展自动记录网页点击、输入、滚动与页面跳转并逐步截图；导出的教程包同时包含 HTML、Markdown 和可直接放入 StepLens 桌面端的项目文件。
-              </p>
-              <p class="eco-method">加载方法：解压后在 chrome://extensions 或 edge://extensions 开启「开发者模式」，点击「加载已解压的扩展程序」并选择 steplens-browser-extension 目录。</p>
-              <div class="eco-links">
-                <a class="eco-link primary" href="downloads/steplens-browser-extension.zip" download>下载浏览器扩展 (.zip)</a>
-                <a class="eco-link" href="docs.html#browser-extension">查看使用文档</a>
-              </div>
-            </article>
-          </div>
-        </section>
-
         <section class="cta" id="download">
           <div class="cta-kicker">下载</div>
           <h2>现在，就把操作变成文档</h2>
@@ -571,6 +539,108 @@
                 </button>
               </div>
             </article>
+          </div>
+
+          <div class="extras-card" id="ecosystem" aria-label="扩展与工具">
+            <div class="extras-head">
+              <div class="extras-kicker">扩展与工具</div>
+              <h3>把 StepLens 接入你的 Agent 与浏览器</h3>
+              <p>除了桌面端录制，还可以用 Agent Skill 在任意电脑制作教程，或用浏览器扩展更方便地录制网页操作。</p>
+            </div>
+
+            <div class="extras-grid">
+              <article class="extra-card extra-skill">
+                <div class="extra-top">
+                  <span class="extra-icon skill" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5z" /><path d="M3 12l9 4.5 9-4.5" /><path d="M3 16.5 12 21l9-4.5" /></svg>
+                  </span>
+                  <div>
+                    <span class="extra-tag">Agent Skill</span>
+                    <h4>把指令发给 Agent，自动安装并开始制作教程</h4>
+                  </div>
+                </div>
+                <p class="extra-desc">
+                  下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。
+                </p>
+                <div class="extra-chips">
+                  <span>复制指令即安装</span>
+                  <span>Python 3 标准库</span>
+                  <span>StepLens 兼容项目</span>
+                  <span>HTML / Markdown</span>
+                </div>
+
+                <div class="install-box">
+                  <div class="install-box-head">
+                    <span>复制下方指令，发送给 Agent 即可自动安装</span>
+                    <button type="button" class="copy-btn" data-copy-target="skillInstallPrompt" aria-label="复制 Agent Skill 安装指令">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" /></svg>
+                      <span class="copy-btn-label">复制安装指令</span>
+                    </button>
+                  </div>
+                  <pre class="install-command" id="skillInstallPrompt">请安装 StepLens 教程制作 Skill：
+1. 下载 https://lyq.homes/downloads/steplens-skill.zip
+2. 解压并把 steplens-tutorial 文件夹复制到 ~/.claude/skills/（Windows 为 %USERPROFILE%\.claude\skills\；或当前项目的 .claude/skills/）
+3. 确认 steplens-tutorial/SKILL.md 存在并可读取，然后告诉我安装完成</pre>
+                  <p class="install-box-hint">复制后直接粘贴给 Claude Code 或其他支持 SKILL.md 的 Agent，它会自动下载、解压并安装到 skills 目录。</p>
+                </div>
+
+                <div class="extra-actions">
+                  <a class="extra-btn primary" href="downloads/steplens-skill.zip" download>下载 Skill (.zip)</a>
+                  <a class="extra-link" href="docs.html#skill">查看 Skill 文档 →</a>
+                </div>
+              </article>
+
+              <article class="extra-card extra-extension">
+                <div class="extra-top">
+                  <span class="extra-icon ext" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M8 13h4M8 16h7" /></svg>
+                  </span>
+                  <div>
+                    <span class="extra-tag">浏览器扩展</span>
+                    <h4>网页操作，录完直接成教程</h4>
+                  </div>
+                </div>
+                <p class="extra-desc">
+                  适用于 Chrome / Edge 的 Manifest V3 扩展：打开要演示的网页后点一下开始，正常点击、输入、滚动或跳转都会被自动记录并截图；停止后即可编辑步骤并导出教程包。
+                </p>
+                <div class="extra-chips">
+                  <span>点击 / 输入 / 滚动 / 跳转</span>
+                  <span>逐步截图与高亮</span>
+                  <span>弹窗编辑步骤</span>
+                  <span>本机存储不上传</span>
+                </div>
+
+                <div class="ext-guide-grid">
+                  <div class="ext-guide-block">
+                    <h5>安装步骤</h5>
+                    <ol class="ext-steps">
+                      <li><b>下载并解压</b> <code>steplens-browser-extension.zip</code></li>
+                      <li>打开 <code>chrome://extensions</code> 或 <code>edge://extensions</code></li>
+                      <li>开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择 <code>steplens-browser-extension</code> 文件夹</li>
+                      <li>把 StepLens 图标固定到浏览器工具栏</li>
+                    </ol>
+                  </div>
+                  <div class="ext-guide-block">
+                    <h5>使用流程</h5>
+                    <ol class="ext-steps">
+                      <li>打开要录制的网页，点击工具栏中的 StepLens 扩展图标</li>
+                      <li>填写教程标题并点击「开始录制」，正常操作网页</li>
+                      <li>回到弹窗点击「停止录制」，修改标题、说明或删除步骤</li>
+                      <li>点击「导出教程包 (.zip)」，获得 HTML、Markdown、<code>shots/</code> 与 StepLens 兼容项目</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div class="ext-tip">
+                  <b>在 StepLens 中继续编辑：</b>解压教程包，把 <code>StepLens-project/&lt;id&gt;</code> 文件夹复制到桌面端项目目录（Windows <code>%APPDATA%\StepLens\projects\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可继续编辑、打码与导出 Word / PDF。
+                </div>
+
+                <div class="extra-actions">
+                  <a class="extra-btn primary" href="downloads/steplens-browser-extension.zip" download>下载浏览器扩展 (.zip)</a>
+                  <a class="extra-link" href="docs.html#browser-extension">查看扩展文档 →</a>
+                </div>
+              </article>
+            </div>
           </div>
           <div class="more">
             <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.1" target="_blank" rel="noreferrer">查看完整 Release 说明</a>

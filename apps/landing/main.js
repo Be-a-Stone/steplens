@@ -591,6 +591,41 @@
     "下载浏览器扩展 (.zip)": "Download browser extension (.zip)",
     "Agent Skill 下载": "Agent Skill download",
     "浏览器扩展下载": "Browser extension download",
+    "扩展与工具": "Extensions & tools",
+    "把 StepLens 接入你的 Agent 与浏览器": "Connect StepLens to your agent and browser",
+    "把指令发给 Agent，自动安装并开始制作教程": "Send the command to your agent to auto-install and start creating tutorials",
+    "复制指令即安装": "Copy to install",
+    "Python 3 标准库": "Python 3 stdlib",
+    "StepLens 兼容项目": "StepLens-compatible project",
+    "HTML / Markdown": "HTML / Markdown",
+    "复制下方指令，发送给 Agent 即可自动安装": "Copy the command below and send it to your agent to install automatically",
+    "复制安装指令": "Copy install command",
+    "请安装 StepLens 教程制作 Skill： 1. 下载 https://lyq.homes/downloads/steplens-skill.zip 2. 解压并把 steplens-tutorial 文件夹复制到 ~/.claude/skills/（Windows 为 %USERPROFILE%\\.claude\\skills\\；或当前项目的 .claude/skills/） 3. 确认 steplens-tutorial/SKILL.md 存在并可读取，然后告诉我安装完成": "Please install the StepLens tutorial Skill:\n1. Download https://lyq.homes/downloads/steplens-skill.zip\n2. Unzip and copy the steplens-tutorial folder into ~/.claude/skills/ (on Windows: %USERPROFILE%\\.claude\\skills\\; or the current project's .claude/skills/)\n3. Confirm steplens-tutorial/SKILL.md exists and is readable, then tell me the installation is complete",
+    "复制后直接粘贴给 Claude Code 或其他支持 SKILL.md 的 Agent，它会自动下载、解压并安装到 skills 目录。": "Paste it to Claude Code or any agent that supports SKILL.md; it will download, unzip and install into the skills folder automatically.",
+    "查看 Skill 文档 →": "View Skill docs →",
+    "适用于 Chrome / Edge 的 Manifest V3 扩展：打开要演示的网页后点一下开始，正常点击、输入、滚动或跳转都会被自动记录并截图；停止后即可编辑步骤并导出教程包。": "A Manifest V3 extension for Chrome / Edge: open the page to demonstrate, click start, and normal clicks, typing, scrolling or navigation are recorded with screenshots. Stop to edit steps and export a tutorial package.",
+    "点击 / 输入 / 滚动 / 跳转": "Click / type / scroll / navigate",
+    "逐步截图与高亮": "Step screenshots & highlights",
+    "弹窗编辑步骤": "Edit steps in popup",
+    "本机存储不上传": "Stored locally, never uploaded",
+    "安装步骤": "Installation",
+    "下载并解压": "Download and unzip",
+    "打开": "Open",
+    "或": "or",
+    "开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择": "Turn on Developer mode in the top-right corner, click “Load unpacked”, and select",
+    "文件夹": "folder",
+    "把 StepLens 图标固定到浏览器工具栏": "Pin the StepLens icon to the browser toolbar",
+    "打开要录制的网页，点击工具栏中的 StepLens 扩展图标": "Open the page to record and click the StepLens extension icon in the toolbar",
+    "填写教程标题并点击「开始录制」，正常操作网页": "Enter a tutorial title, click Start recording and use the page normally",
+    "回到弹窗点击「停止录制」，修改标题、说明或删除步骤": "Return to the popup, click Stop recording, then edit titles, descriptions or delete steps",
+    "点击「导出教程包 (.zip)」，获得 HTML、Markdown、": "Click Export tutorial package (.zip) to get HTML, Markdown,",
+    "与 StepLens 兼容项目": "and a StepLens-compatible project",
+    "在 StepLens 中继续编辑：": "Continue editing in StepLens:",
+    "解压教程包，把": "Unzip the package and copy",
+    "文件夹复制到桌面端项目目录（Windows": "into the desktop projects folder (Windows",
+    "，macOS": ", macOS",
+    "），重新打开 StepLens 即可继续编辑、打码与导出 Word / PDF。": ") and reopen StepLens to edit, redact and export Word / PDF.",
+    "查看扩展文档 →": "View extension docs →",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
@@ -916,6 +951,64 @@
       applyLanguage(currentLang === "zh" ? "en" : "zh");
     });
   }
+
+
+  /* ---------------- 一键复制安装指令 ---------------- */
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
+  const copyButtons = Array.from(document.querySelectorAll("[data-copy-target]"));
+  const copyTimers = new WeakMap();
+  copyButtons.forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.getAttribute("data-copy-target");
+      const target = targetId ? document.getElementById(targetId) : null;
+      const text = target ? String(target.textContent || "").trim() : "";
+      if (!text) return;
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (e) {
+        ok = false;
+      }
+      if (!ok) ok = fallbackCopy(text);
+      if (!ok) return;
+      const label = btn.querySelector(".copy-btn-label") || btn;
+      btn.classList.add("copied");
+      const labelNode = label.firstChild;
+      if (labelNode && labelNode.nodeType === Node.TEXT_NODE) {
+        labelNode.nodeValue = currentLang === "en" ? "Copied!" : "已复制";
+      } else {
+        label.textContent = currentLang === "en" ? "Copied!" : "已复制";
+      }
+      const prevTimer = copyTimers.get(btn);
+      if (prevTimer) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        btn.classList.remove("copied");
+        applyText(currentLang);
+      }, 1800);
+      copyTimers.set(btn, timer);
+    });
+  });
 
   /* ---------------- 初始化 ---------------- */
   applyDetectedPlatform();

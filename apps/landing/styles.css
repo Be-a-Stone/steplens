@@ -2922,3 +2922,371 @@ html[data-theme="dark"] .eco-link.primary {
   border-color: var(--brand);
   color: #fff;
 }
+
+/* ---------------- 下载区下方：Agent Skill 与浏览器扩展 ---------------- */
+.extras-card {
+  width: min(1180px, 100%);
+  margin: clamp(28px, 4.5vh, 44px) auto 0;
+  text-align: left;
+  color: var(--ink);
+}
+.extras-head {
+  margin-bottom: 16px;
+}
+.extras-kicker {
+  margin-bottom: 8px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgba(8, 36, 52, 0.35);
+}
+.extras-head h3 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(8, 40, 60, 0.25), 0 4px 24px rgba(8, 40, 60, 0.28);
+}
+.cta .extras-head p {
+  max-width: 720px;
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.65;
+  text-align: left;
+  text-shadow: 0 1px 6px rgba(8, 36, 52, 0.32);
+}
+.extras-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+  gap: 22px;
+  align-items: stretch;
+}
+.extra-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 26px 28px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 26px 64px -26px rgba(6, 34, 48, 0.55), 0 10px 24px -14px rgba(6, 34, 48, 0.3);
+}
+.extra-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 11px;
+}
+.extra-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.extra-icon.ext {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.extra-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.extra-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.extra-card h4 {
+  margin: 7px 0 0;
+  color: var(--ink);
+  font-size: 17.5px;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+.cta .extra-desc {
+  max-width: none;
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.7;
+  text-align: left;
+  text-shadow: none;
+}
+.extra-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.extra-chips span {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(247, 249, 252, 0.85);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.install-box {
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f7f9fb;
+  overflow: hidden;
+}
+.install-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.copy-btn:hover {
+  background: var(--brand-2);
+  transform: translateY(-1px);
+}
+.copy-btn.copied {
+  background: #1d8a62;
+}
+.copy-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.install-command {
+  margin: 0;
+  padding: 12px 14px 10px;
+  color: #25313c;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  text-align: left;
+}
+.cta .install-box-hint {
+  max-width: none;
+  margin: 0;
+  padding: 0 12px 11px;
+  color: #8b95a1;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: left;
+  text-shadow: none;
+}
+.ext-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 12px;
+}
+.ext-guide-block h5 {
+  margin: 0 0 6px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ext-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.ext-steps code,
+.ext-tip code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(27, 117, 104, 0.08);
+  color: var(--brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.ext-tip {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(27, 117, 104, 0.14);
+  border-radius: 10px;
+  background: rgba(27, 117, 104, 0.06);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.ext-tip b {
+  color: var(--ink);
+}
+.extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.extra-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(20, 40, 50, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 650;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.extra-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -10px rgba(8, 40, 60, 0.4);
+}
+.extra-btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(27, 117, 104, 0.7);
+}
+.extra-btn.primary:hover {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+}
+.extra-link {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(93, 104, 100, 0.35);
+  text-underline-offset: 3px;
+}
+.extra-link:hover {
+  color: var(--brand);
+}
+html[data-theme="dark"] .extra-card {
+  background: rgba(15, 20, 23, 0.9);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 26px 64px -26px rgba(0, 0, 0, 0.75), 0 10px 24px -14px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .extra-tag,
+html[data-theme="dark"] .extra-icon {
+  background: rgba(47, 163, 145, 0.2);
+  color: #7be0cf;
+}
+html[data-theme="dark"] .extra-icon.ext {
+  background: rgba(47, 114, 168, 0.24);
+  color: #8fc6f2;
+}
+html[data-theme="dark"] .extra-chips span {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--ink-2);
+}
+html[data-theme="dark"] .install-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .install-box-head {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dark"] .install-command {
+  color: #dbe3e6;
+}
+html[data-theme="dark"] .cta .install-box-hint {
+  color: var(--muted);
+}
+html[data-theme="dark"] .ext-steps code,
+html[data-theme="dark"] .ext-tip code {
+  background: rgba(47, 163, 145, 0.16);
+  color: #8fe6d7;
+}
+html[data-theme="dark"] .ext-tip {
+  background: rgba(47, 163, 145, 0.1);
+  border-color: rgba(47, 163, 145, 0.22);
+}
+html[data-theme="dark"] .extra-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+html[data-theme="dark"] .extra-btn.primary {
+  background: var(--brand-bright);
+  border-color: var(--brand-bright);
+  color: #08110f;
+}
+html[data-theme="dark"] .extra-link {
+  color: var(--muted);
+  text-decoration-color: rgba(164, 176, 178, 0.4);
+}
+html[data-theme="dark"] .extra-link:hover {
+  color: var(--brand-bright);
+}
+@media (max-width: 980px) {
+  .extras-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .extra-card {
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+  .ext-guide-grid {
+    grid-template-columns: 1fr;
+  }
+  .install-box-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
