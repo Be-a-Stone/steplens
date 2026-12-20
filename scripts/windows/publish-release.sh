@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 把某个版本的安装包发布到 GitHub Releases。
+# 把某个版本的安装包（及便携版、SHA256 清单）发布到 GitHub Releases。
 #
-#   bash scripts/windows/publish-release.sh <version> <installer.exe>
+#   bash scripts/windows/publish-release.sh <version> <installer.exe> [portable.exe]
 #
 # 优先使用 `gh` CLI；没有 gh 时回退到 GitHub REST API（复用本机 git 凭据）。
 # 两处都不可用则只提示并退出 0，不阻断打包。
@@ -13,13 +13,20 @@ SETUP="${2:-}"
 REPO="${STEPLENS_REPO:-Be-a-Stone/steplens}"
 TAG="v${VERSION}"
 TARGET="${STEPLENS_RELEASE_TARGET:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo main)}"
+OUT_DIR="$(dirname "$SETUP")"
+PORTABLE="${3:-$OUT_DIR/StepLens_${VERSION}_x64-portable.exe}"
+MANIFEST="$OUT_DIR/SHA256SUMS.txt"
 
 if [ -z "$VERSION" ] || [ -z "$SETUP" ]; then
-  echo "用法：$0 <version> <installer.exe>" >&2
+  echo "用法：$0 <version> <installer.exe> [portable.exe]" >&2
   exit 2
 fi
 if [ ! -f "$SETUP" ]; then
   echo "找不到安装包：$SETUP" >&2
+  exit 1
+fi
+if [ -f "$PORTABLE" ] && [ "$(basename "$PORTABLE")" != "StepLens_${VERSION}_x64-portable.exe" ]; then
+  echo "便携版文件名不符合发布资产命名：$(basename "$PORTABLE")" >&2
   exit 1
 fi
 
@@ -41,12 +48,11 @@ fi
 
 # 1) 优先 gh
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  PORTABLE="$ROOT/target/release/steplens-desktop.exe"
-  OUT_DIR="$(dirname "$SETUP")"
   APK="$OUT_DIR/StepLens_${VERSION}_android.apk"
   ASSETS=("$SETUP")
-  [ -f "$PORTABLE" ] && ASSETS+=("$PORTABLE")
+  if [ -f "$PORTABLE" ]; then ASSETS+=("$PORTABLE"); else echo "[release] 未找到便携版，跳过：$PORTABLE" >&2; fi
   [ -f "$APK" ] && ASSETS+=("$APK")
+  if [ -f "$MANIFEST" ]; then ASSETS+=("$MANIFEST"); else echo "[release] 未找到 SHA256SUMS.txt，跳过：$MANIFEST" >&2; fi
   if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
     echo "[release] 已存在 $TAG，更新说明并覆盖上传资产。"
     gh release edit "$TAG" --repo "$REPO" --title "StepLens ${TAG}" --notes-file "$tmp_notes" >/dev/null || true
@@ -67,7 +73,7 @@ TOKEN="$(printf '%s\n' "$CRED" | sed -n 's/^password=//p')"
 if [ -n "$TOKEN" ] && command -v node >/dev/null 2>&1; then
   echo "[release] 未找到 gh，使用 GitHub REST API 发布 $TAG。"
   GH_TOKEN_LOCAL="$TOKEN" STEPLENS_REPO="$REPO" \
-    node "$ROOT/scripts/windows/publish-release.mjs" "$VERSION" "$SETUP" "$TARGET"
+    node "$ROOT/scripts/windows/publish-release.mjs" "$VERSION" "$SETUP" "$TARGET" "$PORTABLE" "$MANIFEST"
   exit 0
 fi
 

@@ -41,6 +41,7 @@ export function buildReleaseNotes(version, repo = REPO) {
   const portable = `StepLens_${version}_x64-portable.exe`;
   const macos = `StepLens_${version}_universal.dmg`;
   const apk = `StepLens_${version}_android.apk`;
+  const manifest = "SHA256SUMS.txt";
 
   const summary =
     stage === "预览版"
@@ -61,13 +62,15 @@ export function buildReleaseNotes(version, repo = REPO) {
     "| 平台 | 产物 | 格式 / 适用平台 | 安装方式 |",
     "| --- | --- | --- | --- |",
     `| Windows | ${asset(setup)} | NSIS 安装包（Windows 10/11 x64，.exe） | 双击运行，按安装向导完成；未签名，首次启动如出现 SmartScreen 提示请选择「更多信息 → 仍要运行」 |`,
-    `| Windows | ${asset(portable)} | 便携版（Windows 10/11 x64，.exe） | 免安装，下载后直接双击运行 |`,
+    `| Windows | ${asset(portable)} | 便携版（Windows 10/11 x64，.exe） | 免安装，下载后直接双击运行；数据保存在 exe 同级 StepLensData/ |`,
     `| macOS | ${asset(macos)} | 通用 DMG（Apple Silicon / Intel，macOS 13+） | 打开 DMG 将 StepLens.app 拖入「应用程序」；本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许 |`,
     `| Android | ${asset(apk)} | Android APK（release 签名） | 传到 Android 设备/模拟器，允许安装未知来源应用后安装；首次启动会进入权限引导，可在「设置 → 权限设置」中修改 |`,
+    `| 校验 | ${asset(manifest)} | SHA256 校验清单 | 列出各产物 SHA256，可用于校验下载文件完整性 |`,
     "",
     "**安装说明**",
     "",
     "- Windows 用户建议优先下载 `x64-setup.exe` 安装包；需要免安装或绿色携带时使用 `x64-portable.exe`。",
+    "- Windows 安装版保留完整功能（含 AI 自动生成、屏幕操控与 MCP），应用内更新会校验 `SHA256SUMS.txt` 后再安装；便携版保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动操控 / 屏幕操控 / MCP，数据保存在 exe 同级 `StepLensData/`，检查更新为只读检查并提供便携版下载链接。",
     "- macOS 用户下载 `universal.dmg` 即可，同时支持 Apple Silicon 与 Intel；产物使用本地自签名、未做 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中允许。",
     "- Android 端（Android 7.0+）支持无障碍 + MediaProjection 屏幕录制与截图步骤生成、文档浏览编辑、快速发送、权限设置（无障碍 / Shizuku / Root / 悬浮窗）与首次启动引导；Shizuku 需先在设备上安装并启动服务后发起授权。",
     stage === "Beta 版"

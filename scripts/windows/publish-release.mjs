@@ -1,7 +1,7 @@
 // 通过 GitHub REST API 创建/更新 Release 并上传资产。
 // 用于没有 gh CLI 的环境：由 publish-release.sh 提供 token（复用 git 凭据）。
 //
-//   GH_TOKEN_LOCAL=... node publish-release.mjs <version> <installer.exe> <target-commit>
+//   GH_TOKEN_LOCAL=... node publish-release.mjs <version> <installer.exe> <target-commit> [portable.exe] [SHA256SUMS.txt]
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ const ROOT = path.resolve(here, "../..");
 const REPO = process.env.STEPLENS_REPO || "Be-a-Stone/steplens";
 const API = "https://api.github.com";
 
-const [version, setup, targetArg] = process.argv.slice(2);
+const [version, setup, targetArg, portableArg, manifestArg] = process.argv.slice(2);
 const TOKEN = process.env.GH_TOKEN_LOCAL;
 if (!TOKEN || !version || !setup) {
   console.error("缺少参数或 token");
@@ -91,12 +91,31 @@ async function upload(uploadUrl, file, name) {
     process.exitCode = 1;
     return;
   }
+  const outDir = path.dirname(setup);
   await upload(uploadUrl, setup, path.basename(setup));
-  const portable = path.join(ROOT, "target/release/steplens-desktop.exe");
+  const portable =
+    portableArg && portableArg.trim()
+      ? portableArg.trim()
+      : path.join(outDir, `StepLens_${version}_x64-portable.exe`);
+  const expectedPortableName = `StepLens_${version}_x64-portable.exe`;
   if (fs.existsSync(portable)) {
-    await upload(uploadUrl, portable, `StepLens_${version}_x64-portable.exe`);
+    if (path.basename(portable) !== expectedPortableName) {
+      console.error(`[release]    ! 便携版文件名不符合发布资产命名，跳过：${portable}`);
+      process.exitCode = 1;
+    } else {
+      await upload(uploadUrl, portable, expectedPortableName);
+    }
+  } else {
+    console.error(`[release]    ! 未找到便携版，跳过：${portable}`);
   }
-  const apk = path.join(path.dirname(setup), `StepLens_${version}_android.apk`);
+  const manifest =
+    manifestArg && manifestArg.trim() ? manifestArg.trim() : path.join(outDir, "SHA256SUMS.txt");
+  if (fs.existsSync(manifest)) {
+    await upload(uploadUrl, manifest, "SHA256SUMS.txt");
+  } else {
+    console.error(`[release]    ! 未找到 SHA256SUMS.txt，跳过：${manifest}`);
+  }
+  const apk = path.join(outDir, `StepLens_${version}_android.apk`);
   if (fs.existsSync(apk)) {
     await upload(uploadUrl, apk, path.basename(apk));
   }
