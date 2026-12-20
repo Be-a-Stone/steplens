@@ -58,7 +58,7 @@ export default function SettingsScreen({
               </span>
               <span className="settings-main">
                 <b>权限设置</b>
-                <small>无障碍服务（录制必需）、悬浮窗（可选）、Shizuku / Root 说明</small>
+                <small>无障碍服务（录制必需）、悬浮窗（可选）</small>
               </span>
               <Icon name="chevronRight" size={16} />
             </button>

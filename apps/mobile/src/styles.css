@@ -2172,11 +2172,6 @@ a:focus-visible {
   background: var(--surface-2);
   color: var(--sub);
 }
-.perm-need-pill.not_required {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--faint);
-}
 .perm-ok.muted {
   color: var(--faint);
 }

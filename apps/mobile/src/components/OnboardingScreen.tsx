@@ -14,8 +14,8 @@ type Props = {
   toast: (t: string) => void;
 };
 
-/// 引导页只展示录制相关权限；Shizuku / Root 当前版本不需要，留在权限设置中说明。
-const GUIDE_META = PERMISSION_META.filter((m) => m.need !== "not_required");
+/// 引导页展示录制相关权限（无障碍服务必需、悬浮窗可选）。
+const GUIDE_META = PERMISSION_META;
 
 export default function OnboardingScreen({ onDone, toast }: Props) {
   const [step, setStep] = useState(0);

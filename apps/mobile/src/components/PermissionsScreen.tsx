@@ -125,11 +125,7 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
                   ))}
                 </ol>
                 <div className="perm-card-foot">
-                  {meta.need === "not_required" ? (
-                    <span className="perm-ok muted">
-                      <Icon name="check" size={14} /> 当前不需要，可忽略
-                    </span>
-                  ) : st === "granted" ? (
+                  {st === "granted" ? (
                     <span className="perm-ok">
                       <Icon name="check" size={14} /> 已授权
                     </span>
