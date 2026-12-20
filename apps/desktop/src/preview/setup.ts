@@ -204,6 +204,17 @@ function handle(cmd: string, args: any): unknown {
     case "save_settings":
       settings = structuredClone(args.settings);
       return null;
+    case "load_plugins": {
+      try {
+        const raw = localStorage.getItem("steplens.plugins.enabled");
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+    case "save_plugins":
+      localStorage.setItem("steplens.plugins.enabled", JSON.stringify(args?.plugins ?? []));
+      return null;
     case "check_screen_control_env":
       return {
         computerUse: {

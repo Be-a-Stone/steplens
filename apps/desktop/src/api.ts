@@ -322,6 +322,8 @@ export const api = {
     invoke<string>("download_update", { url, fileName }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  loadPlugins: () => invoke<string[] | null>("load_plugins"),
+  savePlugins: (plugins: string[]) => invoke<void>("save_plugins", { plugins }),
   setHotkeysSuspended: (suspended: boolean) =>
     invoke<void>("set_hotkeys_suspended", { suspended }),
   checkScreenControlEnv: () => invoke<ScreenControlEnv>("check_screen_control_env"),

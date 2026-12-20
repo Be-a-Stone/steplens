@@ -566,6 +566,26 @@ pub fn ack_update(state: State<AppState>, version: String) -> R<()> {
     Ok(())
 }
 
+/// 读取已启用插件 id 列表；文件不存在或损坏时返回 None，由前端回退默认/旧配置。
+#[tauri::command]
+pub fn load_plugins(state: State<AppState>) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(&state.plugins_path).ok()?;
+    serde_json::from_str::<Vec<String>>(&text).ok()
+}
+
+/// 原子写入已启用插件 id 列表到数据目录 `plugins.json`。
+#[tauri::command]
+pub fn save_plugins(state: State<AppState>, plugins: Vec<String>) -> R<()> {
+    if let Some(dir) = state.plugins_path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    let json = serde_json::to_string_pretty(&plugins).map_err(err)?;
+    let tmp = state.plugins_path.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(err)?;
+    std::fs::rename(&tmp, &state.plugins_path).map_err(err)?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()

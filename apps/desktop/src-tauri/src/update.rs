@@ -124,6 +124,7 @@ fn is_macos_app_bundle(exe: &Path) -> bool {
 }
 
 /// 区分安装版与便携版：文件名含 portable、安装目录（含 NSIS 安装标记）、macOS `.app` 包等。
+#[cfg_attr(feature = "portable", allow(dead_code))]
 pub fn detect_edition_for(exe: Option<&Path>, dirs: &[PathBuf]) -> Edition {
     let Some(exe) = exe else {
         return Edition::Portable;
@@ -155,8 +156,17 @@ pub fn detect_edition_for(exe: Option<&Path>, dirs: &[PathBuf]) -> Edition {
 }
 
 pub fn detect_edition() -> Edition {
-    let exe = std::env::current_exe().ok();
-    detect_edition_for(exe.as_deref(), &install_dirs())
+    // 构建变体 feature 是版本的编译期真源：portable 构建即使用户重命名/移动 exe
+    // 也始终按便携版处理；非 portable 构建保留运行时兜底以兼容旧产物与开发构建。
+    #[cfg(feature = "portable")]
+    {
+        Edition::Portable
+    }
+    #[cfg(not(feature = "portable"))]
+    {
+        let exe = std::env::current_exe().ok();
+        detect_edition_for(exe.as_deref(), &install_dirs())
+    }
 }
 
 pub fn app_version_info() -> AppVersionInfo {

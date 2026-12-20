@@ -310,38 +310,34 @@ export const PRESET_PLUGINS: PluginDef[] = [
 ];
 
 export const PLUGIN_STORAGE_KEY = "steplens.plugins.enabled";
-const DEFAULT_PLUGIN_IDS = ["csdn", "wechat"];
+export const DEFAULT_PLUGIN_IDS = ["csdn", "wechat"];
 
 export function findPlugin(id: string): PluginDef | undefined {
   return PRESET_PLUGINS.find((p) => p.id === id);
 }
 
-export function loadEnabledPlugins(): PluginDef[] {
+export function defaultPlugins(): PluginDef[] {
+  return DEFAULT_PLUGIN_IDS.map((id) => findPlugin(id)).filter((p): p is PluginDef => !!p);
+}
+
+/// 将插件 id 列表解析为插件定义；空数组表示用户主动移除了全部插件。
+export function resolvePlugins(ids: string[] | null | undefined): PluginDef[] {
+  if (!Array.isArray(ids)) return defaultPlugins();
+  return ids
+    .map((id) => findPlugin(String(id)))
+    .filter((p): p is PluginDef => !!p);
+}
+
+/// 旧版本把插件启用列表存在 WebView localStorage；仅在数据目录尚无 plugins.json 时迁移。
+export function loadLegacyEnabledPlugins(): PluginDef[] {
   try {
     const raw = typeof window !== "undefined" ? window.localStorage.getItem(PLUGIN_STORAGE_KEY) : null;
     if (raw) {
       const ids = JSON.parse(raw);
-      if (Array.isArray(ids)) {
-        return ids
-          .map((id) => findPlugin(String(id)))
-          .filter((p): p is PluginDef => !!p);
-      }
+      if (Array.isArray(ids)) return resolvePlugins(ids);
     }
   } catch {
     /* 忽略损坏的本地配置 */
   }
-  return DEFAULT_PLUGIN_IDS.map((id) => findPlugin(id)).filter((p): p is PluginDef => !!p);
-}
-
-export function saveEnabledPlugins(plugins: PluginDef[]): void {
-  try {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(
-        PLUGIN_STORAGE_KEY,
-        JSON.stringify(plugins.map((p) => p.id)),
-      );
-    }
-  } catch {
-    /* 忽略存储失败 */
-  }
+  return defaultPlugins();
 }

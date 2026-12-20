@@ -64,6 +64,8 @@ macro_rules! app_invoke_handler {
             commands::set_recording_paused,
             commands::export_project,
             commands::write_plugin_output,
+            commands::load_plugins,
+            commands::save_plugins,
         ]
     };
 }
@@ -109,6 +111,8 @@ macro_rules! app_invoke_handler {
             commands::set_recording_paused,
             commands::export_project,
             commands::write_plugin_output,
+            commands::load_plugins,
+            commands::save_plugins,
         ]
     };
 }
@@ -122,35 +126,174 @@ use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use steplens_core::settings::HotkeySettings;
 use state::AppState;
 
-/// 数据目录：macOS 下为 ~/Library/Application Support/StepLens，
-/// Windows 下为 %APPDATA%\StepLens。
-fn data_root() -> PathBuf {
-    #[cfg(target_os = "macos")]
-    {
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-        PathBuf::from(home)
-            .join("Library")
-            .join("Application Support")
-            .join("StepLens")
-            .join("projects")
+/// 便携版数据根目录：`STEPLENS_DATA_DIR` 可覆盖，默认位于可执行文件同级的 `StepLensData/`。
+#[cfg(feature = "portable")]
+fn portable_base_dir() -> PathBuf {
+    if let Ok(raw) = std::env::var("STEPLENS_DATA_DIR") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
     }
+    let base = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    base.join("StepLensData")
+}
+
+/// 数据根目录：安装版 Windows 为 `%APPDATA%\StepLens`，macOS 为
+/// `~/Library/Application Support/StepLens`；便携版位于 exe 同级 `StepLensData/`。
+pub(crate) fn data_base_dir() -> PathBuf {
+    #[cfg(feature = "portable")]
+    {
+        portable_base_dir()
+    }
+    #[cfg(not(feature = "portable"))]
+    {
+        #[cfg(target_os = "macos")]
+        {
+            let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("StepLens")
+        }
+        #[cfg(target_os = "windows")]
+        {
+            std::env::var("APPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+                .join("StepLens")
+        }
+        #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+        {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join("steplens-data")
+        }
+    }
+}
+
+/// 项目目录：数据根目录下的 `projects/`。
+fn data_root() -> PathBuf {
+    data_base_dir().join("projects")
+}
+
+/// 便携版 WebView 数据目录，与安装版及系统用户数据隔离；安装版沿用默认目录。
+pub(crate) fn webview_data_dir() -> Option<PathBuf> {
+    #[cfg(feature = "portable")]
+    {
+        Some(data_base_dir().join("webview"))
+    }
+    #[cfg(not(feature = "portable"))]
+    {
+        None
+    }
+}
+
+pub(crate) fn build_variant() -> &'static str {
+    if cfg!(feature = "portable") {
+        "portable"
+    } else {
+        "full"
+    }
+}
+
+/// Windows 单实例互斥锁：按数据目录生成命名互斥体，避免安装版/便携版或同版本多开
+/// 同时写 settings.json、抢占全局快捷键。其他平台暂不限制。
+#[cfg(target_os = "windows")]
+fn acquire_single_instance(base: &PathBuf) -> bool {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+
+    let mut hash = 1469598103934665603u64;
+    for b in base.to_string_lossy().to_lowercase().as_bytes() {
+        hash ^= *b as u64;
+        hash = hash.wrapping_mul(1099511628211);
+    }
+    let name = format!("Local\\StepLensData-{hash:016x}");
+    let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        match CreateMutexW(None, true, PCWSTR(wide.as_ptr())) {
+            Ok(handle) => {
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    let _ = CloseHandle(handle);
+                    false
+                } else {
+                    // HANDLE 为 Copy 包装，不调用 CloseHandle 即可让互斥体随进程存活。
+                    let _ = handle;
+                    true
+                }
+            }
+            Err(e) => {
+                eprintln!("创建单实例互斥锁失败：{e}");
+                true
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn acquire_single_instance(_base: &PathBuf) -> bool {
+    true
+}
+
+#[cfg(target_os = "windows")]
+fn show_already_running() {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK};
+    let text: Vec<u16> = "StepLens 已在运行，请切换到已打开的窗口。\0"
+        .encode_utf16()
+        .collect();
+    let caption: Vec<u16> = "StepLens\0".encode_utf16().collect();
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(caption.as_ptr()),
+            MB_OK | MB_ICONINFORMATION,
+        );
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn show_already_running() {}
+
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("StepLens")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(1000.0, 660.0)
+        .resizable(true)
+        .disable_drag_drop_handler();
     #[cfg(target_os = "windows")]
     {
-        let base = std::env::var("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-        base.join("StepLens").join("projects")
+        builder = builder.decorations(false);
     }
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[cfg(target_os = "macos")]
     {
-        std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join("steplens-data")
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true);
     }
+    if let Some(dir) = webview_data_dir() {
+        builder = builder.data_directory(dir);
+    }
+    builder.build()?;
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 平台初始化（Windows 必须在建窗前设置 DPI 感知）。
     capture::init_process();
+    let base = data_base_dir();
+    if !acquire_single_instance(&base) {
+        show_already_running();
+        return;
+    }
     let root = data_root();
 
     tauri::Builder::default()
@@ -159,6 +302,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new(root))
         .setup(|app| {
+            create_main_window(app)?;
             setup_tray(app.handle())?;
             create_overlay(app.handle())?;
             // 按设置注册全局快捷键。
@@ -196,7 +340,7 @@ fn create_overlay(app: &tauri::AppHandle) -> tauri::Result<()> {
     if app.get_webview_window("overlay").is_some() {
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
         .title(OVERLAY_TITLE)
         .inner_size(132.0, 132.0)
         .decorations(false)
@@ -206,8 +350,11 @@ fn create_overlay(app: &tauri::AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(false)
-        .build()?;
+        .visible(false);
+    if let Some(dir) = webview_data_dir() {
+        builder = builder.data_directory(dir);
+    }
+    builder.build()?;
     Ok(())
 }
 

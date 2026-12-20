@@ -13,16 +13,20 @@ pub struct AppState {
     pub session: Mutex<Session>,
     /// 应用设置（形状 / AI / 快捷键）。持久化到数据目录的 settings.json。
     pub settings: Mutex<Settings>,
+    pub data_dir: PathBuf,
     pub settings_path: PathBuf,
+    pub plugins_path: PathBuf,
 }
 
 impl AppState {
     pub fn new(root: std::path::PathBuf) -> Self {
         // settings.json 放在 projects 目录的同级（数据根目录下）。
-        let settings_path = root
+        let data_dir = root
             .parent()
-            .map(|p| p.join("settings.json"))
-            .unwrap_or_else(|| root.join("settings.json"));
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| root.clone());
+        let settings_path = data_dir.join("settings.json");
+        let plugins_path = data_dir.join("plugins.json");
         let mut settings = load_settings(&settings_path);
         // 未配置导出目录时，解析为系统「下载」文件夹。
         if settings.export_dir.trim().is_empty() {
@@ -37,7 +41,9 @@ impl AppState {
             recorder: Mutex::new(recorder),
             session: Mutex::new(Session::default()),
             settings: Mutex::new(settings),
+            data_dir,
             settings_path,
+            plugins_path,
         }
     }
 

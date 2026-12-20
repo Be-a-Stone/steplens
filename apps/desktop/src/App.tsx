@@ -15,7 +15,7 @@ import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
 import Logo from "./components/Logo";
 import Icon from "./components/Icon";
-import { loadEnabledPlugins, saveEnabledPlugins, type PluginDef } from "./plugins";
+import { defaultPlugins, loadLegacyEnabledPlugins, resolvePlugins, type PluginDef } from "./plugins";
 import { AI_AUTOMATION_ENABLED } from "./edition";
 
 type Route = { name: "home" } | { name: "editor"; id: string };
@@ -30,7 +30,8 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [plugins, setPlugins] = useState<PluginDef[]>(() => loadEnabledPlugins());
+  const [plugins, setPlugins] = useState<PluginDef[]>(() => defaultPlugins());
+  const [pluginsLoaded, setPluginsLoaded] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(290);
   const [homeModeRequest, setHomeModeRequest] = useState<{ mode: ComposerMode; id: number } | null>(
     null,
@@ -39,8 +40,37 @@ export default function App() {
   const toastSeq = useRef(0);
 
   useEffect(() => {
-    saveEnabledPlugins(plugins);
-  }, [plugins]);
+    let cancelled = false;
+    api
+      .loadPlugins()
+      .then((ids) => {
+        if (cancelled) return;
+        if (Array.isArray(ids)) {
+          setPlugins(resolvePlugins(ids));
+          setPluginsLoaded(true);
+        } else {
+          // 从旧版 WebView localStorage 迁移一次到数据目录 plugins.json。
+          const legacy = loadLegacyEnabledPlugins();
+          setPlugins(legacy);
+          setPluginsLoaded(true);
+          api.savePlugins(legacy.map((p) => p.id)).catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlugins(loadLegacyEnabledPlugins());
+          setPluginsLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pluginsLoaded) return;
+    api.savePlugins(plugins.map((p) => p.id)).catch(() => {});
+  }, [plugins, pluginsLoaded]);
 
   const addPlugin = (p: PluginDef) =>
     setPlugins((prev) => (prev.some((x) => x.id === p.id) ? prev : [...prev, p]));

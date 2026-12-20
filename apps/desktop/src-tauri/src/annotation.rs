@@ -120,15 +120,18 @@ pub fn open(app: &AppHandle, state: &AppState) -> Result<AnnotationContext, Stri
     crate::capture::set_input_suppressed(true);
     *PENDING.lock().unwrap() = Some(ctx.clone());
 
-    let build = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
         .title(WINDOW_TITLE)
         .decorations(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
         .visible(false)
-        .focused(true)
-        .build();
+        .focused(true);
+    if let Some(dir) = crate::webview_data_dir() {
+        builder = builder.data_directory(dir);
+    }
+    let build = builder.build();
     let win = match build {
         Ok(w) => w,
         Err(e) => {
