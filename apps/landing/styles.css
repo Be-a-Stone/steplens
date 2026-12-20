@@ -3981,3 +3981,42 @@ html[data-theme="dark"] .android-composer {
     padding: 0 14px;
   }
 }
+
+/* ---------------- 首页精简版面微调 ---------------- */
+.wall {
+  columns: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 980px;
+  align-items: start;
+}
+.voice {
+  margin: 0;
+}
+.cta .plan-head {
+  padding: 24px 30px 18px;
+}
+.cta .plan-action {
+  min-height: 0;
+  padding: 20px 30px 24px;
+}
+.footer-cols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .wall {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+  }
+}
+@media (max-width: 640px) {
+  .cta .plan-head,
+  .cta .plan-action {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .footer-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

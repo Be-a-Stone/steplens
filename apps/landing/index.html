@@ -19,9 +19,9 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261220f" />
-    <script src="download-config.js?v=20261220f" defer></script>
-    <script src="main.js?v=20261220f" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261220h" />
+    <script src="download-config.js?v=20261220h" defer></script>
+    <script src="main.js?v=20261220h" defer></script>
   </head>
   <body>
     <div class="page">
@@ -105,8 +105,7 @@
         </div>
         <h1>把每一次操作，<br /><span>变成清晰的分步文档</span></h1>
         <p class="lede">
-          正常操作软件时安静记录点击、快捷键与滚动，自动圈出被点中的控件并生成说明文字。<br />
-          Rust 纯本地操作，文档与截图留在本机，可导出 HTML、Markdown、Word 与 PDF。
+          安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤。纯本地，支持 HTML、Markdown、Word 与 PDF。
         </p>
 
         <div class="actions" aria-label="下载 StepLens">
@@ -188,7 +187,6 @@
         <div class="more">
           <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.1" target="_blank" rel="noreferrer">Release 说明</a>
           <a href="https://github.com/Be-a-Stone/steplens/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">更新日志</a>
-          <a href="https://github.com/Be-a-Stone/steplens/blob/main/README.md" target="_blank" rel="noreferrer">README · macOS 源码构建</a>
         </div>
       </header>
 
@@ -196,9 +194,7 @@
         <section class="live" id="features">
           <h2>看看它长什么样</h2>
           <div class="intro">
-            <p>
-              开始录制后主窗口安静收起，只保留置顶悬浮窗（状态 + 停止）。停止后回到编辑器：自动圈选控件、合并连续滚动，并生成标题与说明。
-            </p>
+            <p>开始录制后主窗口收起并显示悬浮条；停止后回到编辑器自动圈选、合并滚动并生成说明。</p>
           </div>
 
           <div class="stage" data-stage-view="desktop">
@@ -402,174 +398,72 @@
 
                 <div class="android-notes">
                   <span class="android-notes-tag">Android 端</span>
-                  <h3>移动端原生触控界面</h3>
-                  <p>
-                    单列布局与底部导航，适配 Android 无障碍屏幕录制与 MediaProjection 截图：在手机上新建文档并授权后即可录制，也可查看桌面端同步的文档。
-                  </p>
-                  <ul>
-                    <li>手动录制与 AI 自动生成预览模式切换</li>
-                    <li>最近文档卡片：步骤数、应用名与时间</li>
-                    <li>无障碍 / Shizuku / Root / 悬浮窗权限引导</li>
-                  </ul>
+                  <h3>移动端触控界面</h3>
+                  <p>单列布局与底部导航，支持无障碍屏幕录制、文档浏览与编辑。</p>
                   <div class="android-note-chips">
                     <span>无障碍录制</span>
-                    <span>文档浏览与编辑</span>
+                    <span>文档编辑</span>
                     <span>快速分享</span>
-                    <span>浅色 / 深色主题</span>
                   </div>
                 </div>
               </div>
             </div>
-            <p class="stage-hint">悬停展示区可在左侧切换桌面端 / Android 端界面；桌面端可点击步骤查看状态</p>
+            <p class="stage-hint">悬停展示区可在左侧切换桌面端 / Android 端界面</p>
           </div>
         </section>
 
         <section class="voices">
           <h2>快，而且每一步都清晰</h2>
-          <p class="voices-sub">从录屏到成稿，再到快速发布准备；每一步都有迹可循，文档与截图始终留在本机。</p>
+          <p class="voices-sub">从录制、编辑到发布准备，核心功能一页看清。</p>
 
           <div class="wall">
             <article class="voice">
-              <span class="v-tag">自动圈选</span>
+              <span class="v-tag">自动圈选与识别</span>
               <h3>点到哪里，就圈到哪里</h3>
-              <p>
-                点击、双击、右键、快捷键与滚动都会被记录；圈选来自系统无障碍树 / UI Automation 的控件外框，圆心落在被点中的控件上。
-                遇到容器级控件会退回固定小圆，编辑器里可用滑杆调整大小。
-              </p>
-              <div class="v-chip-row"><span>自动椭圆</span><span>可调大小</span><span>圆形 / 方形</span><span>连续滚动合并</span></div>
+              <p>记录点击、输入、滚动与快捷键，自动圈选控件，并识别多选、选中文字、缩放与拖动。</p>
+              <div class="v-chip-row"><span>自动圈选</span><span>多选与选字</span><span>连续滚动合并</span></div>
             </article>
 
             <article class="voice">
-              <span class="v-tag">多格式导出</span>
-              <h3>一份内容，四种交付</h3>
-              <p>
-                同一份步骤、说明与叠加标注，可导出 HTML 分享页、Markdown、Word（.docx）或 PDF；截图上的圈选、打码与文字会一并合成，
-                截图同时复制到所选目录的 <code>shots/</code> 文件夹。
-              </p>
-              <div class="v-files">
-                <span class="vf html">HTML</span>
-                <span class="vf md">MD</span>
-                <span class="vf docx">DOCX</span>
-                <span class="vf pdf">PDF</span>
-              </div>
+              <span class="v-tag">编辑与导出</span>
+              <h3>改文案、打码，一次导出</h3>
+              <p>编辑器可调整标题说明、框选打码与文字标注；导出 HTML、Markdown、Word 或 PDF，隐藏步骤不会出现。</p>
+              <div class="v-chip-row"><span>框选 / 打码 / 文字</span><span>HTML / Markdown</span><span>Word / PDF</span></div>
             </article>
 
             <article class="voice">
-              <span class="v-tag">编辑与标注</span>
-              <h3>该强调的强调，该隐藏的隐藏</h3>
-              <p>
-                手动框选、打码遮挡、可拖动文字标注，修改后自动保存；步骤可拖拽排序、隐藏或删除，隐藏的步骤不会出现在导出里。
-              </p>
-              <div class="v-chip-row"><span>框选标注</span><span>打码遮挡</span><span>文字标注</span><span>清除标注</span></div>
+              <span class="v-tag">插件与扩展</span>
+              <h3>从教程到发布，一条链路</h3>
+              <p>内置 CSDN、微信公众号、知乎、掘金与 PDF / 演示大纲插件，一键准备发布包并打开编辑器；另提供 Agent Skill 与浏览器扩展。</p>
+              <div class="v-chip-row"><span>发布包 + 编辑器</span><span>不自动登录 / 发布</span><span>安装版 + 便携版通用</span></div>
             </article>
 
             <article class="voice">
-              <span class="v-tag">AI 文案</span>
-              <h3>标题与说明，也可以交给 AI</h3>
-              <p>
-                支持可配置的 OpenAI 兼容接口（默认 DeepSeek）：可「优化全文」覆盖文档标题与全部文案，或「在原基础上优化」保留原意润色；
-                未启用或调用失败时回退本地规则文案，不中断。
-              </p>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">纯本地操作</span>
-              <h3>你的操作，只留在你的电脑</h3>
-              <p>
-                文档就是本地的一个文件夹：<code>document.json</code> 加 <code>shots/</code> 截图目录。Rust 共享核心，录制、脱敏、编排与导出都在本机完成，整个目录可以直接迁移；只有你主动启用 AI 文案时才会请求所配置的接口。
-              </p>
-              <p class="voice-note">
-                插件生成的发布包也只保存在本机，不保存平台 Cookie / AppSecret，不自动登录或发布。
-              </p>
-              <div class="v-stats">
-                <div><b>0 云端</b><span>默认无需联网</span></div>
-                <div><b>Rust</b><span>轻量低内存</span></div>
-              </div>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">桌面 + 移动</span>
-              <h3>录完在电脑，查看在手机</h3>
-              <p>
-                Android Beta 版支持无障碍屏幕录制并自动生成步骤与截图，可浏览、编辑与快速发送文档；
-                支持无障碍、Shizuku、Root、悬浮窗四项权限的真实状态检测与首次启动引导，导出界面当前为演示。
-              </p>
-              <div class="v-perms">
-                <span><i class="ok"></i>无障碍服务</span>
-                <span><i></i>Shizuku</span>
-                <span><i class="muted"></i>Root</span>
-                <span><i class="ok"></i>悬浮窗</span>
-              </div>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">AI 自动生成 · Windows 安装版</span>
-              <h3>描述需求，自动完成并成文</h3>
-              <p>
-                在安装版首页切到「AI 自动生成」，描述教程需求，由 LLM 规划受约束的操作计划；确认后在 Windows 上真实执行并逐步截图成文。
-                下载、启动程序等高风险动作会标注，需要先配置 AI Key；便携版不包含 AI 自动操控，macOS 暂不支持自动执行。
-              </p>
-              <div class="v-chip-row"><span>规划 → 确认 → 执行</span><span>高风险标注</span><span>需 API Key</span><span>仅安装版提供</span></div>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">插件与快速发布</span>
-              <h3>录完教程，一键准备发布宣传</h3>
-              <p>
-                首页侧栏「插件」提供 CSDN、微信公众号、知乎、掘金与 PDF / 演示大纲插件：选择文档即可预览并生成发布包与 shots/ 截图；勾选确认后一键复制正文并打开平台编辑器（公众号打开本地 HTML 预览），由你登录、上传截图并手动确认发布。
-              </p>
-              <ol class="v-steps">
-                <li><b>01</b>选择文档，预览发布包</li>
-                <li><b>02</b>勾选确认，一键复制 / 打开预览</li>
-                <li><b>03</b>登录平台上传截图并确认发布</li>
-              </ol>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">Agent Skill</span>
-              <h3>复制指令给 Agent，自动安装并制作教程</h3>
-              <p>
-                把官网提供的安装指令发给 Claude Code 或其他支持 SKILL.md 的 Agent，自动下载 steplens-skill.zip 并安装到 skills 目录。目标电脑只需 Python 3，即使不安装 StepLens 也能采集步骤与截图，生成 StepLens 兼容项目、HTML 与 Markdown 教程。
-              </p>
-              <div class="v-chip-row"><span>复制指令即安装</span><span>Python 3</span><span>StepLens 兼容项目</span><span>HTML / Markdown</span></div>
-            </article>
-
-            <article class="voice">
-              <span class="v-tag">浏览器扩展</span>
-              <h3>网页操作，录完直接成教程</h3>
-              <p>
-                适用于 Chrome / Edge 的 Manifest V3 扩展：打开网页点击开始录制，正常点击、输入、滚动、快捷键与页面跳转都会被记录并逐步截图；在弹窗中编辑标题、说明或删除步骤，导出教程包（HTML、Markdown、shots/ 与 StepLens 兼容项目），也可放入桌面端继续编辑。步骤与截图仅保存在本机浏览器。
-              </p>
-              <div class="v-chip-row"><span>点击 / 输入 / 滚动 / 跳转</span><span>逐步截图与高亮</span><span>弹窗编辑步骤</span><span>本机存储不上传</span></div>
+              <span class="v-tag">本地优先 · 可选 AI</span>
+              <h3>数据留在本机，AI 按需启用</h3>
+              <p>文档是本地文件夹（<code>document.json</code> + <code>shots/</code>），默认无需联网；AI 文案按需调用，Windows 安装版支持 AI 自动生成，便携版不包含 AI 自动操控。</p>
+              <div class="v-chip-row"><span>0 云端</span><span>Rust 核心</span><span>不保存平台凭据</span></div>
             </article>
           </div>
         </section>
 
         <section class="cta" id="download">
-          <div class="cta-kicker">下载</div>
-          <h2>现在，就把操作变成文档</h2>
-          <p class="cta-sub">
-            1.0.0-beta.1 Beta 版 · 0.1.0–0.9.0 为测试版 · 1.0.0-preview.N 为预览版
-          </p>
+          <h2>下载 StepLens</h2>
+          <p class="cta-sub">1.0.0-beta.1 Beta 版 · 免费 · 纯本地操作</p>
           <div class="plan-card" role="list" aria-label="下载 StepLens">
             <article class="plan-col plan-windows is-current" data-platform="windows" role="listitem">
               <div class="plan-head">
                 <h3>Windows</h3>
                 <p class="plan-desc">Windows 10 / 11 · x64</p>
-                <div class="plan-price">免费</div>
-                <p class="plan-note">安装版与免安装便携版</p>
+                <p class="plan-note">安装版完整功能 · 便携版仅手动录制</p>
               </div>
               <div class="plan-divider" aria-hidden="true"></div>
               <ul class="plan-features">
-                <li>应用内自动检查更新与安装</li>
-                <li>全部功能本地运行，纯本地操作</li>
-                <li>录制、自动圈选、悬浮球与屏幕标注</li>
-                <li>多选、选中文字、缩放等操作识别增强</li>
-                <li>AI 文案、AI 自动生成与内置浏览器</li>
-                <li>HTML / Markdown / Word / PDF 导出</li>
+                <li>录制、自动圈选与操作识别</li>
+                <li>多格式导出 HTML / Markdown / Word / PDF</li>
+                <li>AI 文案；AI 自动生成仅安装版</li>
               </ul>
               <div class="plan-action">
-                <span class="plan-popular">本机</span>
                 <button
                   type="button"
                   class="plan-btn"
@@ -596,19 +490,15 @@
               <div class="plan-head">
                 <h3>macOS</h3>
                 <p class="plan-desc">macOS 13+ · Apple Silicon / Intel</p>
-                <div class="plan-price">免费</div>
                 <p class="plan-note">DMG · Universal Beta 版</p>
               </div>
               <div class="plan-divider" aria-hidden="true"></div>
               <ul class="plan-features">
-                <li>录制 → 自动圈选 → 编辑 → 导出</li>
-                <li>纯本地操作，文档与截图留在本机</li>
-                <li>录制、悬浮球、屏幕标注与操作识别增强</li>
-                <li>AI 文案与多格式导出</li>
-                <li>AI 自动生成暂不支持 macOS</li>
+                <li>录制、编辑、标注与多格式导出</li>
+                <li>纯本地操作，目录可直接迁移</li>
+                <li>AI 文案；暂不支持 AI 自动生成</li>
               </ul>
               <div class="plan-action">
-                <span class="plan-popular">本机</span>
                 <button
                   type="button"
                   class="plan-btn"
@@ -627,19 +517,15 @@
               <div class="plan-head">
                 <h3>Android</h3>
                 <p class="plan-desc">Android Beta 版 · release 签名</p>
-                <div class="plan-price">免费</div>
                 <p class="plan-note">APK · 移动端 Beta</p>
               </div>
               <div class="plan-divider" aria-hidden="true"></div>
               <ul class="plan-features">
-                <li>屏幕录制并自动生成步骤与圈选</li>
+                <li>无障碍屏幕录制并生成步骤</li>
                 <li>浏览、编辑与快速发送文档</li>
-                <li>无障碍 / Shizuku / Root / 悬浮窗检测</li>
-                <li>Shizuku 授权与首次启动权限引导</li>
-                <li>导出界面演示（真实文件导出接入中）</li>
+                <li>权限检测与首次启动引导</li>
               </ul>
               <div class="plan-action">
-                <span class="plan-popular">本机</span>
                 <button
                   type="button"
                   class="plan-btn"
@@ -658,8 +544,8 @@
           <div class="extras-card" id="ecosystem" aria-label="扩展与工具">
             <div class="extras-head">
               <div class="extras-kicker">扩展与工具</div>
-              <h3>把 StepLens 接入你的 Agent 与浏览器</h3>
-              <p>除了桌面端录制，还可以用 Agent Skill 在任意电脑制作教程，或用浏览器扩展更方便地录制网页操作。</p>
+              <h3>Agent Skill 与浏览器扩展</h3>
+              <p>在任意电脑用 Agent 制作教程，或在浏览器里直接录制网页操作。</p>
             </div>
 
             <div class="extras-grid">
@@ -674,14 +560,8 @@
                   </div>
                 </div>
                 <p class="extra-desc">
-                  下载安装 StepLens 教程制作 Skill 后，只要目标电脑有 Python 3，Agent 就能采集步骤与截图并生成 StepLens 兼容项目、HTML 与 Markdown 教程；不安装 StepLens 也能直接产出可分享的文档。
+                  复制安装指令发给 Agent 自动安装；目标电脑只需 Python 3，即可采集步骤并生成 StepLens 兼容项目、HTML 与 Markdown 教程。
                 </p>
-                <div class="extra-chips">
-                  <span>复制指令即安装</span>
-                  <span>Python 3 标准库</span>
-                  <span>StepLens 兼容项目</span>
-                  <span>HTML / Markdown</span>
-                </div>
 
                 <div class="install-box">
                   <div class="install-box-head">
@@ -695,7 +575,7 @@
 1. 下载 https://lyq.homes/downloads/steplens-skill.zip
 2. 解压并把 steplens-tutorial 文件夹复制到 ~/.claude/skills/（Windows 为 %USERPROFILE%\.claude\skills\；或当前项目的 .claude/skills/）
 3. 确认 steplens-tutorial/SKILL.md 存在并可读取，然后告诉我安装完成</pre>
-                  <p class="install-box-hint">复制后直接粘贴给 Claude Code 或其他支持 SKILL.md 的 Agent，它会自动下载、解压并安装到 skills 目录。</p>
+                  <p class="install-box-hint">粘贴给 Claude Code 或其他支持 SKILL.md 的 Agent，即会自动下载并安装到 skills 目录。</p>
                 </div>
 
                 <div class="extra-actions">
@@ -715,38 +595,30 @@
                   </div>
                 </div>
                 <p class="extra-desc">
-                  适用于 Chrome / Edge 的 Manifest V3 扩展：打开要演示的网页后点一下开始，正常点击、输入、滚动或跳转都会被自动记录并截图；停止后即可编辑步骤并导出教程包。
+                  Chrome / Edge Manifest V3 扩展：记录网页点击、输入、滚动与跳转并逐步截图，弹窗编辑后导出教程包或放入 StepLens 继续编辑。
                 </p>
-                <div class="extra-chips">
-                  <span>点击 / 输入 / 滚动 / 跳转</span>
-                  <span>逐步截图与高亮</span>
-                  <span>弹窗编辑步骤</span>
-                  <span>本机存储不上传</span>
-                </div>
 
                 <div class="ext-guide-grid">
                   <div class="ext-guide-block">
                     <h5>安装步骤</h5>
                     <ol class="ext-steps">
                       <li><b>下载并解压</b> <code>steplens-browser-extension.zip</code></li>
-                      <li>打开 <code>chrome://extensions</code> 或 <code>edge://extensions</code></li>
-                      <li>开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择 <code>steplens-browser-extension</code> 文件夹</li>
-                      <li>把 StepLens 图标固定到浏览器工具栏</li>
+                      <li>打开 <code>chrome://extensions</code> 或 <code>edge://extensions</code>，开启「开发者模式」并点击「加载已解压的扩展程序」</li>
+                      <li>选择 <code>steplens-browser-extension</code> 文件夹，固定 StepLens 图标到工具栏</li>
                     </ol>
                   </div>
                   <div class="ext-guide-block">
                     <h5>使用流程</h5>
                     <ol class="ext-steps">
-                      <li>打开要录制的网页，点击工具栏中的 StepLens 扩展图标</li>
-                      <li>填写教程标题并点击「开始录制」，正常操作网页</li>
-                      <li>回到弹窗点击「停止录制」，修改标题、说明或删除步骤</li>
-                      <li>点击「导出教程包 (.zip)」，获得 HTML、Markdown、<code>shots/</code> 与 StepLens 兼容项目</li>
+                      <li>打开网页，点击扩展图标填写标题并开始录制</li>
+                      <li>正常操作网页，完成后回到弹窗停止录制并编辑步骤</li>
+                      <li>导出教程包（HTML、Markdown、<code>shots/</code> 与 StepLens 项目）</li>
                     </ol>
                   </div>
                 </div>
 
                 <div class="ext-tip">
-                  <b>在 StepLens 中继续编辑：</b>解压教程包，把 <code>StepLens-project/&lt;id&gt;</code> 文件夹复制到桌面端项目目录（Windows <code>%APPDATA%\StepLens\projects\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可继续编辑、打码与导出 Word / PDF。
+                  <b>本机存储：</b>导出包可解压查看，或把 <code>StepLens-project</code> 放入桌面端继续编辑；步骤与截图不会上传。
                 </div>
 
                 <div class="extra-actions">
@@ -773,10 +645,9 @@
                 <img src="assets/icon.png" alt="" width="34" height="34" />
                 <span>StepLens</span>
               </a>
-              <p class="footer-tagline">在真实操作中，自动产出图文并茂的分步文档。</p>
+              <p class="footer-tagline">把真实操作变成清晰的分步文档。</p>
               <div class="footer-badges">
                 <span class="footer-pill">1.0.0-beta.1 Beta 版</span>
-                <span class="footer-pill">纯本地操作</span>
               </div>
             </div>
 
@@ -795,40 +666,11 @@
                 <a href="downloads/steplens-browser-extension.zip" download>浏览器扩展下载</a>
                 <a href="https://github.com/Be-a-Stone/steplens" target="_blank" rel="noreferrer">GitHub 仓库</a>
                 <a
-                  href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.1"
-                  target="_blank"
-                  rel="noreferrer"
-                  >Release 说明</a
-                >
-                <a
                   href="https://github.com/Be-a-Stone/steplens/blob/main/CHANGELOG.md"
                   target="_blank"
                   rel="noreferrer"
                   >更新日志</a
                 >
-                <a
-                  href="https://github.com/Be-a-Stone/steplens/blob/main/README.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  >README 文档</a
-                >
-              </div>
-              <div class="footer-col">
-                <h3>项目</h3>
-                <a href="https://github.com/Be-a-Stone/steplens" target="_blank" rel="noreferrer">源码与 Issue</a>
-                <a
-                  href="https://github.com/Be-a-Stone/steplens/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                  >全部 Releases</a
-                >
-                <a
-                  href="https://github.com/Be-a-Stone/steplens/blob/main/README.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  >macOS 源码构建</a
-                >
-                <a href="https://lyq.homes/" target="_blank" rel="noreferrer">lyq.homes</a>
               </div>
             </nav>
           </div>
