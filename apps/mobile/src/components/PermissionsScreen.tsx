@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import {
+  NEED_LABEL,
   PERMISSION_META,
   STATUS_LABEL,
   checkPermissions,
@@ -103,10 +104,15 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
                     <b>{meta.label}</b>
                     <small>{meta.short}</small>
                   </div>
-                  <span className={`perm-state-pill ${st}`}>
-                    {st === "granted" && <Icon name="check" size={12} />}
-                    {STATUS_LABEL[st]}
-                  </span>
+                  <div className="perm-card-pills">
+                    <span className={`perm-need-pill ${meta.need}`}>
+                      {NEED_LABEL[meta.need]}
+                    </span>
+                    <span className={`perm-state-pill ${st}`}>
+                      {st === "granted" && <Icon name="check" size={12} />}
+                      {STATUS_LABEL[st]}
+                    </span>
+                  </div>
                 </div>
                 <p className="perm-card-desc">{meta.desc}</p>
                 <div className="perm-reason">
@@ -119,7 +125,11 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
                   ))}
                 </ol>
                 <div className="perm-card-foot">
-                  {st === "granted" ? (
+                  {meta.need === "not_required" ? (
+                    <span className="perm-ok muted">
+                      <Icon name="check" size={14} /> 当前不需要，可忽略
+                    </span>
+                  ) : st === "granted" ? (
                     <span className="perm-ok">
                       <Icon name="check" size={14} /> 已授权
                     </span>

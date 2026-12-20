@@ -22,20 +22,24 @@ type NativePlugin = {
 
 const PermissionBridge = registerPlugin<NativePlugin>("PermissionBridge");
 
+export type PermissionNeed = "required" | "optional" | "not_required";
+
 export const PERMISSION_META: {
   key: PermissionKey;
   label: string;
   short: string;
   desc: string;
   icon: IconName;
+  need: PermissionNeed;
   steps: string[];
 }[] = [
   {
     key: "accessibility",
     label: "无障碍服务",
-    short: "读取界面控件",
-    desc: "用于读取屏幕上的控件节点，自动识别可点击元素并生成步骤说明与圈选区域。",
+    short: "录制必需 · 读取点击控件",
+    desc: "录制点击 / 长按步骤、控件文字与屏幕位置所必需；未开启时无法开始录制。",
     icon: "cursor",
+    need: "required",
     steps: [
       "点击下方「去开启」，跳转到系统「无障碍」设置",
       "在「已下载的应用 / 已安装的服务」中找到「StepLens 操作采集」",
@@ -45,33 +49,36 @@ export const PERMISSION_META: {
   {
     key: "shizuku",
     label: "Shizuku 权限",
-    short: "免 Root 高级能力",
-    desc: "通过 Shizuku 以 ADB 权限执行部分系统操作，无需 Root 即可完成录屏与输入辅助。",
+    short: "当前不需要 · 可选预留能力",
+    desc: "当前版本仅检测 Shizuku 授权状态，不会通过 Shizuku 执行录屏、输入或系统操作；未安装或未授权不影响录制、编辑、导出与分享，仅为后续高级能力预留。",
     icon: "sparkles",
+    need: "not_required",
     steps: [
-      "安装 Shizuku（moe.shizuku.privileged.api）并在其中启动服务",
-      "点击下方「去开启」向 Shizuku 发起授权请求",
-      "在 Shizuku 授权弹窗中选择「允许」，返回后状态会自动刷新",
+      "无需操作：不安装或不授权 Shizuku 也能正常使用全部当前功能",
+      "Shizuku 可在非 Root 设备上通过 ADB / 无线调试启动，但这不是 StepLens 当前所需",
+      "如已安装，本页仅展示检测状态，不会申请其特权接口",
     ],
   },
   {
     key: "root",
     label: "Root 权限",
-    short: "系统级控制",
-    desc: "若设备已 Root，可通过 su 执行更高权限的自动操作；未 Root 的设备不影响其余功能。",
+    short: "当前不需要 · 未使用 su",
+    desc: "当前版本不调用 su，也未实现依赖 Root 的功能；是否 Root 不影响录制、编辑、导出与分享。",
     icon: "shield",
+    need: "not_required",
     steps: [
-      "确认设备已 Root 且 su 可用（如 Magisk / KernelSU）",
-      "点击「去开启」后会打开应用详情，随后在 Root 管理器中允许 StepLens",
-      "返回本页点击「刷新状态」确认",
+      "无需操作：未 Root 设备可正常使用全部当前功能",
+      "已 Root 设备也无需为 StepLens 授予 su 权限",
+      "本页仅执行 su 检测用于展示状态，不会借此修改系统",
     ],
   },
   {
     key: "overlay",
     label: "悬浮窗",
-    short: "显示在其他应用上层",
-    desc: "在录制 / 自动执行时显示悬浮控制条，便于随时停止或查看进度。",
+    short: "可选 · 当前版本未使用",
+    desc: "用于把控件显示在其他应用上层（例如预留的悬浮控制条）；当前版本录制期间通过系统前台服务通知控制，不开启悬浮窗也能正常录制。",
     icon: "app",
+    need: "optional",
     steps: [
       "点击下方「去开启」，跳转到「显示在其他应用上层」页面",
       "找到 StepLens 并打开开关",
@@ -79,6 +86,12 @@ export const PERMISSION_META: {
     ],
   },
 ];
+
+export const NEED_LABEL: Record<PermissionNeed, string> = {
+  required: "录制必需",
+  optional: "可选",
+  not_required: "当前不需要",
+};
 
 const WEB_REPORT: PermissionReport = {
   native: false,

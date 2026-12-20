@@ -2139,3 +2139,169 @@ a:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------- 权限需求标记 ---------------- */
+.perm-card-pills {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.perm-need-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--sub);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.perm-need-pill.required {
+  border-color: var(--green-border);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.perm-need-pill.optional {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--sub);
+}
+.perm-need-pill.not_required {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--faint);
+}
+.perm-ok.muted {
+  color: var(--faint);
+}
+
+/* ---------------- 后台设置 ---------------- */
+.background-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.setting-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.setting-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+.setting-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.setting-row-main b {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.setting-row-main small {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.setting-switch {
+  flex: 0 0 auto;
+  position: relative;
+  width: 46px;
+  height: 27px;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-3);
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.setting-switch span {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(20, 30, 24, 0.25);
+  transform: translateY(-50%);
+  transition: transform 0.18s var(--ease);
+}
+.setting-switch.on {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+}
+.setting-switch.on span {
+  transform: translate(19px, -50%);
+  background: var(--accent-ink);
+}
+.background-info-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.background-info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.background-info-row + .background-info-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.background-info-row > b {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.background-info-row p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.background-info-row code {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.background-info-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.background-info-list li::marker {
+  color: var(--faint);
+}
+.background-info-list b {
+  color: var(--ink);
+  font-weight: 600;
+}

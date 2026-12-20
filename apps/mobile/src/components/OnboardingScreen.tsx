@@ -14,6 +14,9 @@ type Props = {
   toast: (t: string) => void;
 };
 
+/// 引导页只展示录制相关权限；Shizuku / Root 当前版本不需要，留在权限设置中说明。
+const GUIDE_META = PERMISSION_META.filter((m) => m.need !== "not_required");
+
 export default function OnboardingScreen({ onDone, toast }: Props) {
   const [step, setStep] = useState(0);
   const [report, setReport] = useState<PermissionReport | null>(null);
@@ -44,9 +47,9 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
     };
   }, [refresh]);
 
-  const meta = PERMISSION_META[step];
+  const meta = GUIDE_META[step];
   const state = report?.items[meta.key] ?? { status: "unavailable", reason: "正在检测…" };
-  const last = step === PERMISSION_META.length - 1;
+  const last = step === GUIDE_META.length - 1;
 
   const grant = async () => {
     setOpening(true);
@@ -77,11 +80,11 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
 
       <div className="onboarding-body">
         <div className="onboarding-progress" aria-label="引导进度">
-          {PERMISSION_META.map((m, i) => (
+          {GUIDE_META.map((m, i) => (
             <span key={m.key} className={`pip ${i === step ? "on" : i < step ? "done" : ""}`} />
           ))}
           <span className="onboarding-count">
-            {step + 1} / {PERMISSION_META.length}
+            {step + 1} / {GUIDE_META.length}
           </span>
         </div>
 
@@ -91,6 +94,12 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
           </span>
           <h1>开启{meta.label}</h1>
           <p className="onboarding-desc">{meta.desc}</p>
+          {meta.need === "optional" && (
+            <div className="onboarding-unavailable">
+              <Icon name="info" size={14} />
+              <span>可选权限，不影响录制；可直接点击「下一步」跳过。</span>
+            </div>
+          )}
 
           <div className={`onboarding-status ${state.status}`}>
             <b>{STATUS_LABEL[state.status]}</b>

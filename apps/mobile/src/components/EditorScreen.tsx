@@ -342,10 +342,23 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
     if (res.status === "started") {
       setRecording(true);
       setRecorder({ active: true, ended: false, elapsedMs: 0, steps: 0 });
-      toast("录制已开始，请切换到目标应用操作；返回 StepLens 点击「结束录制」");
-      window.setTimeout(() => {
-        void moveAppToBack();
-      }, 1000);
+      let autoMoveToBack = true;
+      try {
+        const settings = await api.getSettings();
+        autoMoveToBack = settings.background?.autoMoveToBack !== false;
+      } catch {
+        /* 读取设置失败时使用默认值（自动退到后台） */
+      }
+      toast(
+        autoMoveToBack
+          ? "录制已开始，将自动退到后台，请切换到目标应用操作；返回 StepLens 点击「结束录制」"
+          : "录制已开始，请手动切换到目标应用操作；返回 StepLens 点击「结束录制」",
+      );
+      if (autoMoveToBack) {
+        window.setTimeout(() => {
+          void moveAppToBack();
+        }, 1000);
+      }
     } else if (res.status === "cancelled") {
       toast("已取消屏幕录制授权");
     } else {

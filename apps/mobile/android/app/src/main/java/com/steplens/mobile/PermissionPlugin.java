@@ -132,21 +132,21 @@ public class PermissionPlugin extends Plugin {
             installed = false;
         }
         if (!installed) {
-            return item("unavailable", "未安装 Shizuku（moe.shizuku.privileged.api）");
+            return item("unavailable", "未安装 Shizuku（当前版本不需要，可忽略）");
         }
         try {
             if (!Shizuku.pingBinder()) {
-                return item("denied", "已安装 Shizuku，但服务未运行，请打开 Shizuku 启动服务");
+                return item("denied", "已安装 Shizuku，但服务未运行（当前版本不需要，可忽略）");
             }
             if (Shizuku.isPreV11()) {
-                return item("denied", "Shizuku 版本过旧，请升级到最新版 Shizuku 后再授权");
+                return item("denied", "Shizuku 版本过旧（当前版本不需要，可忽略）");
             }
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                return item("granted", "Shizuku 服务运行中，已授权 StepLens");
+                return item("granted", "Shizuku 服务运行中，已授权 StepLens（当前版本未使用）");
             }
-            return item("denied", "Shizuku 服务运行中，尚未授权 StepLens；点击「去开启」发起授权或在 Shizuku 应用中开启");
+            return item("denied", "Shizuku 服务运行中，尚未授权 StepLens（当前版本不需要，可忽略）");
         } catch (Throwable t) {
-            return item("denied", "已安装 Shizuku，但无法确认授权状态：" + t.getMessage());
+            return item("denied", "已安装 Shizuku，但无法确认授权状态（当前版本不需要）：" + t.getMessage());
         }
     }
 
@@ -163,7 +163,7 @@ public class PermissionPlugin extends Plugin {
             }
         }
         if (!found) {
-            return item("unavailable", "未检测到 su 可执行文件（设备未 Root）");
+            return item("unavailable", "未检测到 su 可执行文件（未 Root；当前版本不需要）");
         }
         Process proc = null;
         try {
@@ -177,7 +177,7 @@ public class PermissionPlugin extends Plugin {
             }
             if (!finished) {
                 proc.destroy();
-                return item("denied", "su 执行超时（可能弹出了授权请求且未允许）");
+                return item("denied", "su 执行超时（当前版本不需要 Root）");
             }
             StringBuilder out = new StringBuilder();
             try (BufferedReader br = new BufferedReader(
@@ -187,11 +187,11 @@ public class PermissionPlugin extends Plugin {
             }
             String text = out.toString();
             if (proc.exitValue() == 0 && text.contains("uid=0")) {
-                return item("granted", "su 可用，已获得 root 权限");
+                return item("granted", "su 可用，已获得 root 权限（当前版本未使用）");
             }
-            return item("denied", "su 存在但授权失败或被拒绝");
+            return item("denied", "su 存在但授权失败或被拒绝（当前版本不需要）");
         } catch (Exception e) {
-            return item("denied", "su 存在但执行失败：" + e.getMessage());
+            return item("denied", "su 存在但执行失败（当前版本不需要）：" + e.getMessage());
         } finally {
             if (proc != null) proc.destroy();
         }

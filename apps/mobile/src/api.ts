@@ -71,6 +71,11 @@ export type ProjectSummary = {
 export type AnnotationShape = "circle" | "square";
 export type PromptTemplate = { id: string; name: string; body: string };
 
+export type BackgroundSettings = {
+  /// 开始录制成功后自动把 StepLens 切到后台，方便直接操作目标应用。
+  autoMoveToBack: boolean;
+};
+
 export type Settings = {
   annotationShape: AnnotationShape;
   ai: {
@@ -84,6 +89,7 @@ export type Settings = {
   hotkeys: { start: string; stop: string };
   theme: "system" | "light" | "dark";
   exportDir: string;
+  background: BackgroundSettings;
 };
 
 export type ExportResult = {
@@ -204,9 +210,23 @@ const defaultSettings: Settings = {
   hotkeys: { start: "Ctrl+Shift+F9", stop: "Ctrl+Shift+F10" },
   theme: "system",
   exportDir: "共享/StepLens 文档",
+  background: { autoMoveToBack: true },
 };
 
 type DB = { docs: Document[]; settings: Settings };
+
+/// 旧版本 localStorage 可能缺少新增字段（例如 background）：读取时按默认值补齐。
+export function normalizeSettings(raw: Partial<Settings> | null | undefined): Settings {
+  const base = structuredClone(defaultSettings);
+  const input = raw ?? {};
+  return {
+    ...base,
+    ...input,
+    ai: { ...base.ai, ...(input.ai ?? {}) },
+    hotkeys: { ...base.hotkeys, ...(input.hotkeys ?? {}) },
+    background: { ...base.background, ...(input.background ?? {}) },
+  };
+}
 
 function readDb(): DB {
   try {
@@ -214,7 +234,7 @@ function readDb(): DB {
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
       if (parsed && Array.isArray(parsed.docs) && parsed.settings) {
-        return parsed;
+        return { docs: parsed.docs, settings: normalizeSettings(parsed.settings) };
       }
     }
   } catch {
@@ -305,12 +325,12 @@ export const api = {
   },
 
   async getSettings(): Promise<Settings> {
-    return structuredClone(readDb().settings);
+    return structuredClone(normalizeSettings(readDb().settings));
   },
 
   async saveSettings(settings: Settings): Promise<void> {
     const db = readDb();
-    db.settings = structuredClone(settings);
+    db.settings = structuredClone(normalizeSettings(settings));
     writeDb(db);
   },
 
