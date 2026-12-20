@@ -5,6 +5,7 @@ mod automation;
 mod capture;
 mod clipboard;
 mod commands;
+mod data_storage;
 #[cfg(not(feature = "portable"))]
 mod mcp;
 mod network;
@@ -47,6 +48,9 @@ macro_rules! app_invoke_handler {
             commands::ack_update,
             commands::get_app_version,
             commands::get_data_info,
+            commands::validate_data_dir,
+            commands::set_data_dir,
+            commands::restart_app,
             commands::check_update,
             commands::download_update,
             commands::list_projects,
@@ -95,6 +99,9 @@ macro_rules! app_invoke_handler {
             commands::ack_update,
             commands::get_app_version,
             commands::get_data_info,
+            commands::validate_data_dir,
+            commands::set_data_dir,
+            commands::restart_app,
             commands::check_update,
             commands::download_update,
             commands::list_projects,
@@ -119,7 +126,8 @@ macro_rules! app_invoke_handler {
     };
 }
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -177,21 +185,85 @@ pub(crate) fn data_base_dir() -> PathBuf {
     }
 }
 
-/// 项目目录：数据根目录下的 `projects/`。
-fn data_root() -> PathBuf {
-    data_base_dir().join("projects")
+const DATA_LOCATION_FILE: &str = "data-location.json";
+
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct DataLocationConfig {
+    data_dir: String,
 }
 
-/// 便携版 WebView 数据目录，与安装版及系统用户数据隔离；安装版沿用默认目录。
-pub(crate) fn webview_data_dir() -> Option<PathBuf> {
-    #[cfg(feature = "portable")]
-    {
-        Some(data_base_dir().join("webview"))
-    }
-    #[cfg(not(feature = "portable"))]
-    {
+/// 读取默认数据根目录中的自定义数据目录指针（`data-location.json`）。
+pub(crate) fn read_configured_data_dir(default_base: &Path) -> Option<String> {
+    let path = default_base.join(DATA_LOCATION_FILE);
+    let text = std::fs::read_to_string(path).ok()?;
+    let cfg: DataLocationConfig = serde_json::from_str(&text).ok()?;
+    let trimmed = cfg.data_dir.trim();
+    if trimmed.is_empty() {
         None
+    } else {
+        Some(trimmed.to_string())
     }
+}
+
+/// 写入或清除数据目录指针文件（原子替换）。
+pub(crate) fn write_data_location(
+    default_base: &Path,
+    target: Option<&Path>,
+) -> Result<(), String> {
+    let path = default_base.join(DATA_LOCATION_FILE);
+    match target {
+        Some(dir) => {
+            std::fs::create_dir_all(default_base)
+                .map_err(|e| format!("创建配置目录失败：{e}"))?;
+            let json = serde_json::to_string_pretty(&DataLocationConfig {
+                data_dir: dir.to_string_lossy().to_string(),
+            })
+            .map_err(|e| e.to_string())?;
+            let tmp = path.with_extension("json.tmp");
+            std::fs::write(&tmp, json).map_err(|e| format!("写入配置失败：{e}"))?;
+            std::fs::rename(&tmp, &path).map_err(|e| format!("保存配置失败：{e}"))?;
+            Ok(())
+        }
+        None => {
+            if path.exists() {
+                std::fs::remove_file(&path).map_err(|e| format!("移除配置失败：{e}"))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// 解析启动时实际使用的数据根目录；自定义目录不可用时回退默认目录并记录日志。
+fn resolve_active_base(default_base: &Path, configured: Option<&str>) -> PathBuf {
+    if let Some(raw) = configured.map(str::trim).filter(|s| !s.is_empty()) {
+        let candidate = PathBuf::from(raw);
+        if candidate.is_absolute() && candidate.is_dir() {
+            return candidate;
+        }
+        eprintln!("配置的数据目录不可用，已回退默认目录：{raw}");
+    }
+    default_base.to_path_buf()
+}
+
+static ACTIVE_DATA_BASE: OnceLock<PathBuf> = OnceLock::new();
+
+/// 当前运行实例实际使用的数据根目录（启动时根据指针解析并固定在 OnceLock 中）。
+pub(crate) fn active_data_base() -> PathBuf {
+    ACTIVE_DATA_BASE
+        .get()
+        .cloned()
+        .unwrap_or_else(data_base_dir)
+}
+
+/// 项目目录：当前数据根目录下的 `projects/`。
+fn data_root() -> PathBuf {
+    active_data_base().join("projects")
+}
+
+/// WebView 数据目录：安装版与便携版均跟随当前数据根目录，彼此隔离。
+pub(crate) fn webview_data_dir() -> Option<PathBuf> {
+    Some(active_data_base().join("webview"))
 }
 
 pub(crate) fn build_variant() -> &'static str {
@@ -311,8 +383,11 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 pub fn run() {
     // 平台初始化（Windows 必须在建窗前设置 DPI 感知）。
     capture::init_process();
-    let base = data_base_dir();
-    if !acquire_single_instance(&base) {
+    let default_base = data_base_dir();
+    let configured = read_configured_data_dir(&default_base);
+    let active_base = resolve_active_base(&default_base, configured.as_deref());
+    let _ = ACTIVE_DATA_BASE.set(active_base.clone());
+    if !acquire_single_instance(&active_base) {
         show_already_running();
         return;
     }
@@ -423,23 +498,34 @@ pub(crate) fn exit_recording_ui(app: &tauri::AppHandle) {
     show_main(app);
 }
 
-/// 重新注册全部全局快捷键（开始/结束录制、新建录制文档、新建 AI 文档、显示/隐藏主窗口）；
-/// 按设置热键字符串解析。先校验全部字符串与冲突，再注销旧快捷键并注册；失败时返回可展示给用户的错误信息。
-pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) -> Result<(), String> {
-    use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
+#[derive(Debug)]
+struct HotkeyBinding {
+    action: &'static str,
+    label: &'static str,
+    accelerator: String,
+    shortcut: tauri_plugin_global_shortcut::Shortcut,
+}
+
+/// 校验并解析快捷键配置（纯逻辑，便于单元测试与保存前校验）。
+fn collect_hotkey_bindings(
+    hotkeys: &HotkeySettings,
+    include_ai: bool,
+) -> Result<Vec<HotkeyBinding>, String> {
+    use tauri_plugin_global_shortcut::{Code, Shortcut};
 
     let mut pairs = vec![
         ("start", "开始录制", hotkeys.start.as_str()),
         ("stop", "结束录制", hotkeys.stop.as_str()),
         ("new_doc", "新建录制文档", hotkeys.new_doc.as_str()),
     ];
-    #[cfg(not(feature = "portable"))]
-    pairs.push(("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()));
+    if include_ai {
+        pairs.push(("new_ai", "新建 AI 文档", hotkeys.new_ai.as_str()));
+    }
     pairs.extend([
         ("toggle_window", "显示/隐藏主窗口", hotkeys.toggle_window.as_str()),
         ("annotate", "屏幕标注", hotkeys.annotate.as_str()),
     ]);
-    let mut parsed: Vec<(&str, &str, String, Shortcut)> = Vec::new();
+    let mut parsed: Vec<HotkeyBinding> = Vec::new();
     for (action, label, raw) in pairs {
         let accel = raw.trim();
         if accel.is_empty() {
@@ -464,16 +550,37 @@ pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) ->
             let hint = "Ctrl / Alt / Shift / Win";
             return Err(format!("「{label}」的快捷键「{accel}」需包含 {hint} 修饰键"));
         }
-        if let Some((_, prev_label, _, _)) = parsed.iter().find(|(_, _, _, existing)| existing.id() == shortcut.id()) {
-            return Err(format!("快捷键冲突：「{prev_label}」与「{label}」不能使用相同的组合（{accel}）"));
+        if let Some(prev) = parsed.iter().find(|b| b.shortcut.id() == shortcut.id()) {
+            return Err(format!(
+                "快捷键冲突：「{}」与「{label}」不能使用相同的组合（{accel}）",
+                prev.label
+            ));
         }
-        parsed.push((action, label, accel.to_string(), shortcut));
+        parsed.push(HotkeyBinding {
+            action,
+            label,
+            accelerator: accel.to_string(),
+            shortcut,
+        });
     }
+    Ok(parsed)
+}
+
+/// 重新注册全部全局快捷键（开始/结束录制、新建录制文档、新建 AI 文档、显示/隐藏主窗口）；
+/// 按设置热键字符串解析。先校验全部字符串与冲突，再注销旧快捷键并注册；失败时返回可展示给用户的错误信息。
+pub(crate) fn apply_hotkeys(app: &tauri::AppHandle, hotkeys: &HotkeySettings) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+    #[cfg(feature = "portable")]
+    let include_ai = false;
+    #[cfg(not(feature = "portable"))]
+    let include_ai = true;
+    let parsed = collect_hotkey_bindings(hotkeys, include_ai)?;
 
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
-    for (action, label, accel, shortcut) in parsed {
+    for HotkeyBinding { action, label, accelerator: accel, shortcut } in parsed {
         let app2 = app.clone();
         let action = action.to_string();
         gs.on_shortcut(shortcut, move |_app, _sc, event| {
@@ -581,17 +688,82 @@ mod tests {
 
     #[test]
     fn data_dirs_are_consistent() {
-        let base = super::data_base_dir();
+        let base = super::active_data_base();
         let root = super::data_root();
         assert_eq!(root.parent(), Some(base.as_path()));
         assert_eq!(root.file_name().and_then(|s| s.to_str()), Some("projects"));
-        #[cfg(feature = "portable")]
-        {
-            let webview = super::webview_data_dir().expect("便携版必须有独立 WebView 数据目录");
-            assert_eq!(webview.parent(), Some(base.as_path()));
-            assert_eq!(webview.file_name().and_then(|s| s.to_str()), Some("webview"));
-        }
-        #[cfg(not(feature = "portable"))]
-        assert!(super::webview_data_dir().is_none());
+        let webview = super::webview_data_dir().expect("WebView 数据目录应跟随数据根目录");
+        assert_eq!(webview.parent(), Some(base.as_path()));
+        assert_eq!(webview.file_name().and_then(|s| s.to_str()), Some("webview"));
+    }
+
+    #[test]
+    fn hotkey_bindings_validate_conflicts_invalid_and_allow_function_keys() {
+        let mut hk = steplens_core::settings::HotkeySettings::default();
+        let parsed = super::collect_hotkey_bindings(&hk, true).unwrap();
+        assert_eq!(parsed.len(), 6);
+
+        // 重复组合必须报错并指出双方标签。
+        hk.stop = hk.start.clone();
+        let err = super::collect_hotkey_bindings(&hk, true).unwrap_err();
+        assert!(err.contains("冲突"), "err={err}");
+
+        // 无修饰键的普通字母无效。
+        hk.stop = "A".into();
+        let err = super::collect_hotkey_bindings(&hk, true).unwrap_err();
+        assert!(err.contains("修饰键"), "err={err}");
+
+        // 单独功能键允许。
+        hk.stop = "F10".into();
+        assert!(super::collect_hotkey_bindings(&hk, true).is_ok());
+        hk.stop = "Alt+F10".into();
+        assert!(super::collect_hotkey_bindings(&hk, true).is_ok());
+
+        // 无法识别的组合报错。
+        hk.stop = "Ctrl+NotAKey".into();
+        assert!(super::collect_hotkey_bindings(&hk, true).is_err());
+    }
+
+    #[test]
+    fn hotkey_new_ai_conflict_only_checked_when_included() {
+        let mut hk = steplens_core::settings::HotkeySettings::default();
+        hk.new_ai = hk.start.clone();
+        assert!(super::collect_hotkey_bindings(&hk, true).is_err());
+        // 便携版不注册 new_ai，不应因该字段与其它快捷键相同而阻止保存。
+        assert!(super::collect_hotkey_bindings(&hk, false).is_ok());
+    }
+
+    #[test]
+    fn configured_data_dir_roundtrip_pointer_file() {
+        let root = std::env::temp_dir().join(format!(
+            "steplens-location-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let target = root.join("custom-data");
+        std::fs::create_dir_all(&target).unwrap();
+
+        assert_eq!(super::read_configured_data_dir(&root), None);
+        super::write_data_location(&root, Some(&target)).unwrap();
+        assert_eq!(
+            super::read_configured_data_dir(&root).as_deref(),
+            Some(target.to_string_lossy().as_ref())
+        );
+        assert_eq!(
+            super::resolve_active_base(&root, super::read_configured_data_dir(&root).as_deref()),
+            target
+        );
+        super::write_data_location(&root, None).unwrap();
+        assert_eq!(super::read_configured_data_dir(&root), None);
+
+        // 无效/不可用的配置回退默认目录。
+        let missing = root.join("missing");
+        assert_eq!(super::resolve_active_base(&root, Some("relative/path")), root);
+        assert_eq!(
+            super::resolve_active_base(&root, Some(missing.to_str().unwrap())),
+            root
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

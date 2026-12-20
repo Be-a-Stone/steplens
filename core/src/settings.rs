@@ -351,6 +351,8 @@ pub struct Settings {
     pub network: NetworkSettings,
     /// 「AI 自动生成处于测试阶段」提示是否已选择「下次不提示」；旧配置缺失默认 false。
     pub ai_auto_test_dismissed: bool,
+    /// 首次进入引导是否已完成（完成或跳过均不再自动弹出）；旧配置缺失默认 false。
+    pub onboarding_completed: bool,
 }
 
 impl Default for Settings {
@@ -367,6 +369,7 @@ impl Default for Settings {
             overlay: OverlaySettings::default(),
             network: NetworkSettings::default(),
             ai_auto_test_dismissed: false,
+            onboarding_completed: false,
         }
     }
 }
@@ -590,6 +593,20 @@ mod tests {
         assert!(json.contains("\"aiAutoTestDismissed\":true"));
         let back: Settings = serde_json::from_str(&json).unwrap();
         assert!(back.ai_auto_test_dismissed);
+    }
+
+    #[test]
+    fn onboarding_completed_defaults_false_and_roundtrips() {
+        let s = Settings::default();
+        assert!(!s.onboarding_completed);
+        let legacy: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert!(!legacy.onboarding_completed);
+        let mut custom = Settings::default();
+        custom.onboarding_completed = true;
+        let json = serde_json::to_string(&custom).unwrap();
+        assert!(json.contains("\"onboardingCompleted\":true"));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(back.onboarding_completed);
     }
 
     #[test]

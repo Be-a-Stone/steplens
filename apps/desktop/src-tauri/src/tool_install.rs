@@ -66,16 +66,7 @@ impl InstallProgress {
 }
 
 fn data_root() -> PathBuf {
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            return PathBuf::from(appdata).join("StepLens");
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join("Library").join("Application Support").join("StepLens");
-    }
-    PathBuf::from(".").join("StepLens")
+    crate::active_data_base()
 }
 
 pub fn tools_dir() -> PathBuf {

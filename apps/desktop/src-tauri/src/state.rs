@@ -103,3 +103,33 @@ fn default_download_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("Downloads")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_state_paths_follow_data_root_and_persist_settings() {
+        let base = std::env::temp_dir().join(format!(
+            "steplens-state-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("projects");
+        let state = AppState::new(root.clone());
+        assert_eq!(state.data_dir, base);
+        assert_eq!(state.store.root(), root.as_path());
+        assert_eq!(state.settings_path, base.join("settings.json"));
+        assert_eq!(state.plugins_path, base.join("plugins.json"));
+
+        let mut s = state.settings.lock().unwrap().clone();
+        s.onboarding_completed = true;
+        s.hotkeys.start = "Ctrl+Alt+F8".into();
+        state.write_settings(&s).unwrap();
+        assert!(state.settings_path.is_file());
+        let reloaded = load_settings(&state.settings_path);
+        assert!(reloaded.onboarding_completed);
+        assert_eq!(reloaded.hotkeys.start, "Ctrl+Alt+F8");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

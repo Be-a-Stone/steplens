@@ -413,7 +413,7 @@ pub fn get_app_version() -> crate::update::AppVersionInfo {
     crate::update::app_version_info()
 }
 
-/// 关于页 / 首次启动诊断信息：运行形态、构建变体与各类数据路径。
+/// 关于页 / 诊断信息：运行形态、构建变体与各类数据路径。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataInfo {
@@ -422,6 +422,8 @@ pub struct DataInfo {
     pub build_variant: String,
     pub exe_path: String,
     pub data_dir: String,
+    pub default_data_dir: String,
+    pub configured_data_dir: Option<String>,
     pub projects_dir: String,
     pub settings_path: String,
     pub plugins_path: String,
@@ -433,6 +435,8 @@ pub fn get_data_info(state: State<AppState>) -> DataInfo {
     let path_string = |p: &std::path::Path| p.to_string_lossy().to_string();
     // 首次启动时数据目录可能尚未创建；这里确保目录存在，便于「打开数据目录」。
     let _ = std::fs::create_dir_all(&state.data_dir);
+    let default_base = crate::data_base_dir();
+    let configured = crate::read_configured_data_dir(&default_base);
     DataInfo {
         current_version: crate::update::current_version(),
         edition: crate::update::detect_edition(),
@@ -441,11 +445,46 @@ pub fn get_data_info(state: State<AppState>) -> DataInfo {
             .map(|p| path_string(&p))
             .unwrap_or_default(),
         data_dir: path_string(&state.data_dir),
+        default_data_dir: path_string(&default_base),
+        configured_data_dir: configured,
         projects_dir: path_string(state.store.root()),
         settings_path: path_string(&state.settings_path),
         plugins_path: path_string(&state.plugins_path),
         webview_data_dir: crate::webview_data_dir().map(|p| path_string(&p)),
     }
+}
+
+/// 校验用户选择的数据目录是否可用（存在、可写、非当前/父子目录）。
+#[tauri::command]
+pub fn validate_data_dir(
+    state: State<AppState>,
+    path: String,
+) -> crate::data_storage::DataDirValidation {
+    crate::data_storage::validate_target(&state.data_dir, &crate::data_base_dir(), &path)
+}
+
+/// 保存数据目录设置；可选择把现有数据迁移到新目录，重启后生效。
+#[tauri::command]
+pub async fn set_data_dir(
+    state: State<'_, AppState>,
+    path: String,
+    migrate: bool,
+) -> R<crate::data_storage::DataDirChangeResult> {
+    let current = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let default_base = crate::data_base_dir();
+        crate::data_storage::apply_change(&current, &default_base, &path, migrate, |target| {
+            crate::write_data_location(&default_base, target)
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 重启应用（数据目录等需要重启后生效的设置）。
+#[tauri::command]
+pub fn restart_app(app: AppHandle) {
+    app.request_restart();
 }
 
 /// 检查更新：安装版与便携版均只读请求 GitHub Releases 比较版本，便携版返回便携版资产链接。
