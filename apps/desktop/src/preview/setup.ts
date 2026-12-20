@@ -142,10 +142,13 @@ const defaultSettings: Settings = {
     pacUrl: "",
   },
   aiAutoTestDismissed: false,
+  onboardingCompleted: false,
 };
 
 let settings: Settings = structuredClone(defaultSettings);
 let mcpRunning = false;
+let previewDataDir = "C:\\Users\\Admin\\AppData\\Roaming\\StepLens";
+let previewConfiguredDataDir: string | null = null;
 function previewMcpStatus() {
   const url = "http://127.0.0.1:18756/mcp";
   return {
@@ -265,12 +268,44 @@ function handle(cmd: string, args: any): unknown {
         edition: "installer",
         buildVariant: "full",
         exePath: "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLens.exe",
-        dataDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens",
-        projectsDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\projects",
-        settingsPath: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\settings.json",
-        pluginsPath: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens\\plugins.json",
-        webviewDataDir: null,
+        dataDir: previewDataDir,
+        defaultDataDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens",
+        configuredDataDir: previewConfiguredDataDir,
+        projectsDir: `${previewDataDir}\\projects`,
+        settingsPath: `${previewDataDir}\\settings.json`,
+        pluginsPath: `${previewDataDir}\\plugins.json`,
+        webviewDataDir: `${previewDataDir}\\webview`,
       };
+    case "validate_data_dir": {
+      const path = String(args?.path ?? "").trim();
+      const sameCurrent = path.toLowerCase() === previewDataDir.toLowerCase();
+      const valid = !!path && !sameCurrent;
+      return {
+        path,
+        valid,
+        exists: valid,
+        writable: valid,
+        sameAsCurrent: sameCurrent,
+        sameAsDefault: path.toLowerCase() === "c:\\users\\admin\\appdata\\roaming\\stepslens",
+        hasExistingData: false,
+        nonEmpty: false,
+        warnings: [],
+        message: sameCurrent ? "该目录已是当前数据目录" : valid ? "目录可用" : "请选择数据存放目录",
+      };
+    }
+    case "set_data_dir": {
+      const path = String(args?.path ?? "").trim();
+      previewConfiguredDataDir = path.toLowerCase() === "c:\\users\\admin\\appdata\\roaming\\stepslens" ? null : path;
+      return {
+        newDataDir: path,
+        migrated: args?.migrate ? ["projects", "settings.json", "plugins.json"] : [],
+        skippedWebview: true,
+        oldDataKept: true,
+        message: "预览模式：已保存数据目录设置，请重启 StepLens 使设置生效。",
+      };
+    }
+    case "restart_app":
+      return null;
     case "check_update":
       return {
         edition: "installer",

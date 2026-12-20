@@ -2,9 +2,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, type AppVersionInfo, type BrowserSolution, type DataInfo, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
+import { api, type AppVersionInfo, type BrowserSolution, type DataDirChangeResult, type DataDirValidation, type DataInfo, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
 import { applyTheme } from "../theme";
-import HotkeyRecorder, { isMacPlatform, modifierHintText } from "./HotkeyRecorder";
+import HotkeyRecorder, { findHotkeyConflict, isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon from "./Icon";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
 import { AI_AUTOMATION_ENABLED } from "../edition";
@@ -13,6 +13,7 @@ type Props = {
   category: SettingsCategory;
   onClose: () => void;
   toast: (t: string) => void;
+  onOpenOnboarding?: () => void;
 };
 
 const THEME_OPTIONS: [Theme, string][] = [
@@ -192,7 +193,7 @@ function EnvCard({
 }
 
 /// 设置详情：只显示当前分类；同一组件内维护整份 Settings，切换分类保留未保存输入。
-export default function SettingsPanel({ category, onClose, toast }: Props) {
+export default function SettingsPanel({ category, onClose, toast, onOpenOnboarding }: Props) {
   const [s, setS] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -204,6 +205,12 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [browserCheckError, setBrowserCheckError] = useState<string | null>(null);
   const [versionInfo, setVersionInfo] = useState<AppVersionInfo | null>(null);
   const [dataInfo, setDataInfo] = useState<DataInfo | null>(null);
+  const [pendingDataDir, setPendingDataDir] = useState("");
+  const [dataValidation, setDataValidation] = useState<DataDirValidation | null>(null);
+  const [migrateData, setMigrateData] = useState(true);
+  const [storageBusy, setStorageBusy] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [dataChange, setDataChange] = useState<DataDirChangeResult | null>(null);
   const [updateResult, setUpdateResult] = useState<UpdateCheck | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
@@ -400,12 +407,112 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   }, [category, versionInfo]);
 
   useEffect(() => {
-    if (category !== "about" || dataInfo) return;
+    if ((category !== "about" && category !== "storage") || dataInfo) return;
     api
       .getDataInfo()
       .then(setDataInfo)
       .catch(() => {});
   }, [category, dataInfo]);
+
+  const refreshDataInfo = useCallback(() => {
+    api
+      .getDataInfo()
+      .then(setDataInfo)
+      .catch(() => {});
+  }, []);
+
+  const runValidateDataDir = async (path: string) => {
+    const trimmed = path.trim();
+    if (!trimmed) {
+      setDataValidation(null);
+      return;
+    }
+    try {
+      const res = await api.validateDataDir(trimmed);
+      setDataValidation(res);
+    } catch (e) {
+      setDataValidation({
+        path: trimmed,
+        valid: false,
+        exists: false,
+        writable: false,
+        sameAsCurrent: false,
+        sameAsDefault: false,
+        hasExistingData: false,
+        nonEmpty: false,
+        warnings: [],
+        message: `校验失败：${String(e)}`,
+      });
+    }
+  };
+
+  const chooseDataDir = async () => {
+    try {
+      const picked = await open({
+        directory: true,
+        title: "选择 StepLens 数据存放目录",
+        defaultPath: pendingDataDir || dataInfo?.dataDir || undefined,
+      });
+      if (!picked || Array.isArray(picked)) return;
+      const dir = String(picked);
+      setStorageError(null);
+      setDataChange(null);
+      setPendingDataDir(dir);
+      await runValidateDataDir(dir);
+    } catch (e) {
+      setStorageError(`选择目录失败：${String(e)}`);
+    }
+  };
+
+  const applyDataDir = async (target: string, migrate: boolean) => {
+    setStorageBusy(true);
+    setStorageError(null);
+    try {
+      const res = await api.setDataDir(target, migrate);
+      setDataChange(res);
+      setPendingDataDir("");
+      setDataValidation(null);
+      refreshDataInfo();
+      toast(res.message);
+    } catch (e) {
+      const msg = String(e);
+      setStorageError(msg);
+      toast(`保存数据目录失败：${msg}`);
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+
+  const saveDataDir = async () => {
+    const target = pendingDataDir.trim();
+    if (!target) {
+      toast("请先选择新的数据存放目录");
+      return;
+    }
+    const v = dataValidation && dataValidation.path === target ? dataValidation : null;
+    if (v && !v.valid) {
+      toast(v.message);
+      return;
+    }
+    if (migrateData && v?.hasExistingData) {
+      toast("目标目录已包含 StepLens 数据：请取消迁移后切换，或选择空目录");
+      return;
+    }
+    await applyDataDir(target, migrateData);
+  };
+
+  const restoreDefaultDataDir = async () => {
+    if (!dataInfo || dataInfo.dataDir === dataInfo.defaultDataDir) return;
+    await applyDataDir(dataInfo.defaultDataDir, migrateData);
+  };
+
+  const restartApp = async () => {
+    try {
+      await api.restartApp();
+    } catch (e) {
+      toast(`重启失败，请手动关闭并重新打开应用：${e}`);
+    }
+  };
 
   const copyDiagnostics = async () => {
     if (!dataInfo) return;
@@ -414,11 +521,13 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       `运行形态：${dataInfo.edition === "installer" ? "安装版" : "便携版"}（build=${dataInfo.buildVariant}）`,
       `程序路径：${dataInfo.exePath}`,
       `数据目录：${dataInfo.dataDir}`,
+      `默认数据目录：${dataInfo.defaultDataDir}`,
+      dataInfo.configuredDataDir ? `已配置数据目录（重启生效）：${dataInfo.configuredDataDir}` : "",
       `项目目录：${dataInfo.projectsDir}`,
       `设置文件：${dataInfo.settingsPath}`,
       `插件配置：${dataInfo.pluginsPath}`,
-      `WebView 数据：${dataInfo.webviewDataDir ?? "系统默认（与安装版共享）"}`,
-    ];
+      `WebView 数据：${dataInfo.webviewDataDir ?? "—"}`,
+    ].filter(Boolean);
     try {
       await api.copyText(lines.join("\n"));
       toast("诊断信息已复制到剪贴板");
@@ -527,6 +636,9 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     setS({ ...s, overlay: { ...s.overlay, ...patch } });
   const setNetwork = (patch: Partial<Settings["network"]>) =>
     setS({ ...s, network: { ...s.network, ...patch } });
+  const hotkeyConflict = findHotkeyConflict(
+    HOTKEY_ROWS.map((row) => ({ label: row.label, value: s.hotkeys[row.key] })),
+  );
 
   const selected = s.ai.prompts.find((p) => p.id === s.ai.promptId) ?? s.ai.prompts[0];
   const setPromptBody = (body: string) => {
@@ -567,17 +679,10 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
         return;
       }
     }
-    const seen = new Map<string, string>();
-    for (const row of HOTKEY_ROWS) {
-      const raw = s.hotkeys[row.key].trim();
-      if (!raw) continue;
-      const norm = raw.toLowerCase();
-      const prev = seen.get(norm);
-      if (prev) {
-        toast(`快捷键冲突：「${prev}」与「${row.label}」不能使用相同的组合（${raw}）`);
-        return;
-      }
-      seen.set(norm, row.label);
+    const conflict = hotkeyConflict;
+    if (conflict) {
+      toast(conflict);
+      return;
     }
     setBusy(true);
     try {
@@ -745,6 +850,187 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           <p className="settings-hint">
             导出时默认使用该位置与格式，仍可在导出对话框改选其它文件夹或格式。
           </p>
+        </section>
+      );
+      break;
+
+    case "storage":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="folder" size={15} />
+            <h4>数据存放位置</h4>
+            <button
+              className="btn small ghost with-icon env-recheck"
+              onClick={() => {
+                refreshDataInfo();
+                toast("已刷新数据目录信息");
+              }}
+              disabled={storageBusy}
+            >
+              <Icon name="refresh" size={14} />
+              刷新
+            </button>
+          </div>
+          <div className="version-card">
+            <div className="version-row">
+              <span>当前数据目录</span>
+              <code>{dataInfo?.dataDir ?? "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>默认数据目录</span>
+              <code>{dataInfo?.defaultDataDir ?? "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>项目 / 设置 / 插件</span>
+              <code>{dataInfo ? `${dataInfo.projectsDir} · ${dataInfo.settingsPath} · ${dataInfo.pluginsPath}` : "读取中…"}</code>
+            </div>
+            <div className="version-row">
+              <span>WebView 数据</span>
+              <code>{dataInfo?.webviewDataDir ?? "—"}</code>
+            </div>
+          </div>
+          <div className="version-actions about-data-actions">
+            <button
+              type="button"
+              className="btn small ghost with-icon"
+              onClick={openDataDir}
+              disabled={!dataInfo}
+            >
+              <Icon name="folder" size={14} />
+              打开当前数据目录
+            </button>
+          </div>
+          <p className="settings-hint">
+            设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于
+            %APPDATA%\StepLens（macOS 为 ~/Library/Application Support/StepLens），便携版默认位于
+            exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。
+          </p>
+
+          {(dataChange || (dataInfo?.configuredDataDir && dataInfo.configuredDataDir !== dataInfo.dataDir)) && (
+            <div className="storage-restart-box" role="status">
+              <div>
+                <b>数据目录设置已保存，重启后生效</b>
+                <p>
+                  {dataChange?.message ??
+                    `已配置新的数据目录：${dataInfo?.configuredDataDir}。重启 StepLens 后将改用该目录。`}
+                </p>
+              </div>
+              <div className="version-actions">
+                <button
+                  className="btn small primary with-icon"
+                  onClick={restartApp}
+                  disabled={storageBusy}
+                >
+                  <Icon name="refresh" size={14} />
+                  立即重启 StepLens
+                </button>
+                <button
+                  className="btn small ghost"
+                  onClick={() => setDataChange(null)}
+                  disabled={storageBusy}
+                >
+                  稍后重启
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="settings-subsec">
+            <div className="settings-sec-head">
+              <Icon name="folder" size={15} />
+              <h4>更改数据目录</h4>
+            </div>
+            <div className="storage-dir-row">
+              <input
+                type="text"
+                readOnly
+                value={pendingDataDir}
+                placeholder="尚未选择新目录，点击右侧「选择文件夹…」"
+                aria-label="新的数据目录"
+              />
+              <button
+                type="button"
+                className="btn small with-icon"
+                onClick={chooseDataDir}
+                disabled={storageBusy}
+              >
+                <Icon name="folder" size={14} />
+                选择文件夹…
+              </button>
+              <button
+                type="button"
+                className="btn small ghost with-icon"
+                onClick={() => pendingDataDir && runValidateDataDir(pendingDataDir)}
+                disabled={storageBusy || !pendingDataDir}
+              >
+                <Icon name="check" size={14} />
+                校验路径
+              </button>
+            </div>
+            {dataValidation && (
+              <div className={`storage-validation ${dataValidation.valid ? "ok" : "bad"}`}>
+                <div className="storage-validation-head">
+                  <Icon name={dataValidation.valid ? "check" : "warning"} size={14} />
+                  <b>{dataValidation.valid ? "目录可用" : "目录不可用"}</b>
+                  <span>{dataValidation.message}</span>
+                </div>
+                <div className="storage-validation-meta">
+                  <span>存在：{dataValidation.exists ? "是" : "否"}</span>
+                  <span>可写：{dataValidation.writable ? "是" : "否"}</span>
+                  <span>已有 StepLens 数据：{dataValidation.hasExistingData ? "是" : "否"}</span>
+                  {dataValidation.sameAsDefault && <span>默认目录</span>}
+                </div>
+                {dataValidation.warnings.length > 0 && (
+                  <ul className="storage-validation-warnings">
+                    {dataValidation.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <label className="settings-check storage-migrate-check">
+              <input
+                type="checkbox"
+                checked={migrateData}
+                onChange={(e) => setMigrateData(e.target.checked)}
+                disabled={storageBusy}
+              />
+              同时把现有项目、设置、插件与工具数据迁移到新目录（推荐）
+            </label>
+            <p className="settings-hint storage-note">
+              迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。
+              WebView 缓存不迁移，将在新目录下重新生成。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。
+            </p>
+            {storageError && <p className="env-error">操作失败：{storageError}</p>}
+            <div className="version-actions storage-actions">
+              <button
+                type="button"
+                className="btn primary small with-icon"
+                onClick={saveDataDir}
+                disabled={
+                  storageBusy ||
+                  !pendingDataDir.trim() ||
+                  (!!dataValidation && dataValidation.path === pendingDataDir.trim() && !dataValidation.valid)
+                }
+              >
+                <Icon name="check" size={14} />
+                {storageBusy ? "处理中…" : "保存数据目录设置"}
+              </button>
+              {dataInfo && dataInfo.dataDir !== dataInfo.defaultDataDir && (
+                <button
+                  type="button"
+                  className="btn small ghost with-icon"
+                  onClick={restoreDefaultDataDir}
+                  disabled={storageBusy}
+                >
+                  <Icon name="refresh" size={14} />
+                  恢复默认位置
+                </button>
+              )}
+            </div>
+          </div>
         </section>
       );
       break;
@@ -1278,6 +1564,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               </Fragment>
             ))}
           </div>
+          {hotkeyConflict && <p className="env-error">{hotkeyConflict}</p>}
           <p className="settings-hint">
             点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含{" "}
             {modifierHintText()} 中的至少一个修饰键或为功能键。
@@ -1344,8 +1631,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             {dataInfo && (
               <p className="settings-hint about-data-hint">
                 {dataInfo.edition === "portable"
-                  ? "便携版数据保存在 exe 同级的 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
-                  : "安装版数据位于 %APPDATA%\\StepLens（macOS 为 ~/Library/Application Support/StepLens），保留完整功能；与便携版的数据目录相互隔离。"}
+                  ? "便携版默认数据位于 exe 同级 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；可在「设置 → 数据与存储」中更改数据目录并迁移数据。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
+                  : "安装版默认数据位于 %APPDATA%\\StepLens（macOS 为 ~/Library/Application Support/StepLens），保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"}
               </p>
             )}
           </div>
@@ -1368,6 +1655,16 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               <Icon name="folder" size={14} />
               打开数据目录
             </button>
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                className="btn small ghost with-icon"
+                onClick={onOpenOnboarding}
+              >
+                <Icon name="guide" size={14} />
+                重新查看引导
+              </button>
+            )}
           </div>
           <div className="about-star-card">
             <div className="about-star-main">
@@ -1411,7 +1708,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
             {section}
           </div>
 
-          {category !== "about" && (
+          {category !== "about" && category !== "storage" && (
             <footer className="modal-foot settings-foot">
               <button className="btn ghost" onClick={onClose} disabled={busy}>
                 取消

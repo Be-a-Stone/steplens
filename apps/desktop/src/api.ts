@@ -188,10 +188,33 @@ export type DataInfo = {
   buildVariant: string;
   exePath: string;
   dataDir: string;
+  defaultDataDir: string;
+  configuredDataDir: string | null;
   projectsDir: string;
   settingsPath: string;
   pluginsPath: string;
   webviewDataDir: string | null;
+};
+
+export type DataDirValidation = {
+  path: string;
+  valid: boolean;
+  exists: boolean;
+  writable: boolean;
+  sameAsCurrent: boolean;
+  sameAsDefault: boolean;
+  hasExistingData: boolean;
+  nonEmpty: boolean;
+  warnings: string[];
+  message: string;
+};
+
+export type DataDirChangeResult = {
+  newDataDir: string;
+  migrated: string[];
+  skippedWebview: boolean;
+  oldDataKept: boolean;
+  message: string;
 };
 
 export type UpdateCheck = {
@@ -315,6 +338,8 @@ export type Settings = {
   network: NetworkSettings;
   /// 是否已选择「下次不提示」AI 自动生成测试阶段提示。
   aiAutoTestDismissed: boolean;
+  /// 首次进入引导是否已完成（完成或跳过均不再自动弹出）。
+  onboardingCompleted: boolean;
 };
 
 export const api = {
@@ -330,6 +355,10 @@ export const api = {
   ackUpdate: (version: string) => invoke<void>("ack_update", { version }),
   getAppVersion: () => invoke<AppVersionInfo>("get_app_version"),
   getDataInfo: () => invoke<DataInfo>("get_data_info"),
+  validateDataDir: (path: string) => invoke<DataDirValidation>("validate_data_dir", { path }),
+  setDataDir: (path: string, migrate: boolean) =>
+    invoke<DataDirChangeResult>("set_data_dir", { path, migrate }),
+  restartApp: () => invoke<void>("restart_app"),
   checkUpdate: () => invoke<UpdateCheck>("check_update"),
   downloadUpdate: (url: string, fileName: string) =>
     invoke<string>("download_update", { url, fileName }),

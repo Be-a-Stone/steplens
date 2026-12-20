@@ -41,6 +41,8 @@ type Props = {
   onSidebarWidthChange: (w: number) => void;
   /// 全局快捷键请求切换工作模式（例如新建 AI 文档快捷键）。
   modeRequest?: { mode: ComposerMode; id: number } | null;
+  /// 重新打开首次引导页。
+  onOpenOnboarding: () => void;
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -106,6 +108,7 @@ export default function Home({
   sidebarWidth,
   onSidebarWidthChange,
   modeRequest,
+  onOpenOnboarding,
 }: Props) {
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -389,6 +392,7 @@ export default function Home({
               category={settingsCategory}
               onClose={() => setShowSettings(false)}
               toast={toast}
+              onOpenOnboarding={onOpenOnboarding}
             />
           ) : (
             <div className="home-center">

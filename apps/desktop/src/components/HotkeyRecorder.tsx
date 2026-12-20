@@ -46,6 +46,24 @@ export function modifierHintText(): string {
   return IS_MAC ? "⌘ Command / ⌥ Option / ⌃ Control / ⇧ Shift" : "Ctrl / Alt / Shift / Win";
 }
 
+/// 校验快捷键列表中是否存在重复组合；返回可直接展示的错误信息，无冲突返回 null。
+export function findHotkeyConflict(
+  entries: { label: string; value: string }[],
+): string | null {
+  const seen = new Map<string, string>();
+  for (const entry of entries) {
+    const raw = entry.value.trim();
+    if (!raw) continue;
+    const norm = raw.toLowerCase();
+    const prev = seen.get(norm);
+    if (prev) {
+      return `快捷键冲突：「${prev}」与「${entry.label}」不能使用相同的组合（${raw}）`;
+    }
+    seen.set(norm, entry.label);
+  }
+  return null;
+}
+
 const MODIFIER_CODES = new Set([
   "ControlLeft",
   "ControlRight",

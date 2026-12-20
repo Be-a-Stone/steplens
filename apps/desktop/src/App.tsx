@@ -7,6 +7,7 @@ import {
   type Document,
   type PermissionReport,
   type ProjectSummary,
+  type Settings,
   type UpdateNotice,
 } from "./api";
 import { applyTheme } from "./theme";
@@ -14,7 +15,7 @@ import Home from "./components/Home";
 import type { ComposerMode } from "./components/Composer";
 import Editor from "./components/Editor";
 import UpdateDialog from "./components/UpdateDialog";
-import FirstRunDialog from "./components/FirstRunDialog";
+import Onboarding from "./components/Onboarding";
 import Logo from "./components/Logo";
 import Icon from "./components/Icon";
 import { defaultPlugins, loadLegacyEnabledPlugins, resolvePlugins, type PluginDef } from "./plugins";
@@ -24,8 +25,6 @@ type Route = { name: "home" } | { name: "editor"; id: string };
 
 type Toast = { id: number; text: string };
 
-const FIRST_RUN_KEY = "steplens.firstRunInfo.seen.v1";
-
 export default function App() {
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -33,7 +32,9 @@ export default function App() {
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
-  const [firstRunInfo, setFirstRunInfo] = useState<DataInfo | null>(null);
+  const [appSettings, setAppSettings] = useState<Settings | null>(null);
+  const [dataInfo, setDataInfo] = useState<DataInfo | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [plugins, setPlugins] = useState<PluginDef[]>(() => defaultPlugins());
   const [pluginsLoaded, setPluginsLoaded] = useState(false);
@@ -114,10 +115,20 @@ export default function App() {
         if (active) toast("检测到录制仍在进行");
       })
       .catch(() => {});
-    // 应用持久化主题（新安装默认跟随系统）。
+    // 应用持久化主题；首次进入时弹出引导页（完成后写入 settings.onboardingCompleted）。
     api
       .getSettings()
-      .then((s) => applyTheme(s.theme))
+      .then((s) => {
+        setAppSettings(s);
+        applyTheme(s.theme);
+        if (!s.onboardingCompleted) {
+          setShowOnboarding(true);
+          api
+            .getDataInfo()
+            .then(setDataInfo)
+            .catch(() => {});
+        }
+      })
       .catch(() => {});
     // 版本更新提示：仅当与上次已读版本不同时弹出一次。
     api
@@ -126,20 +137,29 @@ export default function App() {
         if (n) setUpdateNotice(n);
       })
       .catch(() => {});
-    // 首次启动说明：展示运行形态与数据目录，每台设备只提示一次。
-    let seenFirstRun = false;
-    try {
-      seenFirstRun = !!window.localStorage.getItem(FIRST_RUN_KEY);
-    } catch {
-      /* 忽略本地存储异常 */
-    }
-    if (!seenFirstRun) {
-      api
-        .getDataInfo()
-        .then((info) => setFirstRunInfo(info))
-        .catch(() => {});
-    }
   }, [refresh, checkPerms, toast]);
+
+  const openOnboarding = useCallback(() => {
+    api
+      .getSettings()
+      .then((s) => {
+        setAppSettings(s);
+        setShowOnboarding(true);
+        return api.getDataInfo();
+      })
+      .then((info) => setDataInfo(info))
+      .catch(() => {});
+  }, []);
+
+  const finishOnboarding = useCallback(
+    (next: Settings, completed: boolean) => {
+      setAppSettings(next);
+      setShowOnboarding(false);
+      toast(completed ? "引导已完成，可以在设置中重新查看" : "已跳过引导，可随时在设置中重新查看");
+      checkPerms();
+    },
+    [toast, checkPerms],
+  );
 
   // 录制事件：步骤新增 / 状态变化。
   useEffect(() => {
@@ -353,7 +373,14 @@ export default function App() {
         )}
       </div>
 
-      {route.name === "home" ? (
+      {showOnboarding && appSettings ? (
+        <Onboarding
+          settings={appSettings}
+          dataInfo={dataInfo}
+          onDone={finishOnboarding}
+          toast={toast}
+        />
+      ) : route.name === "home" ? (
         <Home
           projects={projects}
           perms={perms}
@@ -371,6 +398,7 @@ export default function App() {
           sidebarWidth={sidebarWidth}
           onSidebarWidthChange={setSidebarWidth}
           modeRequest={homeModeRequest}
+          onOpenOnboarding={openOnboarding}
         />
       ) : (
         <Editor
@@ -392,21 +420,7 @@ export default function App() {
         </div>
       ))}
 
-      {firstRunInfo && (
-        <FirstRunDialog
-          info={firstRunInfo}
-          onClose={() => {
-            try {
-              window.localStorage.setItem(FIRST_RUN_KEY, "1");
-            } catch {
-              /* 忽略本地存储异常 */
-            }
-            setFirstRunInfo(null);
-          }}
-        />
-      )}
-
-      {updateNotice && !firstRunInfo && (
+      {updateNotice && !showOnboarding && (
         <UpdateDialog
           version={updateNotice.version}
           body={updateNotice.body}
