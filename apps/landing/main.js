@@ -322,13 +322,14 @@
     },
   };
 
-  const stepButtons = Array.from(document.querySelectorAll(".mock-step"));
-  const shot = document.querySelector(".mock-shot");
-  const badge = document.querySelector(".mock-heading span");
-  const headingTitle = document.querySelector(".mock-step-title");
-  const titleInput = document.querySelector(".mock-title-input");
-  const descInput = document.querySelector(".mock-desc-input");
-  const overlayText = document.querySelector(".ov-text");
+  const stepButtons = Array.from(document.querySelectorAll(".sl-desk .step-item[data-step]"));
+  const shot = document.querySelector(".sl-desk .shot-wrap");
+  const badge = document.querySelector(".sl-desk .step-index");
+  const headingTitle = document.querySelector(".sl-desk .canvas-sub");
+  const titleInput = document.querySelector(".sl-desk [data-detail-title]");
+  const descInput = document.querySelector(".sl-desk [data-detail-desc]");
+  const overlayText = document.querySelector(".sl-desk .ov-text");
+  const detailNumber = document.querySelector(".sl-desk .detail-number");
 
   let currentLang = safeGet(LANG_KEY) === "en" ? "en" : "zh";
   let currentStep = 1;
@@ -345,9 +346,12 @@
     if (shot) shot.dataset.step = String(step);
     if (badge) badge.textContent = currentLang === "en" ? `Step ${step}` : `步骤 ${step}`;
     if (headingTitle) headingTitle.textContent = data.title;
-    if (titleInput) titleInput.textContent = data.title;
-    if (descInput) descInput.textContent = data.desc;
+    if (titleInput) titleInput.value = data.title;
+    if (descInput) descInput.value = data.desc;
     if (overlayText) overlayText.textContent = data.label;
+    if (detailNumber) {
+      detailNumber.textContent = `${String(step).padStart(2, "0")} / ${String(stepButtons.length).padStart(2, "0")}`;
+    }
   }
 
   stepButtons.forEach((btn) => {
@@ -385,9 +389,9 @@
   });
 
 
-  /* ---------------- 桌面端 mock 工具栏交互 ---------------- */
-  const mockToolButtons = Array.from(document.querySelectorAll(".mock-tools > [data-mock-tool]"));
-  const mockExportStatus = document.querySelector(".mock-export-status");
+  /* ---------------- 桌面端界面交互 ---------------- */
+  const mockToolButtons = Array.from(document.querySelectorAll(".sl-desk [data-mock-tool]"));
+  const mockExportStatus = document.querySelector(".sl-desk .toast");
   let mockExportTimer = 0;
 
   mockToolButtons.forEach((el) => {
@@ -418,12 +422,13 @@
     });
   });
 
-  /* ---------------- Android 端 mock 交互 ---------------- */
-  const androidModeButtons = Array.from(document.querySelectorAll("[data-android-mode]"));
-  const androidTabButtons = Array.from(document.querySelectorAll("[data-android-tab]"));
-  const androidViews = Array.from(document.querySelectorAll("[data-android-view]"));
-  const androidCopyNodes = Array.from(document.querySelectorAll(".android-screen [data-android-copy]"));
-  const androidInputEcho = document.querySelector(".android-composer-input .android-input-echo");
+  /* ---------------- Android 端界面交互 ---------------- */
+  const androidModeButtons = Array.from(document.querySelectorAll(".sl-phone [data-android-mode]"));
+  const androidTabButtons = Array.from(document.querySelectorAll(".sl-phone [data-android-tab]"));
+  const androidViews = Array.from(document.querySelectorAll(".sl-phone [data-android-view]"));
+  const androidCopyNodes = Array.from(document.querySelectorAll(".sl-phone [data-android-copy]"));
+  const androidInputEcho = document.querySelector(".sl-phone .composer-input .android-input-echo");
+  const androidComposer = document.querySelector(".sl-phone .composer");
 
   function renderAndroidMode(mode) {
     if (mode !== "manual" && mode !== "auto") return;
@@ -435,7 +440,8 @@
     androidCopyNodes.forEach((node) => {
       node.hidden = node.getAttribute("data-android-copy") !== mode;
     });
-    const inputPlaceholders = document.querySelectorAll(".android-composer-input [data-android-copy]");
+    if (androidComposer) androidComposer.classList.toggle("auto", mode === "auto");
+    const inputPlaceholders = document.querySelectorAll(".sl-phone .composer-input [data-android-copy]");
     if (androidInputEcho) {
       androidInputEcho.hidden = true;
       androidInputEcho.textContent = "";
@@ -465,7 +471,7 @@
   });
   document.querySelectorAll("[data-android-suggestion]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const input = document.querySelector(".android-composer-input");
+      const input = document.querySelector(".sl-phone .composer-input");
       if (!input || !androidInputEcho) return;
       androidInputEcho.textContent = (btn.textContent || "").trim();
       androidInputEcho.hidden = false;
@@ -856,13 +862,52 @@
     "无障碍 / Shizuku / 悬浮窗": "Accessibility / Shizuku / overlay",
     "单列布局与底部导航，可在手动录制 / AI 自动生成预览间切换，并查看设置页与建议词。": "Single-column layout and bottom navigation; switch between manual recording and AI auto-generate preview, and open settings or tap suggestions.",
     "已导出": "Exported",
+    "全部文档": "All documents",
+    "步骤列表": "Steps",
+    "拖动可排序": "Drag to reorder",
+    "开始录制": "Start recording",
+    "AI 优化": "AI optimize",
+    "选择报表周期": "Choose report period",
+    "按下 Ctrl+S": "Press Ctrl+S",
+    "滚动页面": "Scroll the page",
+    "步骤详情": "Step details",
+    "自动圈选大小": "Highlight size",
+    "按截图宽度百分比；调整自动保存": "Percentage of screenshot width; saved automatically",
+    "主窗口 > 工具栏": "Main window > Toolbar",
+    "最近文档": "Recent documents",
+    "1 个": "1 item",
+    "本地演示": "Local demo",
+    "边操作边截图": "Capture as you work",
+    "描述需求成文": "Describe and generate",
+    "AI 自动生成": "AI auto-generate",
+    "新建文档": "New document",
+    "生成教程": "Generate tutorial",
+    "刚刚": "Just now",
+    "新建客户并填写资料": "Create a customer and fill in details",
+    "配置系统通知": "Configure system notifications",
+    "录制你的操作，自动成文": "Record your actions, automatically written up",
+    "Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。":
+      "The Android app supports screen recording and browsing/editing documents; desktop recordings can also be viewed on your phone.",
+    "描述要录制的操作，或输入文档标题…": "Describe the operation to record, or enter a document title…",
+    "留空将使用默认标题": "Leave blank to use the default title",
+    "外观、标注与权限": "Appearance, markup and permissions",
+    "无障碍服务、Shizuku、Root、悬浮窗": "Accessibility service, Shizuku, Root, overlay",
+    "启动引导": "Setup guide",
+    "重新查看首次启动的权限引导": "Review the first-launch permission guide",
+    "浅色、深色或跟随系统": "Light, dark or follow system",
+    "自动圈选形状": "Auto highlight shape",
+    "自动圈出控件时的默认外形": "Default shape for automatic control highlights",
+    "关于": "About",
+    "当前版本与项目支持": "Current version and project support",
+    "配置保存在本机，主题与外观改动即时生效。":
+      "Settings are stored locally; theme and appearance changes apply immediately.",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
   const textEntries = [];
   const pageRoot = document.querySelector(".page");
   const EXCLUDE_SELECTOR =
-    ".repo-stars, .mock-heading span, .mock-step-title, .mock-title-input, .mock-desc-input, .ov-text";
+    ".repo-stars, .sl-desk .step-index, .sl-desk .canvas-sub, .sl-desk .field input, .sl-desk .field textarea, .sl-desk .ov-text";
   if (pageRoot) {
     const walker = document.createTreeWalker(pageRoot, NodeFilter.SHOW_TEXT, null);
     while (walker.nextNode()) {
