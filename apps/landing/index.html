@@ -19,9 +19,9 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261220d" />
-    <script src="download-config.js?v=20261220d" defer></script>
-    <script src="main.js?v=20261220d" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261220e" />
+    <script src="download-config.js?v=20261220e" defer></script>
+    <script src="main.js?v=20261220e" defer></script>
   </head>
   <body>
     <div class="page">
@@ -201,7 +201,29 @@
             </p>
           </div>
 
-          <div class="stage">
+          <div class="stage" data-stage-view="desktop">
+            <div class="stage-switch" role="tablist" aria-label="选择界面展示">
+              <button
+                type="button"
+                role="tab"
+                class="stage-switch-btn active"
+                data-stage-target="desktop"
+                aria-selected="true"
+              >
+                桌面端 UI
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="stage-switch-btn"
+                data-stage-target="android"
+                aria-selected="false"
+              >
+                Android 端 UI
+              </button>
+              <span class="stage-switch-hint">在展示区滚动鼠标滚轮切换</span>
+            </div>
+            <div class="stage-view stage-view-desktop" data-stage-panel="desktop">
             <div class="window">
               <div class="window-bar">
                 <div class="lights"><i></i><i></i><i></i></div>
@@ -345,7 +367,95 @@
                 </div>
               </div>
             </div>
-            <p class="stage-hint">点击左侧步骤，切换查看每一步在编辑器里的状态</p>
+            </div>
+
+            <div class="stage-view stage-view-android" data-stage-panel="android" hidden>
+              <div class="android-showcase">
+                <div class="android-device">
+                  <span class="android-camera" aria-hidden="true"></span>
+                  <div class="android-screen">
+                    <div class="android-statusbar">
+                      <span>9:41</span>
+                      <span class="android-status-icons" aria-hidden="true"><i></i><i></i><i></i></span>
+                    </div>
+                    <div class="android-app-head">
+                      <span class="android-brand-mark" aria-hidden="true"></span>
+                      <div class="android-brand-copy">
+                        <b>StepLens</b>
+                        <small>分步文档助手</small>
+                      </div>
+                      <span class="android-demo-pill"><i></i>本地预览</span>
+                    </div>
+                    <div class="android-app-body">
+                      <div class="android-hero">
+                        <h3>录制你的操作，<br />自动成文</h3>
+                        <p>Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。</p>
+                      </div>
+                      <div class="android-mode-tabs">
+                        <div class="android-mode-tab on">
+                          <span class="android-tab-ico cursor" aria-hidden="true"></span>
+                          <span><b>手动录制</b><small>边操作边截图</small></span>
+                        </div>
+                        <div class="android-mode-tab">
+                          <span class="android-tab-ico spark" aria-hidden="true"></span>
+                          <span><b>AI 自动生成</b><small>描述需求成文</small></span>
+                        </div>
+                      </div>
+                      <div class="android-composer">
+                        <div class="android-composer-input">描述要录制的操作，或输入文档标题…</div>
+                        <div class="android-composer-foot">
+                          <small>留空将使用默认标题</small>
+                          <span class="android-new-btn">+ 新建文档</span>
+                        </div>
+                        <div class="android-suggestions">
+                          <span>如何导出月度报表</span>
+                          <span>新建客户并填写资料</span>
+                          <span>配置系统通知</span>
+                        </div>
+                      </div>
+                      <div class="android-section-head">
+                        <b>最近文档</b>
+                        <span>1 个</span>
+                      </div>
+                      <div class="android-doc-card">
+                        <span class="android-doc-cover" aria-hidden="true"></span>
+                        <div class="android-doc-main">
+                          <span class="android-doc-index">01</span>
+                          <b>如何导出月度报表</b>
+                          <small>4 步 · Numbers · 刚刚</small>
+                        </div>
+                        <span class="android-doc-arrow" aria-hidden="true">→</span>
+                      </div>
+                    </div>
+                    <div class="android-tabbar">
+                      <span class="on">文档</span>
+                      <span>设置</span>
+                      <span>权限</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="android-notes">
+                  <span class="android-notes-tag">Android 端</span>
+                  <h3>移动端原生触控界面</h3>
+                  <p>
+                    单列布局与底部导航，适配 Android 无障碍屏幕录制与 MediaProjection 截图：在手机上新建文档并授权后即可录制，也可查看桌面端同步的文档。
+                  </p>
+                  <ul>
+                    <li>手动录制与 AI 自动生成预览模式切换</li>
+                    <li>最近文档卡片：步骤数、应用名与时间</li>
+                    <li>无障碍 / Shizuku / Root / 悬浮窗权限引导</li>
+                  </ul>
+                  <div class="android-note-chips">
+                    <span>无障碍录制</span>
+                    <span>文档浏览与编辑</span>
+                    <span>快速分享</span>
+                    <span>浅色 / 深色主题</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="stage-hint">在展示区滚动鼠标滚轮切换界面；桌面端可点击左侧步骤查看状态</p>
           </div>
         </section>
 

@@ -357,6 +357,65 @@
     });
   });
 
+  /* ---------------- 展示区：桌面端 / Android 端切换 ---------------- */
+  const stageEl = document.querySelector(".stage");
+  const stageSwitchButtons = Array.from(document.querySelectorAll(".stage-switch-btn"));
+  const stagePanels = Array.from(document.querySelectorAll("[data-stage-panel]"));
+  const STAGE_VIEWS = ["desktop", "android"];
+  let currentStageView = "desktop";
+  let stageWheelAccum = 0;
+  let stageWheelResetTimer = 0;
+  let stageWheelLocked = false;
+
+  function renderStageView(view) {
+    if (!STAGE_VIEWS.includes(view)) return;
+    currentStageView = view;
+    if (stageEl) stageEl.setAttribute("data-stage-view", view);
+    stageSwitchButtons.forEach((btn) => {
+      const active = btn.getAttribute("data-stage-target") === view;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    stagePanels.forEach((panel) => {
+      panel.hidden = panel.getAttribute("data-stage-panel") !== view;
+    });
+  }
+
+  stageSwitchButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      renderStageView(btn.getAttribute("data-stage-target") || "desktop");
+    });
+  });
+
+  if (stageEl) {
+    stageEl.addEventListener(
+      "wheel",
+      (e) => {
+        const rawDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (Math.abs(rawDelta) < 2) return;
+        e.preventDefault();
+        if (stageWheelLocked) return;
+        stageWheelAccum += rawDelta;
+        window.clearTimeout(stageWheelResetTimer);
+        stageWheelResetTimer = window.setTimeout(() => {
+          stageWheelAccum = 0;
+        }, 220);
+        if (Math.abs(stageWheelAccum) < 24) return;
+        const dir = stageWheelAccum > 0 ? 1 : -1;
+        stageWheelAccum = 0;
+        const idx = STAGE_VIEWS.indexOf(currentStageView);
+        const next = STAGE_VIEWS[(idx + dir + STAGE_VIEWS.length) % STAGE_VIEWS.length];
+        renderStageView(next);
+        stageWheelLocked = true;
+        window.setTimeout(() => {
+          stageWheelLocked = false;
+        }, 620);
+      },
+      { passive: false },
+    );
+  }
+
+
   /* ---------------- 界面文案（中 / 英） ---------------- */
   const UI = {
     zh: {
@@ -641,6 +700,33 @@
     "复制指令给 Agent，自动安装并制作教程": "Send a command to your agent to install and create tutorials",
     "把官网提供的安装指令发给 Claude Code 或其他支持 SKILL.md 的 Agent，自动下载 steplens-skill.zip 并安装到 skills 目录。目标电脑只需 Python 3，即使不安装 StepLens 也能采集步骤与截图，生成 StepLens 兼容项目、HTML 与 Markdown 教程。": "Send the install command from this website to Claude Code or any agent that supports SKILL.md; it downloads steplens-skill.zip and installs it into the skills folder automatically. The target machine only needs Python 3 and can capture steps and screenshots—and generate a StepLens-compatible project, HTML and Markdown tutorials—without StepLens installed.",
     "适用于 Chrome / Edge 的 Manifest V3 扩展：打开网页点击开始录制，正常点击、输入、滚动、快捷键与页面跳转都会被记录并逐步截图；在弹窗中编辑标题、说明或删除步骤，导出教程包（HTML、Markdown、shots/ 与 StepLens 兼容项目），也可放入桌面端继续编辑。步骤与截图仅保存在本机浏览器。": "A Manifest V3 extension for Chrome / Edge: open a web page and click start recording; clicks, typing, scrolling, shortcuts and navigation are captured with screenshots. Edit titles, descriptions or delete steps in the popup, then export a tutorial package (HTML, Markdown, shots/ and a StepLens-compatible project) or open it in the desktop app to keep editing. Steps and screenshots stay only in your local browser.",
+    "桌面端 UI": "Desktop UI",
+    "Android 端 UI": "Android UI",
+    "在展示区滚动鼠标滚轮切换": "Scroll over the showcase to switch",
+    "在展示区滚动鼠标滚轮切换界面；桌面端可点击左侧步骤查看状态": "Scroll over the showcase to switch UI views; on desktop, click a step on the left to preview it",
+    "本地预览": "Local preview",
+    "Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。": "The Android app supports screen recording, browsing and editing documents; tutorials recorded on desktop can also be viewed on your phone.",
+    "边操作边截图": "Capture as you operate",
+    "AI 自动生成": "AI auto-generate",
+    "描述需求成文": "Describe and generate",
+    "描述要录制的操作，或输入文档标题…": "Describe the operation to record, or enter a document title…",
+    "留空将使用默认标题": "Leave blank to use the default title",
+    "+ 新建文档": "+ New document",
+    "新建客户并填写资料": "Create a customer and fill in details",
+    "配置系统通知": "Configure system notifications",
+    "最近文档": "Recent documents",
+    "1 个": "1",
+    "权限": "Permissions",
+    "Android 端": "Android",
+    "移动端原生触控界面": "Native touch UI for mobile",
+    "单列布局与底部导航，适配 Android 无障碍屏幕录制与 MediaProjection 截图：在手机上新建文档并授权后即可录制，也可查看桌面端同步的文档。": "Single-column layout and bottom navigation, built for Android Accessibility screen recording and MediaProjection screenshots: create a document on your phone, grant permissions and record, or review documents synced from desktop.",
+    "手动录制与 AI 自动生成预览模式切换": "Switch between manual recording and AI auto-generate preview",
+    "最近文档卡片：步骤数、应用名与时间": "Recent document cards: step count, app name and time",
+    "无障碍 / Shizuku / Root / 悬浮窗权限引导": "Accessibility / Shizuku / Root / overlay permission guidance",
+    "无障碍录制": "Accessibility recording",
+    "文档浏览与编辑": "Browse and edit documents",
+    "快速分享": "Quick share",
+    "浅色 / 深色主题": "Light / dark theme",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
@@ -1027,6 +1113,7 @@
 
   /* ---------------- 初始化 ---------------- */
   applyDetectedPlatform();
+  renderStageView("desktop");
   applyText(currentLang);
   renderStep(1);
   applyTheme(currentTheme);
