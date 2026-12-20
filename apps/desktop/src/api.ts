@@ -312,6 +312,7 @@ export const api = {
   openPermissionPage: (kind: "ax" | "screen" | "input") =>
     invoke<void>("open_permission_page", { kind }),
   openExternal: (url: string) => invoke<void>("open_external", { url }),
+  openPath: (path: string) => invoke<void>("open_path", { path }),
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
   getUpdateNotice: () => invoke<UpdateNotice | null>("get_update_notice"),
   ackUpdate: (version: string) => invoke<void>("ack_update", { version }),

@@ -110,6 +110,19 @@ pub fn reveal_path(app: AppHandle, path: String) -> R<()> {
     Ok(())
 }
 
+/// 用系统默认程序打开本地文件（例如插件生成的 HTML 预览）。
+#[tauri::command]
+pub fn open_path(app: AppHandle, path: String) -> R<()> {
+    let p = PathBuf::from(&path);
+    if !p.exists() {
+        return Err("路径不存在".into());
+    }
+    app.opener()
+        .open_path(p.display().to_string(), None::<&str>)
+        .map_err(err)?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_external(app: AppHandle, url: String) -> R<()> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {

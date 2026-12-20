@@ -361,6 +361,7 @@ function handle(cmd: string, args: any): unknown {
     case "open_permission_page":
     case "open_permission_settings":
     case "open_external":
+    case "open_path":
     case "reveal_path":
       return null;
     case "generate_ai_copy":

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Document, type ProjectSummary } from "../api";
 import type { PluginDef } from "../plugins";
-import { buildPluginOutput } from "../pluginTools";
+import { buildPluginOutput, buildPublishGuide } from "../pluginTools";
 import { useModalClose } from "../useModalClose";
 import Icon from "./Icon";
 
@@ -13,8 +13,18 @@ type Props = {
   toast: (t: string) => void;
 };
 
+type Prepared = {
+  dir: string;
+  path: string;
+  copied: boolean;
+  previewed: boolean;
+  openedEditor: boolean;
+};
+
 /// 插件运行器：选择文档 → 本地生成内容（或调用内置导出）→ 复制 / 保存 / 定位文件。
-/// 所有处理都在本机完成，不调用 AI 自动操控、屏幕操控或 MCP 能力。
+/// 对面向发布的平台，提供「发布准备」：保存发布包、复制正文/打开本地预览并打开平台编辑器；
+/// 全程由用户确认并手动登录、上传截图和点击发布，不保存 Cookie、不自动发布，
+/// 也不调用 AI 自动操控、屏幕操控或 MCP 能力。
 export default function PluginRunner({ plugin, projects, onClose, toast }: Props) {
   const [selectedId, setSelectedId] = useState<string>(() => projects[0]?.id ?? "");
   const [doc, setDoc] = useState<Document | null>(null);
@@ -23,6 +33,8 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
   const [defaultDir, setDefaultDir] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedPath, setSavedPath] = useState<string | null>(null);
+  const [publishConfirmed, setPublishConfirmed] = useState(false);
+  const [prepared, setPrepared] = useState<Prepared | null>(null);
   const { closing, close } = useModalClose(onClose, 160, () => !busy);
 
   useEffect(() => {
@@ -41,6 +53,8 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
     setLoading(true);
     setLoadError(null);
     setSavedPath(null);
+    setPrepared(null);
+    setPublishConfirmed(false);
     api
       .loadProject(selectedId)
       .then((d) => {
@@ -58,7 +72,12 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
   }, [selectedId]);
 
   const isPdf = plugin.outputKind === "pdf";
+  const publish = plugin.publish;
   const output = useMemo(() => (doc ? buildPluginOutput(plugin, doc) : null), [plugin, doc]);
+  const publishGuide = useMemo(
+    () => (doc && output && publish ? buildPublishGuide(plugin, doc, output) : ""),
+    [plugin, doc, output, publish],
+  );
 
   const copyContent = async () => {
     if (!output?.content) return;
@@ -70,21 +89,21 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
     }
   };
 
+  const writePackage = async (dir: string): Promise<string> => {
+    if (!doc || !output?.content) throw new Error("当前文档没有可输出内容");
+    if (!dir.trim()) throw new Error("请先选择保存目录");
+    const path = await api.writePluginOutput(doc.id, dir, output.filename, output.content, true);
+    if (publish && publishGuide) {
+      await api.writePluginOutput(doc.id, dir, "发布说明.txt", publishGuide, false);
+    }
+    return path;
+  };
+
   const saveText = async (dir: string) => {
     if (!doc || !output?.content) return;
-    if (!dir.trim()) {
-      toast("请先选择保存目录");
-      return;
-    }
     setBusy(true);
     try {
-      const path = await api.writePluginOutput(
-        doc.id,
-        dir,
-        output.filename,
-        output.content,
-        true,
-      );
+      const path = await writePackage(dir);
       setSavedPath(path);
       toast(`已保存到 ${path}`);
     } catch (e) {
@@ -109,6 +128,65 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
       toast(`导出 PDF 失败：${e}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const preparePublish = async () => {
+    if (!publish || !doc || !output?.content || !publishConfirmed) return;
+    if (!defaultDir.trim()) {
+      toast("请先在设置中配置默认导出位置");
+      return;
+    }
+    setBusy(true);
+    try {
+      const path = await writePackage(defaultDir);
+      setSavedPath(path);
+      let copied = false;
+      let previewed = false;
+      let openedEditor = false;
+
+      if (publish.action === "clipboard-open") {
+        await api.copyText(output.content);
+        copied = true;
+      } else if (publish.action === "preview-open") {
+        await api.openPath(path);
+        previewed = true;
+      }
+      if (publish.editorUrl && publish.openEditorAfter !== false) {
+        await api.openExternal(publish.editorUrl);
+        openedEditor = true;
+      }
+
+      setPrepared({ dir: defaultDir, path, copied, previewed, openedEditor });
+      const parts: string[] = [];
+      if (copied) parts.push("正文已复制到剪贴板");
+      if (previewed) parts.push("已打开本地 HTML 预览");
+      if (openedEditor) parts.push(`已打开 ${publish.platform} 编辑器`);
+      parts.push("发布包已保存");
+      toast(parts.join(" · "));
+    } catch (e) {
+      toast(`发布准备失败：${e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openPlatform = async () => {
+    if (!publish?.editorUrl) return;
+    try {
+      await api.openExternal(publish.editorUrl);
+      toast(`已在浏览器打开 ${publish.platform}`);
+    } catch (e) {
+      toast(`打开平台失败：${e}`);
+    }
+  };
+
+  const openSavedPreview = async () => {
+    if (!savedPath) return;
+    try {
+      await api.openPath(savedPath);
+    } catch (e) {
+      toast(`打开预览失败：${e}`);
     }
   };
 
@@ -192,6 +270,9 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
             <div className="plugin-runner-row">
               <label>输出格式</label>
               <span className="plugin-format-badge">{plugin.formatLabel}</span>
+              {publish && (
+                <span className={`plugin-publish-badge ${publish.mode}`}>{publish.modeLabel}</span>
+              )}
               {output && <span className="plugin-summary">{output.summary}</span>}
             </div>
 
@@ -220,6 +301,72 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
                   </div>
                 )}
 
+                {publish && output.content && (
+                  <section className="plugin-publish-box" aria-label={`发布到${publish.platform}`}>
+                    <div className="plugin-publish-head">
+                      <div className="plugin-publish-title">
+                        <b>快速发布到 {publish.platform}</b>
+                        <span className={`plugin-publish-mode ${publish.mode}`}>
+                          {publish.modeLabel}
+                        </span>
+                      </div>
+                      <p>{publish.capability}</p>
+                    </div>
+                    <ol className="plugin-publish-steps">
+                      {publish.steps.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                    <label className="plugin-confirm">
+                      <input
+                        type="checkbox"
+                        checked={publishConfirmed}
+                        onChange={(e) => setPublishConfirmed(e.target.checked)}
+                        disabled={busy}
+                      />
+                      <span>{publish.confirmText}</span>
+                    </label>
+                    <div className="plugin-publish-actions">
+                      <button
+                        className="btn primary"
+                        onClick={preparePublish}
+                        disabled={busy || !publishConfirmed || !defaultDir}
+                      >
+                        <Icon name="export" size={14} />
+                        {busy ? "准备中…" : publish.actionLabel}
+                      </button>
+                      {publish.editorUrl && (
+                        <button className="btn small ghost" onClick={openPlatform} disabled={busy}>
+                          {publish.openLabel}
+                        </button>
+                      )}
+                      {publish.action === "preview-open" && savedPath && (
+                        <button
+                          className="btn small ghost"
+                          onClick={openSavedPreview}
+                          disabled={busy}
+                        >
+                          再次打开 HTML 预览
+                        </button>
+                      )}
+                    </div>
+                    {prepared && (
+                      <div className="plugin-prepared">
+                        <Icon name="check" size={14} />
+                        <div>
+                          <b>发布准备完成</b>
+                          <span>
+                            {prepared.copied && "正文已复制到剪贴板；"}
+                            {prepared.previewed && "已在浏览器打开本地 HTML 预览；"}
+                            {prepared.openedEditor && `${publish.platform} 编辑器已打开；`}
+                            发布包位于 <code>{prepared.dir}</code>，请按上方步骤完成上传与发布。
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 <ul className="plugin-notes">
                   {output.notes.map((note, i) => (
                     <li key={i}>{note}</li>
@@ -237,6 +384,11 @@ export default function PluginRunner({ plugin, projects, onClose, toast }: Props
                     <span>
                       已保存：<code>{savedPath}</code>
                     </span>
+                    {savedPath.toLowerCase().endsWith(".html") && (
+                      <button className="btn small ghost" onClick={openSavedPreview}>
+                        打开预览
+                      </button>
+                    )}
                     <button className="btn small ghost" onClick={revealSaved}>
                       在文件夹中显示
                     </button>

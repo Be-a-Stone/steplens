@@ -241,7 +241,7 @@ export function buildPluginOutput(plugin: PluginDef, doc: Document): PluginOutpu
   const steps = visibleSteps(doc);
   const summary = `${doc.title || "未命名教程"} · ${steps.length} 步`;
 
-  if (plugin.outputKind === "csdn") {
+  if (plugin.outputKind === "csdn" || plugin.outputKind === "article") {
     return {
       filename: `${slug}${plugin.fileSuffix}`,
       content: buildCsdnMarkdown(doc),
@@ -284,4 +284,50 @@ export function buildPluginOutput(plugin: PluginDef, doc: Document): PluginOutpu
     notes: plugin.notes,
     summary,
   };
+}
+
+export function buildPublishGuide(
+  plugin: PluginDef,
+  doc: Document,
+  output: PluginOutput,
+): string {
+  const publish = plugin.publish;
+  const steps = visibleSteps(doc);
+  const shotNames = steps
+    .map((s) => s.shot?.file)
+    .filter((f): f is string => !!f);
+  const lines: string[] = [];
+  lines.push(`StepLens 发布包说明 — ${plugin.name}`);
+  lines.push("");
+  lines.push(`文档：${doc.title || "未命名教程"}（${steps.length} 步）`);
+  lines.push(`输出格式：${plugin.formatLabel}（${output.filename}）`);
+  if (publish) {
+    lines.push(`发布平台：${publish.platform}`);
+    lines.push(`发布方式：${publish.modeLabel}`);
+    lines.push(`平台能力与限制：${publish.capability}`);
+    lines.push("");
+    lines.push("发布步骤：");
+    publish.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
+    lines.push("");
+    lines.push("需要用户确认 / 授权：");
+    lines.push(`- ${publish.confirmText}`);
+    lines.push("- 插件不会保存平台 Cookie / AppSecret，也不会自动登录或自动发布。");
+    lines.push("");
+  }
+  lines.push("平台注意事项：");
+  plugin.notes.forEach((n) => lines.push(`- ${n}`));
+  lines.push("");
+  lines.push("包内文件：");
+  lines.push(`- ${output.filename}`);
+  lines.push(`- 发布说明.txt`);
+  if (shotNames.length) {
+    lines.push(`- shots/（${shotNames.length} 张截图）`);
+    lines.push("");
+    lines.push("截图清单：");
+    shotNames.forEach((f) => lines.push(`- shots/${f}`));
+  } else {
+    lines.push("- shots/（当前文档没有截图）");
+  }
+  lines.push("");
+  return lines.join("\n");
 }

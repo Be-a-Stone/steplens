@@ -80,14 +80,15 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 
 ### 内置插件（安装版与便携版均可用）
 
-首页侧栏「插件」提供四个本地插件，可添加 / 移除并持久化到浏览器本地配置；点击插件后选择文档即可预览与输出：
+首页侧栏「插件」提供内置插件，可添加 / 移除并持久化到本地配置；点击插件后选择文档即可预览、输出或进入「快速发布」准备流程：
 
-- **微信公众号模板生成**：生成内联样式的公众号图文 HTML 与 `shots/` 截图，可复制 HTML 或保存到导出目录。
-- **CSDN 文章生成**：生成带步骤小节、说明与截图引用的 Markdown 文章，可复制或保存。
+- **CSDN 文章生成**：生成 Markdown 与发布包，勾选确认后一键复制正文并打开 CSDN 编辑器；截图在 `shots/` 中手动上传，由用户在 CSDN 页面确认发布。
+- **微信公众号模板生成**：生成内联样式 HTML 与发布包，一键保存并打开本地 HTML 预览，再复制到公众号后台；图片需后台重新上传（JPG/PNG 单张 <1MB），发布由用户手动确认。
+- **知乎文章生成 / 掘金文章生成**：一键复制 Markdown 并打开对应编辑器，手动上传截图与发布。
 - **PDF 手册导出**：复用内置 PDF 导出，把标注/打码/文字合成进截图。
 - **演示大纲生成**：生成按幻灯片分页的 Markdown 大纲（Slides / Marp 可用）。
 
-插件仅在本机处理文档并写出文件（`write_plugin_output` 命令，安装版与便携版均注册），不登录平台、不保存 Cookie、不调用 AI 自动操控/屏幕操控/MCP，因此不会绕过便携版功能限制；一键发布到各平台的可行性与推荐路径见 [docs/research/publishing-feasibility.md](docs/research/publishing-feasibility.md)。
+插件仅在本机处理文档并写出文件（`write_plugin_output` / `open_path` 命令，安装版与便携版均注册），不保存 Cookie/AppSecret、不自动登录、不自动发布、不调用 AI 自动操控/屏幕操控/MCP，因此不会绕过便携版功能限制。各平台官方 API 能力、受限平台替代路径、用户确认与授权环节见 [docs/research/publishing-feasibility.md](docs/research/publishing-feasibility.md)。
 
 ## 技术栈
 

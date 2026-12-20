@@ -1,6 +1,29 @@
 import type { IconName } from "./components/Icon";
 
-export type PluginOutputKind = "csdn" | "wechat" | "pdf" | "slides";
+export type PluginOutputKind = "csdn" | "article" | "wechat" | "pdf" | "slides";
+
+export type PluginPublish = {
+  /// 平台名称。
+  platform: string;
+  /// 发布方式说明：桌面端只做辅助准备，不自动登录/提交发布。
+  mode: "assisted" | "manual";
+  modeLabel: string;
+  /// 平台官方能力与限制摘要（展示给用户）。
+  capability: string;
+  /// 平台编辑器 / 后台地址（可选）。
+  editorUrl?: string;
+  /// 桌面端一键发布准备动作。
+  action: "clipboard-open" | "preview-open";
+  actionLabel: string;
+  /// 用户确认文案（必须勾选后才能执行发布准备动作）。
+  confirmText: string;
+  /// 发布步骤清单（展示给用户并在发布包中生成说明）。
+  steps: string[];
+  /// 打开编辑器/后台按钮文案。
+  openLabel: string;
+  /// 执行一键动作时是否自动打开平台页面。
+  openEditorAfter?: boolean;
+};
 
 export type PluginDef = {
   id: string;
@@ -15,38 +38,147 @@ export type PluginDef = {
   fileSuffix: string;
   /// 使用提示与平台限制说明。
   notes: string[];
+  /// 面向快速发布宣传的平台辅助发布配置（可选）。
+  publish?: PluginPublish;
 };
 
 /// 内置插件：全部在本机基于当前文档生成内容或调用本地导出，不依赖 AI 自动操控，
-/// 安装版与便携版均可使用。
+/// 安装版与便携版均可使用。发布环节仅在用户确认后复制正文 / 打开平台页面，
+/// 不保存 Cookie、不自动登录、不调用未授权接口自动发布。
 export const PRESET_PLUGINS: PluginDef[] = [
+  {
+    id: "csdn",
+    name: "CSDN 文章生成",
+    desc: "生成 Markdown 并一键复制到 CSDN 编辑器",
+    icon: "export",
+    outputKind: "article",
+    formatLabel: "CSDN Markdown",
+    fileSuffix: ".csdn.md",
+    notes: [
+      "生成带步骤小节、说明与截图引用的 Markdown 文章，同时把截图复制到同目录 shots/ 文件夹。",
+      "CSDN 没有公开的文章发布 API：一键动作只复制正文并打开 CSDN Markdown 编辑器，需登录后手动上传截图并确认发布。",
+      "插件不会保存 Cookie 或自动登录、自动发布到 CSDN。",
+    ],
+    publish: {
+      platform: "CSDN",
+      mode: "assisted",
+      modeLabel: "辅助发布",
+      capability: "无官方公开写入 API；辅助复制正文并打开编辑器，用户登录后上传截图并确认发布。",
+      editorUrl: "https://editor.csdn.net/md/",
+      action: "clipboard-open",
+      actionLabel: "复制正文并打开 CSDN 编辑器",
+      confirmText:
+        "我了解 CSDN 没有公开写入 API：插件只会复制 Markdown 正文并打开编辑器，截图需我手动上传，最终发布由我在 CSDN 页面确认。",
+      steps: [
+        "点击一键发布准备：自动保存发布包、复制 Markdown 正文并打开 CSDN 编辑器。",
+        "如尚未登录，请先在页面完成登录。",
+        "在编辑器中粘贴正文，按需填写标题（5–100 字）、摘要（≤256 字）与标签（≤5 个）。",
+        "从发布包的 shots/ 文件夹上传步骤截图。",
+        "检查预览后手动点击发布。",
+      ],
+      openLabel: "打开 CSDN 编辑器",
+      openEditorAfter: true,
+    },
+  },
   {
     id: "wechat",
     name: "微信公众号模板生成",
-    desc: "把步骤整理成公众号图文 HTML 草稿",
+    desc: "生成公众号图文 HTML 与本地预览，快速粘贴发布",
     icon: "doc",
     outputKind: "wechat",
     formatLabel: "公众号 HTML",
     fileSuffix: ".wechat.html",
     notes: [
       "生成内联样式的公众号图文 HTML，并把截图复制到同目录 shots/ 文件夹。",
-      "可在浏览器打开生成的 HTML 后全选复制到公众号编辑器；公众号正文图片需在后台重新上传（JPG/PNG，单张小于 1MB）。",
-      "插件仅生成草稿内容，不会自动登录公众号或调用发布接口。",
+      "公众号正文图片需在后台重新上传（JPG/PNG，单张小于 1MB）；官方草稿 API 需 AppID/AppSecret 与服务器端调用，桌面插件不保存凭据。",
+      "插件仅生成草稿与本地预览，不自动登录、不调用公众号发布接口。",
     ],
+    publish: {
+      platform: "微信公众号",
+      mode: "assisted",
+      modeLabel: "辅助发布",
+      capability:
+        "有官方草稿 API（需 AppID/AppSecret、服务器端调用与 IP 白名单）；桌面插件走本地 HTML 预览复制，官方 API 仅建议由外部工具创建草稿。",
+      editorUrl: "https://mp.weixin.qq.com/",
+      action: "preview-open",
+      actionLabel: "保存发布包并打开 HTML 预览",
+      confirmText:
+        "我了解公众号正文图片需在后台重新上传（JPG/PNG 单张 <1MB），插件只生成本地 HTML 预览与发布包，不会自动登录或发布公众号。",
+      steps: [
+        "点击一键发布准备：保存 HTML + shots/ 发布包并用浏览器打开本地预览。",
+        "在预览页全选复制排版内容，再打开公众号后台新建图文并粘贴。",
+        "上传正文图片（需 <1MB；可先用任意压缩工具压缩 shots/ 中的截图），并设置封面与摘要。",
+        "在公众号后台检查预览后手动保存草稿或发布；如需 API 建草稿，请使用外部官方 API 工具。",
+      ],
+      openLabel: "打开公众号后台",
+      openEditorAfter: false,
+    },
   },
   {
-    id: "csdn",
-    name: "CSDN 文章生成",
-    desc: "生成可直接粘贴到 CSDN 的 Markdown 文章",
+    id: "zhihu",
+    name: "知乎文章生成",
+    desc: "生成知乎 Markdown 并一键复制到专栏编辑器",
     icon: "export",
-    outputKind: "csdn",
-    formatLabel: "CSDN Markdown",
-    fileSuffix: ".csdn.md",
+    outputKind: "article",
+    formatLabel: "知乎 Markdown",
+    fileSuffix: ".zhihu.md",
     notes: [
-      "生成带步骤小节、说明与截图引用的 Markdown 文章，同时把截图复制到同目录 shots/ 文件夹。",
-      "CSDN 没有公开的文章发布 API：复制正文后需在 CSDN 编辑器手动上传截图并发布。",
-      "插件不会保存 Cookie 或自动登录、发布到 CSDN。",
+      "生成适合知乎专栏的图文 Markdown，并复制截图到 shots/。",
+      "知乎没有官方文章发布 API：一键动作只复制正文并打开专栏编辑器，图片与发布需手动完成。",
+      "插件不保存 Cookie、不自动登录或发布。",
     ],
+    publish: {
+      platform: "知乎",
+      mode: "assisted",
+      modeLabel: "辅助发布",
+      capability: "无官方公开写入 API；辅助复制正文并打开专栏编辑器，用户手动上传图片与发布。",
+      editorUrl: "https://zhuanlan.zhihu.com/write",
+      action: "clipboard-open",
+      actionLabel: "复制正文并打开知乎专栏编辑器",
+      confirmText:
+        "我了解知乎没有公开写作 API：插件只会复制 Markdown 并打开专栏编辑器，图片上传与发布由我手动完成。",
+      steps: [
+        "点击一键发布准备：自动保存发布包、复制 Markdown 并打开知乎专栏编辑器。",
+        "在页面完成登录（如尚未登录）。",
+        "粘贴正文，补充标题与话题，并从 shots/ 上传截图。",
+        "检查排版后手动发布。",
+      ],
+      openLabel: "打开知乎专栏编辑器",
+      openEditorAfter: true,
+    },
+  },
+  {
+    id: "juejin",
+    name: "掘金文章生成",
+    desc: "生成掘金 Markdown 并一键复制到掘金编辑器",
+    icon: "export",
+    outputKind: "article",
+    formatLabel: "掘金 Markdown",
+    fileSuffix: ".juejin.md",
+    notes: [
+      "生成适合掘金的 Markdown 文章，并复制截图到 shots/。",
+      "掘金无官方公开写入 API：一键动作只复制正文并打开草稿编辑器，图片需手动上传。",
+      "插件不保存 Cookie、不自动登录或发布。",
+    ],
+    publish: {
+      platform: "掘金",
+      mode: "assisted",
+      modeLabel: "辅助发布",
+      capability: "无官方公开写入 API；辅助复制正文并打开草稿编辑器，用户手动上传图片与发布。",
+      editorUrl: "https://juejin.cn/editor/drafts/new",
+      action: "clipboard-open",
+      actionLabel: "复制正文并打开掘金编辑器",
+      confirmText:
+        "我了解掘金没有公开写入 API：插件只会复制 Markdown 并打开掘金编辑器，图片上传与发布由我手动完成。",
+      steps: [
+        "点击一键发布准备：自动保存发布包、复制 Markdown 并打开掘金编辑器。",
+        "在页面完成登录（如尚未登录）。",
+        "粘贴正文，填写标题、分类与标签，并从 shots/ 上传截图。",
+        "检查后手动点击发布。",
+      ],
+      openLabel: "打开掘金编辑器",
+      openEditorAfter: true,
+    },
   },
   {
     id: "pdf",
@@ -77,7 +209,7 @@ export const PRESET_PLUGINS: PluginDef[] = [
 ];
 
 export const PLUGIN_STORAGE_KEY = "steplens.plugins.enabled";
-const DEFAULT_PLUGIN_IDS = ["wechat", "csdn"];
+const DEFAULT_PLUGIN_IDS = ["csdn", "wechat"];
 
 export function findPlugin(id: string): PluginDef | undefined {
   return PRESET_PLUGINS.find((p) => p.id === id);
