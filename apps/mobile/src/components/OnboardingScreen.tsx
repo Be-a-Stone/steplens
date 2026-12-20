@@ -97,7 +97,7 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
           {meta.need === "optional" && (
             <div className="onboarding-unavailable">
               <Icon name="info" size={14} />
-              <span>可选权限，不影响录制；可直接点击「下一步」跳过。</span>
+              <span>可选权限，可跳过。</span>
             </div>
           )}
 
@@ -106,17 +106,7 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
             <span>{state.reason}</span>
           </div>
 
-          <ol className="perm-steps">
-            {meta.steps.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ol>
-
-          {state.status === "granted" ? (
-            <div className="onboarding-ok">
-              <Icon name="check" size={15} /> 该项权限已开启
-            </div>
-          ) : state.status === "denied" ? (
+          {state.status === "granted" ? null : state.status === "denied" ? (
             <button className="btn primary with-icon onboarding-grant" onClick={grant} disabled={opening}>
               <Icon name="arrowRight" size={15} />
               {opening ? "正在打开…" : "去开启"}
@@ -124,16 +114,10 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
           ) : (
             <div className="onboarding-unavailable">
               <Icon name="warning" size={14} />
-              <span>当前环境不可用或未安装，可先跳过此项，后续在「设置 → 权限设置」中处理。</span>
+              <span>当前不可用，可先跳过。</span>
             </div>
           )}
         </div>
-
-        {report && !report.native && (
-          <p className="settings-note">
-            Web 预览环境无法获取系统权限状态；在 Android App 中此处显示真实检测结果。
-          </p>
-        )}
       </div>
 
       <footer className="onboarding-foot">
@@ -146,7 +130,7 @@ export default function OnboardingScreen({ onDone, toast }: Props) {
           上一步
         </button>
         <button className="btn primary" onClick={() => (last ? onDone(true) : setStep((s) => s + 1))}>
-          {last ? "完成并进入首页" : "下一步"}
+          {last ? "完成" : "下一步"}
         </button>
       </footer>
     </div>

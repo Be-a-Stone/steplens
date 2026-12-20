@@ -14,9 +14,9 @@ type Props = {
 type CategoryId = "appearance" | "annotation" | "about";
 
 const categories: { id: CategoryId; label: string; desc: string; icon: IconName }[] = [
-  { id: "appearance", label: "外观 / 主题", desc: "浅色、深色或跟随系统", icon: "settings" },
-  { id: "annotation", label: "自动圈选形状", desc: "自动圈出控件时的默认外形", icon: "crop" },
-  { id: "about", label: "关于", desc: "当前版本与项目支持", icon: "info" },
+  { id: "appearance", label: "外观 / 主题", desc: "跟随系统 / 浅色 / 深色", icon: "settings" },
+  { id: "annotation", label: "自动圈选形状", desc: "圆形 / 方形", icon: "crop" },
+  { id: "about", label: "关于", desc: "版本与仓库", icon: "info" },
 ];
 
 export default function SettingsScreen({
@@ -54,7 +54,7 @@ export default function SettingsScreen({
               </span>
               <span className="settings-main">
                 <b>权限设置</b>
-                <small>无障碍服务（录制必需）、悬浮窗（可选）、后台录制设置</small>
+                <small>权限、悬浮窗与后台录制</small>
               </span>
               <Icon name="chevronRight" size={16} />
             </button>
@@ -64,7 +64,7 @@ export default function SettingsScreen({
               </span>
               <span className="settings-main">
                 <b>启动引导</b>
-                <small>重新查看首次启动的权限引导</small>
+                <small>重新查看引导</small>
               </span>
               <Icon name="chevronRight" size={16} />
             </button>
@@ -80,7 +80,7 @@ export default function SettingsScreen({
                 <Icon name="chevronRight" size={16} />
               </button>
             ))}
-            <p className="settings-note">配置保存在本机 localStorage，重启应用后保留并即时生效。</p>
+            <p className="settings-note">配置保存在本机</p>
           </div>
         ) : (
           <div className="settings-detail">
@@ -152,10 +152,7 @@ export default function SettingsScreen({
                     <Icon name="star" size={20} />
                   </span>
                   <div className="about-star-copy">
-                    <b>项目制作不易，顺手点个 Star</b>
-                    <p>
-                      如果 StepLens 对你有帮助，欢迎到 GitHub 给项目点个 Star，这是对持续更新最大的支持。
-                    </p>
+                    <b>喜欢请点个 Star</b>
                   </div>
                   <a
                     className="btn primary with-icon about-star-btn"
@@ -164,7 +161,7 @@ export default function SettingsScreen({
                     rel="noreferrer"
                   >
                     <Icon name="star" size={15} />
-                    去 GitHub 点 Star
+                    去 GitHub
                   </a>
                 </div>
               </div>

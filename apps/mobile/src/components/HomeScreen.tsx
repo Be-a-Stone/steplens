@@ -25,7 +25,7 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
 
   const submit = () => {
     if (auto) {
-      toast("AI 自动生成在移动端为界面预览，暂未接入执行能力");
+      toast("移动端暂为界面预览");
       return;
     }
     onCreate(text.trim());
@@ -51,11 +51,7 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
       <div className="home">
         <section className="hero">
           <h1>{auto ? "描述需求，AI 自动生成教程" : "录制你的操作，自动成文"}</h1>
-          <p>
-            {auto
-              ? "输入要生成的教程需求，由产品自动完成并成文（预览版）。"
-              : "Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。"}
-          </p>
+          <p>{auto ? "输入需求，生成教程（预览）" : "录制操作，生成分步文档"}</p>
         </section>
 
         <div className="mode-tabs" role="tablist" aria-label="工作模式">
@@ -94,17 +90,11 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
             className="composer-input"
             rows={2}
             value={text}
-            placeholder={
-              auto
-                ? "输入要生成的教程，例如：生成一个 Java 环境配置教程…"
-                : "描述要录制的操作，或输入文档标题…"
-            }
+            placeholder={auto ? "输入教程需求…" : "输入文档标题…"}
             onChange={(e) => setText(e.target.value)}
           />
           <div className="composer-foot">
-            <span className="composer-hint">
-              {auto ? "仅界面预览 · 不执行操控" : "留空将使用默认标题"}
-            </span>
+            <span className="composer-hint">{auto ? "仅预览" : "默认标题"}</span>
             <button className="btn primary with-icon" onClick={submit}>
               <Icon name={auto ? "sparkles" : "plus"} size={16} />
               {auto ? "生成教程" : "新建文档"}
@@ -128,7 +118,7 @@ export default function HomeScreen({ projects, onOpen, onCreate, onDelete, toast
           {projects.length === 0 ? (
             <div className="home-empty">
               <Icon name="doc" size={26} />
-              <p>还没有文档。输入标题或点击上方「新建文档」，开始第一份记录。</p>
+              <p>还没有文档</p>
             </div>
           ) : (
             <div className="doc-list">

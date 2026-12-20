@@ -89,7 +89,7 @@ export default function PermissionsScreen({ settings, onSave, onBack, toast }: P
           </button>
           <div className="brand-copy">
             <b>权限设置</b>
-            <small>实时检测授权状态</small>
+            <small>权限与后台录制</small>
           </div>
         </div>
         <button className="btn small ghost with-icon" onClick={refresh} disabled={busy}>
@@ -102,7 +102,7 @@ export default function PermissionsScreen({ settings, onSave, onBack, toast }: P
         {report && !report.native && (
           <div className="perm-note">
             <Icon name="warning" size={15} />
-            <span>Web 预览环境无法读取真实权限状态，请在 Android App 中查看。</span>
+            <span>Web 预览无法读取真实权限状态</span>
           </div>
         )}
 
@@ -179,7 +179,7 @@ export default function PermissionsScreen({ settings, onSave, onBack, toast }: P
           <div className="setting-row">
             <div className="setting-row-main">
               <b>开始录制后自动退到后台</b>
-              <small>录制成功后自动把 StepLens 移到后台</small>
+              <small>录制开始后自动切到后台</small>
             </div>
             <button
               type="button"
@@ -198,7 +198,7 @@ export default function PermissionsScreen({ settings, onSave, onBack, toast }: P
           </div>
         </div>
 
-        <p className="settings-note">返回本页或点击「刷新」可更新权限状态。</p>
+        <p className="settings-note">返回本页会自动刷新状态</p>
       </div>
     </div>
   );

@@ -41,12 +41,12 @@ const kindLabel: Record<string, string> = {
   scroll: "滚动",
 };
 
-const formats: { id: ExportFormat; title: string; desc: string }[] = [
-  { id: "html", title: "HTML 分享页", desc: "单文件网页" },
-  { id: "markdown", title: "Markdown", desc: "便于二次编辑" },
-  { id: "both", title: "两者都要", desc: "HTML + Markdown" },
-  { id: "docx", title: "Word（.docx）", desc: "Word / WPS 可编辑" },
-  { id: "pdf", title: "PDF（.pdf）", desc: "版式固定，适合打印" },
+const formats: { id: ExportFormat; title: string }[] = [
+  { id: "html", title: "HTML" },
+  { id: "markdown", title: "Markdown" },
+  { id: "both", title: "HTML + Markdown" },
+  { id: "docx", title: "Word" },
+  { id: "pdf", title: "PDF" },
 ];
 
 export default function EditorScreen({ id, toast, onBack }: Props) {
@@ -245,9 +245,9 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
     setExportBusy(true);
     try {
       const settings = await api.getSettings();
-      const res = await api.exportProject(doc.id, settings.exportDir, exportFormat);
+      await api.exportProject(doc.id, settings.exportDir, exportFormat);
       const label = formats.find((f) => f.id === exportFormat)?.title ?? exportFormat;
-      toast(`已导出 ${label} · 演示路径：${res.dir}`);
+      toast(`已导出 ${label}（演示）`);
       setExportOpen(false);
     } catch (e) {
       toast(`导出失败：${e}`);
@@ -266,17 +266,14 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
         toast("分享完成");
         setShareOpen(false);
       } else if (res.status === "started" || res.status === "copied") {
-        toast(
-          res.message ||
-            (res.status === "copied" ? "已复制文档内容" : `已调起${label}，请在应用内完成发送`),
-        );
+        toast(res.status === "copied" ? "已复制文档内容" : `已调起${label}`);
         setShareOpen(false);
       } else if (res.status === "cancelled") {
         toast("已取消分享");
       } else if (res.status === "not_installed") {
-        toast(res.message || `未检测到${label}，请先安装，或改用系统分享`);
+        toast(res.message || `未检测到${label}`);
       } else if (res.status === "unsupported") {
-        toast(res.message || "当前环境不支持系统分享");
+        toast("当前环境不支持系统分享");
       } else {
         toast(`分享失败：${res.message || "请稍后重试"}`);
       }
@@ -318,7 +315,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
         setConfirmDelete(false);
         toast(`录制完成，新增 ${steps.length} 个步骤`);
       } else {
-        toast("录制已结束，本次未捕获到可点击控件步骤");
+        toast("录制结束，未捕获到步骤");
       }
     } catch (e) {
       toast(`结束录制失败：${e instanceof Error ? e.message : String(e)}`);
@@ -335,7 +332,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
       return;
     }
     if (!canRecord()) {
-      toast("当前为浏览器预览环境，屏幕录制需在 Android App 中使用");
+      toast("请在 Android App 中使用录制");
       return;
     }
     const res = await startNativeRecording();
@@ -349,18 +346,14 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
       } catch {
         /* 读取设置失败时使用默认值（自动退到后台） */
       }
-      toast(
-        autoMoveToBack
-          ? "录制已开始，将自动退到后台，请切换到目标应用操作；返回 StepLens 点击「结束录制」"
-          : "录制已开始，请手动切换到目标应用操作；返回 StepLens 点击「结束录制」",
-      );
+      toast(autoMoveToBack ? "录制已开始，将自动退到后台" : "录制已开始，请切换到目标应用");
       if (autoMoveToBack) {
         window.setTimeout(() => {
           void moveAppToBack();
         }, 1000);
       }
     } else if (res.status === "cancelled") {
-      toast("已取消屏幕录制授权");
+      toast("已取消授权");
     } else {
       toast(res.message || "无法开始录制");
     }
@@ -445,11 +438,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
         {doc.steps.length === 0 ? (
           <div className="home-empty">
             <Icon name="doc" size={26} />
-            <p>
-              {recording
-                ? "正在录制中… 请切换到目标应用操作，返回 StepLens 后点击「结束录制」。"
-                : "这个文档还没有步骤。点击下方「开始录制」采集 Android 屏幕上的点击操作，或打开桌面端录制后的文档。"}
-            </p>
+            <p>{recording ? "正在录制中…" : "还没有步骤"}</p>
             <button
               className={`btn with-icon ${recording ? "recording" : "primary"}`}
               onClick={toggleRecording}
@@ -590,7 +579,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                     <div className="text-annotations">
                       <div className="text-annotations-head">
                         <label>文字标注</label>
-                        <span>选择「选择」工具后可拖动文字</span>
                       </div>
                       {(activeStep.textAnnotations ?? []).map((t) => (
                         <div className="text-annotation-row" key={t.id}>
@@ -647,7 +635,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
 
                   {confirmDelete && (
                     <div className="confirm-bar">
-                      <span>确认删除这一步？删除后不可恢复。</span>
+                      <span>确认删除？</span>
                       <div className="confirm-row">
                         <button
                           className="btn small danger"
@@ -686,7 +674,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                   </button>
                   <button
                     className="btn primary with-icon"
-                    onClick={() => toast("移动端暂未接入 AI 文案（界面预览）")}
+                    onClick={() => toast("AI 文案暂未接入")}
                   >
                     <Icon name="sparkles" size={15} />
                     AI 优化
@@ -718,7 +706,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
               </span>
               <div>
                 <h3>快速发送</h3>
-                <p>将当前文档内容以文本发送到已安装的聊天应用。</p>
               </div>
             </div>
 
@@ -739,7 +726,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                 <span className="share-target-icon wechat">微</span>
                 <span className="share-target-main">
                   <b>{sharing === "wechat" ? "正在调起微信…" : "微信"}</b>
-                  <small>发送给好友或群聊</small>
                 </span>
                 <Icon name="chevronRight" size={16} />
               </button>
@@ -751,7 +737,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                 <span className="share-target-icon qq">Q</span>
                 <span className="share-target-main">
                   <b>{sharing === "qq" ? "正在调起 QQ…" : "QQ"}</b>
-                  <small>发送给好友或群聊</small>
                 </span>
                 <Icon name="chevronRight" size={16} />
               </button>
@@ -765,15 +750,10 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                 </span>
                 <span className="share-target-main">
                   <b>{sharing === "system" ? "正在打开系统分享…" : "更多应用"}</b>
-                  <small>打开系统分享面板选择聊天工具</small>
                 </span>
                 <Icon name="chevronRight" size={16} />
               </button>
             </div>
-
-            <p className="share-hint">
-              微信、QQ 会直接调起对应应用；若未安装会提示改用系统分享。发送内容为文档标题与全部可见步骤文字。
-            </p>
 
             <div className="sheet-foot">
               <button
@@ -797,7 +777,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
               </span>
               <div>
                 <h3>添加文字标注</h3>
-                <p>输入要显示在截图上的文字，添加后可拖动调整位置。</p>
               </div>
             </div>
             <input
@@ -836,7 +815,7 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
               </span>
               <div>
                 <h3>导出文档</h3>
-                <p>选择导出格式。移动端导出当前返回演示路径；需要立即发给同事可使用「快速发送」分享文档内容。</p>
+                <p>选择格式（移动端为演示路径）</p>
               </div>
             </div>
             <div className="export-grid">
@@ -847,7 +826,6 @@ export default function EditorScreen({ id, toast, onBack }: Props) {
                   onClick={() => setExportFormat(f.id)}
                 >
                   <b>{f.title}</b>
-                  <small>{f.desc}</small>
                 </button>
               ))}
             </div>

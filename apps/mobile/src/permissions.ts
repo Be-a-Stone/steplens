@@ -38,33 +38,22 @@ export const PERMISSION_META: {
   desc: string;
   icon: IconName;
   need: PermissionNeed;
-  steps: string[];
 }[] = [
   {
     key: "accessibility",
     label: "无障碍服务",
     short: "录制必需 · 读取点击控件",
-    desc: "录制点击 / 长按步骤、控件文字与屏幕位置所必需；未开启时无法开始录制。",
+    desc: "读取点击控件与文字，录制必需。",
     icon: "cursor",
     need: "required",
-    steps: [
-      "点击下方「去开启」，跳转到系统「无障碍」设置",
-      "在「已下载的应用 / 已安装的服务」中找到「StepLens 操作采集」",
-      "打开开关并确认授权，返回后状态会自动刷新",
-    ],
   },
   {
     key: "overlay",
     label: "悬浮窗",
     short: "可选 · 当前版本未使用",
-    desc: "用于把控件显示在其他应用上层（例如预留的悬浮控制条）；当前版本录制期间通过系统前台服务通知控制，不开启悬浮窗也能正常录制。",
+    desc: "可选权限，不影响录制。",
     icon: "app",
     need: "optional",
-    steps: [
-      "点击下方「去开启」，跳转到「显示在其他应用上层」页面",
-      "找到 StepLens 并打开开关",
-      "返回本页，状态会自动更新",
-    ],
   },
 ];
 
