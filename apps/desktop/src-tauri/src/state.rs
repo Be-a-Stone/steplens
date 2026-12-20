@@ -68,10 +68,14 @@ fn load_settings(path: &Path) -> Settings {
         Some(mut s) => {
             #[cfg(target_os = "macos")]
             s.hotkeys.migrate_legacy_macos_defaults();
+            #[cfg(not(target_os = "macos"))]
+            let _ = &mut s;
             s
         }
         None => {
             let mut s = Settings::default();
+            #[cfg(not(target_os = "macos"))]
+            let _ = &mut s;
             // macOS 新安装默认使用 Command+Shift+F* 快捷键。
             #[cfg(target_os = "macos")]
             {

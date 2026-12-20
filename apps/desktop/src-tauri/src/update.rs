@@ -3,6 +3,7 @@
 //! 仅安装版允许应用内检查更新与直接下载安装包；便携版返回受限结果，
 //! 由前端确认后跳转到 GitHub 最新 Release 页面。
 
+use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -323,9 +324,19 @@ fn pick_installer_asset_for(
     }
 }
 
-fn select_latest_for(
-    platform: UpdatePlatform,
+fn pick_windows_portable_asset(assets: &[GhAsset], version: &str) -> Option<GhAsset> {
+    let want = format!("StepLens_{version}_x64-portable.exe").to_lowercase();
+    assets
+        .iter()
+        .find(|a| a.name.to_lowercase() == want)
+        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("_x64-portable.exe")))
+        .or_else(|| assets.iter().find(|a| a.name.to_lowercase().contains("portable.exe")))
+        .cloned()
+}
+
+fn select_latest_with_asset(
     releases: &[GhRelease],
+    pick: impl Fn(&[GhAsset], &str) -> Option<GhAsset>,
 ) -> Option<(String, String, Option<GhAsset>, String)> {
     let mut best: Option<(Ver, &GhRelease, String)> = None;
     for rel in releases {
@@ -365,8 +376,17 @@ fn select_latest_for(
         .unwrap_or_else(|| {
             format!("https://github.com/Be-a-Stone/steplens/releases/tag/v{latest}")
         });
-    let asset = pick_installer_asset_for(platform, &rel.assets, &latest);
+    let asset = pick(&rel.assets, &latest);
     Some((latest, html, asset, rel.body.clone()))
+}
+
+fn select_latest_for(
+    platform: UpdatePlatform,
+    releases: &[GhRelease],
+) -> Option<(String, String, Option<GhAsset>, String)> {
+    select_latest_with_asset(releases, |assets, latest| {
+        pick_installer_asset_for(platform, assets, latest)
+    })
 }
 
 fn releases_url() -> String {
@@ -377,49 +397,39 @@ fn releases_url() -> String {
         .unwrap_or_else(|| RELEASES_API.to_string())
 }
 
-/// 检查更新：便携版返回受限结果，安装版请求 GitHub Releases 并比较版本。
-pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<UpdateCheck, String> {
-    let current = current_version();
-    if edition == Edition::Portable {
-        return Ok(UpdateCheck {
-            edition,
-            current_version: current,
-            latest_version: None,
-            has_update: false,
-            download_url: None,
-            download_name: None,
-            release_url: LATEST_RELEASE_PAGE.to_string(),
-            release_notes: None,
-            message: Some(
-                "便携版不支持应用内检查更新与直接下载，请前往 GitHub 最新 Release 页面手动下载安装包。"
-                    .into(),
-            ),
-        });
-    }
-    let url = releases_url();
-    let agent = network::agent_for_url(network, &url)?;
-    let resp = agent
-        .get(&url)
-        .set("User-Agent", "StepLens-Updater")
-        .set("Accept", "application/vnd.github+json")
-        .timeout(Duration::from_secs(20))
-        .call()
-        .map_err(|e| format!("无法获取版本信息：{e}"))?;
-    let text = resp
-        .into_string()
-        .map_err(|e| format!("读取版本信息失败：{e}"))?;
-    let releases: Vec<GhRelease> =
-        serde_json::from_str(&text).map_err(|e| format!("解析版本信息失败：{e}"))?;
-    let platform = current_update_platform();
-    let Some((latest, release_url, asset, body)) = select_latest_for(platform, &releases) else {
+/// 从 release 列表构造更新信息（便于单元测试复用）。
+fn evaluate_update(
+    edition: Edition,
+    platform: UpdatePlatform,
+    current: &str,
+    releases: &[GhRelease],
+) -> Result<UpdateCheck, String> {
+    let Some((latest, release_url, asset, body)) = select_latest_with_asset(releases, |assets, ver| {
+        if edition == Edition::Portable {
+            if platform == UpdatePlatform::Windows {
+                pick_windows_portable_asset(assets, ver)
+            } else {
+                None
+            }
+        } else {
+            pick_installer_asset_for(platform, assets, ver)
+        }
+    }) else {
         return Err("没有找到可用的版本发布记录".into());
     };
-    let has_update = matches!(compare_versions(&latest, &current), Some(Ordering::Greater));
+    let has_update = matches!(compare_versions(&latest, current), Some(Ordering::Greater));
     let message = if has_update && asset.is_none() {
         Some(
-            match platform {
-                UpdatePlatform::Macos => "最新版本暂未找到 macOS 安装包（DMG），请前往 Release 页面手动下载。",
-                UpdatePlatform::Windows => "最新版本暂未找到 Windows 安装包，请前往 Release 页面手动下载。",
+            match (edition, platform) {
+                (Edition::Portable, _) => {
+                    "最新版本暂未找到 Windows 便携版安装包，请前往 Release 页面手动下载。"
+                }
+                (_, UpdatePlatform::Macos) => {
+                    "最新版本暂未找到 macOS 安装包（DMG），请前往 Release 页面手动下载。"
+                }
+                (_, UpdatePlatform::Windows) => {
+                    "最新版本暂未找到 Windows 安装包，请前往 Release 页面手动下载。"
+                }
             }
             .into(),
         )
@@ -429,7 +439,7 @@ pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<Updat
     let notes = body.trim().to_string();
     Ok(UpdateCheck {
         edition,
-        current_version: current,
+        current_version: current.to_string(),
         latest_version: Some(latest),
         has_update,
         download_url: if has_update {
@@ -452,6 +462,27 @@ pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<Updat
     })
 }
 
+/// 检查更新：安装版可自动下载安装；便携版仅只读检查版本、更新说明与便携版资产链接。
+pub fn check_update(edition: Edition, network: &NetworkSettings) -> Result<UpdateCheck, String> {
+    let current = current_version();
+    let url = releases_url();
+    let agent = network::agent_for_url(network, &url)?;
+    let resp = agent
+        .get(&url)
+        .set("User-Agent", "StepLens-Updater")
+        .set("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(20))
+        .call()
+        .map_err(|e| format!("无法获取版本信息：{e}"))?;
+    let text = resp
+        .into_string()
+        .map_err(|e| format!("读取版本信息失败：{e}"))?;
+    let releases: Vec<GhRelease> =
+        serde_json::from_str(&text).map_err(|e| format!("解析版本信息失败：{e}"))?;
+    let platform = current_update_platform();
+    evaluate_update(edition, platform, &current, &releases)
+}
+
 fn downloads_dir() -> PathBuf {
     if let Ok(up) = std::env::var("USERPROFILE") {
         return PathBuf::from(up).join("Downloads");
@@ -462,6 +493,49 @@ fn downloads_dir() -> PathBuf {
     std::env::current_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("Downloads")
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+fn sha256_hex(data: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(data);
+    hex_encode(hasher.finalize().as_slice())
+}
+
+/// 从 `SHA256SUMS.txt` 中解析指定文件名的十六进制 SHA256。
+fn parse_sha256_manifest(manifest: &str, file_name: &str) -> Option<String> {
+    for line in manifest.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(hash) = parts.next() else { continue };
+        let Some(raw_name) = parts.next() else { continue };
+        let name = raw_name.trim_start_matches('*').trim_start_matches("./");
+        let name_matches = name.eq_ignore_ascii_case(file_name)
+            || Path::new(name)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .map(|s| s.eq_ignore_ascii_case(file_name))
+                .unwrap_or(false);
+        if name_matches && hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+fn checksum_manifest_url(asset_url: &str) -> Option<String> {
+    let idx = asset_url.rfind('/')?;
+    if idx == 0 {
+        return None;
+    }
+    Some(format!("{}/SHA256SUMS.txt", &asset_url[..idx]))
 }
 
 /// 下载安装包到系统下载目录；下载完成后在 Windows 安装版上自动静默安装并重启，
@@ -512,6 +586,7 @@ pub fn download_installer(
     let mut downloaded: u64 = 0;
     let mut last_emit = Instant::now();
     let mut last_percent: i32 = -1;
+    let mut hasher = Sha256::new();
     loop {
         let n = match reader.read(&mut buf) {
             Ok(n) => n,
@@ -530,6 +605,7 @@ pub fn download_installer(
             return Err(format!("保存安装包失败：{e}"));
         }
         downloaded += n as u64;
+        hasher.update(&buf[..n]);
         let pct = total
             .map(|t| ((downloaded as f64 / t as f64) * 100.0) as i32)
             .unwrap_or(-1);
@@ -545,7 +621,50 @@ pub fn download_installer(
         return Err(format!("保存安装包失败：{e}"));
     }
     drop(out);
-    emit_progress(app, "downloaded", downloaded, total, Some("下载完成".into()));
+    if let Some(expected_total) = total {
+        if downloaded != expected_total {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!(
+                "下载文件大小不完整（期望 {expected_total} 字节，实际 {downloaded} 字节），已删除下载文件"
+            ));
+        }
+    }
+    let actual_sha = hex_encode(hasher.finalize().as_slice());
+    emit_progress(
+        app,
+        "downloaded",
+        downloaded,
+        total,
+        Some("下载完成，正在校验 SHA256…".into()),
+    );
+    let manifest_url = checksum_manifest_url(url)
+        .ok_or_else(|| format!("无法推导校验文件地址（安装包已保存到 {}）", path.display()))?;
+    let manifest_resp = agent
+        .get(&manifest_url)
+        .set("User-Agent", "StepLens-Updater")
+        .timeout(Duration::from_secs(20))
+        .call()
+        .map_err(|e| {
+            format!(
+                "获取校验文件 SHA256SUMS.txt 失败：{e}（安装包已保存到 {}，未自动安装）",
+                path.display()
+            )
+        })?;
+    let manifest_text = manifest_resp
+        .into_string()
+        .map_err(|e| format!("读取校验文件失败：{e}"))?;
+    let expected_sha = parse_sha256_manifest(&manifest_text, name).ok_or_else(|| {
+        format!(
+            "校验文件中未找到 {name} 的 SHA256，已取消自动安装（安装包已保存到 {}）",
+            path.display()
+        )
+    })?;
+    if expected_sha != actual_sha {
+        let _ = std::fs::remove_file(&path);
+        return Err(format!(
+            "更新包 SHA256 校验失败，已删除下载文件（期望 {expected_sha}，实际 {actual_sha}）"
+        ));
+    }
 
     #[cfg(target_os = "windows")]
     {
@@ -555,7 +674,7 @@ pub fn download_installer(
             "installing",
             downloaded,
             total,
-            Some("安装程序已启动，应用即将退出并自动完成更新…".into()),
+            Some("SHA256 校验通过，安装程序已启动，应用即将退出并自动完成更新…".into()),
         );
         let app2 = app.clone();
         std::thread::spawn(move || {
@@ -814,12 +933,83 @@ mod tests {
     }
 
     #[test]
-    fn portable_check_reports_restricted_without_network() {
-        let r = check_update(Edition::Portable, &NetworkSettings::default()).unwrap();
-        assert!(!r.has_update);
-        assert_eq!(r.release_url, LATEST_RELEASE_PAGE);
-        assert!(r.latest_version.is_none());
-        assert!(r.release_notes.is_none());
+    fn sha256_manifest_parsing_and_known_vector() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let manifest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  StepLens_1.0.0_x64-setup.exe
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *StepLens_1.0.0_x64-portable.exe
+";
+        assert_eq!(
+            parse_sha256_manifest(manifest, "StepLens_1.0.0_x64-setup.exe").as_deref(),
+            Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        );
+        assert_eq!(
+            parse_sha256_manifest(manifest, "StepLens_1.0.0_x64-portable.exe").as_deref(),
+            Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+        );
+        assert_eq!(parse_sha256_manifest(manifest, "missing.exe"), None);
+        assert_eq!(
+            checksum_manifest_url("https://github.com/o/r/releases/download/v1/file.exe").as_deref(),
+            Some("https://github.com/o/r/releases/download/v1/SHA256SUMS.txt")
+        );
+    }
+
+    #[test]
+    fn portable_evaluate_update_selects_portable_asset_and_notes() {
+        let releases: Vec<GhRelease> = serde_json::from_str(
+            r#"[{"tag_name":"v1.0.0-beta.2","body":"便携版说明","assets":[
+                {"name":"StepLens_1.0.0-beta.2_x64-setup.exe","browser_download_url":"https://github.com/x/setup.exe"},
+                {"name":"StepLens_1.0.0-beta.2_x64-portable.exe","browser_download_url":"https://github.com/x/portable.exe"}
+            ]}]"#,
+        )
+        .unwrap();
+        let r = evaluate_update(
+            Edition::Portable,
+            UpdatePlatform::Windows,
+            "1.0.0-beta.1",
+            &releases,
+        )
+        .unwrap();
+        assert_eq!(r.edition, Edition::Portable);
+        assert_eq!(r.latest_version.as_deref(), Some("1.0.0-beta.2"));
+        assert!(r.has_update);
+        assert_eq!(
+            r.download_name.as_deref(),
+            Some("StepLens_1.0.0-beta.2_x64-portable.exe")
+        );
+        assert_eq!(
+            r.download_url.as_deref(),
+            Some("https://github.com/x/portable.exe")
+        );
+        assert_eq!(r.release_notes.as_deref(), Some("便携版说明"));
+        assert!(r.message.is_none());
+    }
+
+    #[test]
+    fn portable_update_without_portable_asset_reports_message() {
+        let releases: Vec<GhRelease> = serde_json::from_str(
+            r#"[{"tag_name":"v1.0.0-beta.2","assets":[
+                {"name":"StepLens_1.0.0-beta.2_x64-setup.exe","browser_download_url":"https://github.com/x/setup.exe"}
+            ]}]"#,
+        )
+        .unwrap();
+        let r = evaluate_update(
+            Edition::Portable,
+            UpdatePlatform::Windows,
+            "1.0.0-beta.1",
+            &releases,
+        )
+        .unwrap();
+        assert!(r.has_update);
+        assert!(r.download_url.is_none());
         assert!(r.message.unwrap().contains("便携版"));
+    }
+
+    #[cfg(feature = "portable")]
+    #[test]
+    fn portable_feature_forces_portable_edition() {
+        assert_eq!(detect_edition(), Edition::Portable);
     }
 }

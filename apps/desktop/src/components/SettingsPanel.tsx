@@ -209,7 +209,6 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadedPath, setDownloadedPath] = useState<string | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
-  const [portableAsk, setPortableAsk] = useState<UpdateCheck | null>(null);
   const [toolProgress, setToolProgress] = useState<Record<string, InstallProgress>>({});
   const [toolResults, setToolResults] = useState<Record<string, InstallResult>>({});
   const [installBusy, setInstallBusy] = useState<string | null>(null);
@@ -408,6 +407,15 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
     }
   };
 
+  const openDownloadUrl = async (url: string) => {
+    try {
+      await api.openExternal(url);
+      toast("已在浏览器打开下载链接");
+    } catch (e) {
+      toast(`打开下载链接失败：${e}`);
+    }
+  };
+
   const openRepository = async () => {
     try {
       await api.openExternal("https://github.com/Be-a-Stone/steplens");
@@ -426,7 +434,6 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
       const res = await api.checkUpdate();
       setUpdateResult(res);
       setVersionInfo({ currentVersion: res.currentVersion, edition: res.edition });
-      if (res.edition === "portable") setPortableAsk(res);
     } catch (e) {
       const msg = String(e);
       setUpdateError(`检查更新失败：${msg}`);
@@ -1001,8 +1008,6 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
               <span>更新状态</span>
               {!updateResult ? (
                 <span className="version-badge idle">未检测</span>
-              ) : updateResult.edition === "portable" ? (
-                <span className="version-badge warn">便携版 · 功能受限</span>
               ) : updateResult.hasUpdate ? (
                 <span className="version-badge new">发现新版本</span>
               ) : (
@@ -1012,7 +1017,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           </div>
           {updateResult?.edition === "portable" && (
             <p className="settings-hint">
-              便携版暂不支持应用内检查更新与直接下载，可前往 GitHub 最新 Release 页面查看并手动下载安装包。
+              便携版仅提供只读版本检查：不会自动下载或安装。下载新版便携版后退出应用，替换当前 exe 即可；
+              项目、设置与插件配置保存在 exe 同级的 StepLensData 目录中。
             </p>
           )}
           {updateResult?.hasUpdate && updateResult.releaseNotes && (
@@ -1021,19 +1027,38 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           {updateResult?.hasUpdate && updateResult.downloadUrl && (
             <div className="version-update-box">
               <div>
-                发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载并自动安装{" "}
-                {isMacPlatform() ? "macOS 安装包（DMG）" : "Windows 安装包"}：
-                <code>{updateResult.downloadName}</code>
+                {updateResult.edition === "portable" ? (
+                  <>
+                    发现新版本 <strong>v{updateResult.latestVersion}</strong>，可手动下载 Windows 便携版：
+                    <code>{updateResult.downloadName}</code>
+                  </>
+                ) : (
+                  <>
+                    发现新版本 <strong>v{updateResult.latestVersion}</strong>，可下载并自动安装{" "}
+                    {isMacPlatform() ? "macOS 安装包（DMG）" : "Windows 安装包"}：
+                    <code>{updateResult.downloadName}</code>
+                  </>
+                )}
               </div>
               <div className="version-actions">
-                <button
-                  className="btn primary small with-icon"
-                  onClick={handleDownloadUpdate}
-                  disabled={downloadBusy}
-                >
-                  <Icon name="download" size={14} />
-                  {downloadBusy ? "正在下载并安装…" : "下载并安装新版本"}
-                </button>
+                {updateResult.edition === "portable" ? (
+                  <button
+                    className="btn primary small with-icon"
+                    onClick={() => updateResult.downloadUrl && openDownloadUrl(updateResult.downloadUrl)}
+                  >
+                    <Icon name="download" size={14} />
+                    下载便携版
+                  </button>
+                ) : (
+                  <button
+                    className="btn primary small with-icon"
+                    onClick={handleDownloadUpdate}
+                    disabled={downloadBusy}
+                  >
+                    <Icon name="download" size={14} />
+                    {downloadBusy ? "正在下载并安装…" : "下载并安装新版本"}
+                  </button>
+                )}
                 <button
                   className="btn small ghost"
                   onClick={() => openReleasePage(updateResult.releaseUrl)}
@@ -1041,7 +1066,8 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
                   查看 Release 页面
                 </button>
               </div>
-              {updateProgress &&
+              {updateResult.edition !== "portable" &&
+                updateProgress &&
                 (updateProgress.phase === "downloading" ||
                   updateProgress.phase === "downloaded" ||
                   updateProgress.phase === "installing") && (
@@ -1096,7 +1122,7 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
           )}
           {updateError && <p className="env-error">{updateError}</p>}
           <p className="settings-hint">
-            安装版点击「检查更新」会访问 GitHub Releases 比较版本并自动展示 Release 更新说明；下载完成后会自动启动安装程序，覆盖更新当前安装版本并重新启动应用。便携版仅提供跳转 GitHub 最新 Release 页面的入口。
+            安装版点击「检查更新」会访问 GitHub Releases 比较版本并展示更新说明；下载更新包后会校验 SHA256，再启动安装程序覆盖更新并重启应用。便携版仅提供只读版本检查、更新说明与便携版下载链接，不自动安装。
             {isMacPlatform() &&
               " macOS 安装版（.app）会下载通用 DMG，应用退出后自动挂载并将新版本替换到当前 .app 位置后重新打开；产物为本地自签名、未做 Apple 公证，首次启动若被系统拦截，需在「系统设置 → 隐私与安全性」中允许。"}
           </p>
@@ -1307,45 +1333,6 @@ export default function SettingsPanel({ category, onClose, toast }: Props) {
         </div>
       </div>
 
-      {portableAsk && (
-        <div
-          className="modal-back"
-          role="presentation"
-          onClick={() => {
-            if (!downloadBusy) setPortableAsk(null);
-          }}
-        >
-          <div
-            className="modal version-portable-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="便携版功能受限"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3>便携版功能受限</h3>
-            <p className="version-portable-text">
-              {portableAsk.message ?? "便携版不支持应用内检查更新与直接下载。"}
-              <br />
-              是否跳转到 GitHub 最新 Release 页面？
-            </p>
-            <div className="modal-foot">
-              <button className="btn ghost" onClick={() => setPortableAsk(null)}>
-                取消
-              </button>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  const url = portableAsk.releaseUrl;
-                  setPortableAsk(null);
-                  openReleasePage(url);
-                }}
-              >
-                前往 GitHub 最新 Release
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
