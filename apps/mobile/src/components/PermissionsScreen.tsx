@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Settings } from "../api";
 import Icon from "./Icon";
 import {
   NEED_LABEL,
@@ -6,20 +7,28 @@ import {
   STATUS_LABEL,
   checkPermissions,
   openPermissionSettings,
+  openPermissionTutorial,
+  permissionTutorialUrl,
   type PermissionKey,
   type PermissionReport,
 } from "../permissions";
 
 type Props = {
+  settings: Settings;
+  onSave: (settings: Settings) => void;
   onBack: () => void;
   toast: (t: string) => void;
 };
 
-export default function PermissionsScreen({ onBack, toast }: Props) {
+export default function PermissionsScreen({ settings, onSave, onBack, toast }: Props) {
   const [report, setReport] = useState<PermissionReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<PermissionKey | null>(null);
   const alive = useRef(true);
+
+  const autoMoveToBack = settings.background?.autoMoveToBack !== false;
+  const patchBackground = (next: Partial<Settings["background"]>) =>
+    onSave({ ...settings, background: { ...settings.background, ...next } });
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -63,6 +72,14 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
     }
   };
 
+  const openTutorial = async (key: PermissionKey) => {
+    try {
+      await openPermissionTutorial(key);
+    } catch (e) {
+      toast(`打开教程失败：${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
   return (
     <div className="screen settings-screen">
       <header className="mobile-header">
@@ -85,7 +102,7 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
         {report && !report.native && (
           <div className="perm-note">
             <Icon name="warning" size={15} />
-            <span>当前为 Web 预览环境，无法读取真实的系统权限状态；以下状态为明确的占位提示，请在 Android App 中查看。</span>
+            <span>Web 预览环境无法读取真实权限状态，请在 Android App 中查看。</span>
           </div>
         )}
 
@@ -114,34 +131,42 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
                     </span>
                   </div>
                 </div>
-                <p className="perm-card-desc">{meta.desc}</p>
                 <div className="perm-reason">
                   <Icon name={st === "granted" ? "check" : st === "denied" ? "warning" : "close"} size={13} />
                   <span>{state.reason}</span>
                 </div>
-                <ol className="perm-steps">
-                  {meta.steps.map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                </ol>
                 <div className="perm-card-foot">
                   {st === "granted" ? (
                     <span className="perm-ok">
                       <Icon name="check" size={14} /> 已授权
                     </span>
-                  ) : canOpen ? (
-                    <button
-                      className="btn small primary with-icon"
-                      onClick={() => open(meta.key)}
-                      disabled={opening === meta.key}
-                    >
-                      <Icon name="arrowRight" size={14} />
-                      {opening === meta.key ? "正在打开…" : "去开启"}
-                    </button>
                   ) : (
-                    <button className="btn small" disabled>
-                      不可用
-                    </button>
+                    <>
+                      {canOpen ? (
+                        <button
+                          className="btn small primary with-icon"
+                          onClick={() => open(meta.key)}
+                          disabled={opening === meta.key}
+                        >
+                          <Icon name="arrowRight" size={14} />
+                          {opening === meta.key ? "正在打开…" : "去开启"}
+                        </button>
+                      ) : (
+                        <button className="btn small" disabled>
+                          不可用
+                        </button>
+                      )}
+                      <a
+                        className="perm-tutorial-link"
+                        href={permissionTutorialUrl(meta.key)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void openTutorial(meta.key);
+                        }}
+                      >
+                        教程
+                      </a>
+                    </>
                   )}
                 </div>
               </div>
@@ -149,9 +174,31 @@ export default function PermissionsScreen({ onBack, toast }: Props) {
           })}
         </div>
 
-        <p className="settings-note">
-          权限状态由 Android 系统实时读取，不会伪造；返回本页或点「刷新」可更新状态。
-        </p>
+        <div className="perm-section-title">后台录制</div>
+        <div className="setting-card">
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <b>开始录制后自动退到后台</b>
+              <small>录制成功后自动把 StepLens 移到后台</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoMoveToBack}
+              aria-label="开始录制后自动退到后台"
+              className={`setting-switch ${autoMoveToBack ? "on" : ""}`}
+              onClick={() => {
+                const next = !autoMoveToBack;
+                patchBackground({ autoMoveToBack: next });
+                toast(next ? "已开启：录制开始后自动退到后台" : "已关闭：录制开始后停留在编辑器");
+              }}
+            >
+              <span />
+            </button>
+          </div>
+        </div>
+
+        <p className="settings-note">返回本页或点击「刷新」可更新权限状态。</p>
       </div>
     </div>
   );

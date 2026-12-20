@@ -123,7 +123,12 @@ export default function App() {
       ) : route.name === "onboarding" ? (
         <OnboardingScreen onDone={finishOnboarding} toast={toast} />
       ) : route.name === "permissions" ? (
-        <PermissionsScreen onBack={() => setRoute({ name: "settings" })} toast={toast} />
+        <PermissionsScreen
+          settings={settings}
+          onSave={saveSettings}
+          onBack={() => setRoute({ name: "settings" })}
+          toast={toast}
+        />
       ) : route.name === "settings" ? (
         <SettingsScreen
           settings={settings}

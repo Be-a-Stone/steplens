@@ -83,6 +83,27 @@ public class PermissionPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openUrl(PluginCall call) {
+        final String url = call.getString("url", "");
+        if (url == null || !url.startsWith("https://lyq.homes/docs.html")) {
+            call.reject("不支持打开的链接");
+            return;
+        }
+        final Context ctx = getContext().getApplicationContext();
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("无法打开浏览器：" + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
     public void openSettings(PluginCall call) {
         final String key = call.getString("key", "");
         final Context ctx = getContext().getApplicationContext();

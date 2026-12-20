@@ -1843,8 +1843,28 @@ a:focus-visible {
 }
 .perm-card-foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12px;
   margin-top: 2px;
+}
+.perm-tutorial-link {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.perm-tutorial-link:active {
+  opacity: 0.7;
+}
+.perm-section-title {
+  margin: 4px 2px 0;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
 }
 .perm-ok {
   display: inline-flex;

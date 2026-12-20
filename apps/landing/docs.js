@@ -155,7 +155,7 @@
                 {
                   id: "install-android",
                   title: "Android Beta 版",
-                  html: `<p>Android 端（Android 7.0+）支持基于无障碍服务与 MediaProjection 的屏幕录制：在编辑器中点击「开始录制」并授权屏幕共享后，点击/长按其他应用中的控件即可自动记录步骤与截图，返回 StepLens 点击「结束录制」即可得到文档；同时支持文档浏览、编辑、快速发送与导出界面演示。</p><p>权限设置支持无障碍、Shizuku、Root、悬浮窗四项真实状态检测与首次启动引导。Shizuku 需先在设备上安装并启动服务，随后在 StepLens 中点击「去开启」发起授权请求，或在 Shizuku 应用的已授权应用列表中找到 StepLens。</p>`
+                  html: `<p>Android 端（Android 7.0+）支持基于无障碍服务与 MediaProjection 的屏幕录制：在编辑器中点击「开始录制」并授权屏幕共享后，点击/长按其他应用中的控件即可自动记录步骤与截图，返回 StepLens 点击「结束录制」即可得到文档；同时支持文档浏览、编辑、快速发送与导出界面演示。</p><p>权限设置仅包含无障碍服务（录制必需）与悬浮窗（可选）；当前版本不需要 Root 或 Shizuku 权限，详见 <a href="#android-permissions">Android 权限与后台录制</a>。</p>`
                 },
                 {
                   id: "data-location",
@@ -168,6 +168,41 @@
 </tbody>
 </table></div>
 <p>每个文档本身是一个独立文件夹（<code>document.json</code> + <code>shots/</code>），可放在任意位置并整目录迁移。</p>`
+                },
+              ],
+            },
+            {
+              id: "android-permissions",
+              title: "Android 权限与后台录制",
+              lead: "Android 端录制只需要无障碍服务与系统屏幕录制授权；Root 与 Shizuku 均不需要。",
+              tags: ["Android", "权限", "后台录制"],
+              sections: [
+                {
+                  id: "android-permission-accessibility",
+                  title: "无障碍服务（录制必需）",
+                  html: `<p>用于采集点击 / 长按步骤、控件文字与屏幕位置，并自动圈选控件。未开启「StepLens 操作采集」时无法开始录制。</p>
+<p>开启方式：设置 → 权限设置 → 无障碍服务 →「去开启」，在系统「无障碍」设置中找到「StepLens 操作采集」并打开开关。</p>`
+                },
+                {
+                  id: "android-permission-overlay",
+                  title: "悬浮窗（可选）",
+                  html: `<p>悬浮窗权限用于在其它应用上层显示控件，当前版本录制期间通过系统前台服务通知进行控制，不开启悬浮窗也能正常录制；该权限预留给后续悬浮控制条。</p>`
+                },
+                {
+                  id: "android-screen-capture",
+                  title: "屏幕录制授权与前台服务",
+                  html: `<p>每次点击「开始录制」后，系统会弹出屏幕共享授权对话框，可选择共享整个屏幕或单个应用。授权成功后录制由前台服务（MediaProjection 截屏）与无障碍服务共同维持，Android 10 及以上会在通知栏显示常驻的「StepLens 正在录制」通知，可点击通知返回 StepLens 或使用通知中的「结束录制」。</p>
+<div class="docs-note"><b>权限说明</b>当前版本不需要 Root 或 Shizuku 权限，不会调用 su 或 Shizuku 特权接口；未安装 Shizuku、未 Root 或未授权均不影响录制、编辑、导出与分享。</div>`
+                },
+                {
+                  id: "android-background",
+                  title: "后台录制",
+                  html: `<p>StepLens 退到后台或切换到其它应用后仍会继续录制。可在「设置 → 权限设置」中配置「开始录制后自动退到后台」（配置键 <code>background.autoMoveToBack</code>，默认开启）：</p>
+<ul>
+<li><strong>开启</strong>：录制授权成功后自动把 StepLens 移到后台，方便直接操作目标应用。</li>
+<li><strong>关闭</strong>：录制开始后停留在编辑器，需要手动切换到目标应用；录制仍由前台服务保持。</li>
+</ul>
+<p>锁屏、系统回收进程或部分厂商省电 / 后台限制可能中断录制；建议录制期间保持设备解锁，并允许 StepLens 后台运行。该设置保存在本机 localStorage，重启应用后保留。</p>`
                 },
               ],
             },
@@ -865,7 +900,7 @@
 <tbody>
 <tr><td>Windows 10 / 11 x64</td><td>NSIS installer / portable</td><td>Installer has the full feature set including AI auto-generate (preview) and screen-control tools; portable keeps manual recording only</td></tr>
 <tr><td>macOS 13+</td><td>Universal DMG (Apple Silicon / Intel)</td><td>Record → auto-highlight → edit → export; AI auto-generate not supported yet</td></tr>
-<tr><td>Android preview</td><td>APK</td><td>Browse and edit sample documents and try the export flow; recording and real file export coming later</td></tr>
+<tr><td>Android Beta</td><td>APK (Android 7.0+)</td><td>Accessibility screen recording with steps and screenshots, document browsing, editing and quick sharing; the export flow is a demo, real file export is coming soon</td></tr>
 </tbody>
 </table></div>`
                 },
@@ -910,7 +945,7 @@
                 {
                   id: "install-android",
                   title: "Android preview",
-                  html: `<p>The Android build is a preview: browse and edit sample documents and try the export flow, with real status checks and first-launch guidance for Accessibility, Shizuku, Root and Overlay permissions. Screen recording and real file export are coming later.</p>`
+                  html: `<p>Android (Android 7.0+) supports screen recording based on the accessibility service and MediaProjection: tap Start recording in the editor and grant screen sharing, then tap or long-press controls in other apps to record steps and screenshots automatically; return to StepLens and tap Stop recording to get a document. Browsing, editing, quick sharing and an export flow demo are also available.</p><p>Permission settings only include Accessibility (required) and Overlay (optional); Root and Shizuku are not required in the current version. See <a href="#android-permissions">Android permissions &amp; background recording</a>.</p>`
                 },
                 {
                   id: "data-location",
@@ -923,6 +958,41 @@
 </tbody>
 </table></div>
 <p>Each document is its own folder (<code>document.json</code> + <code>shots/</code>) that can live anywhere and be moved as a whole.</p>`
+                },
+              ],
+            },
+            {
+              id: "android-permissions",
+              title: "Android permissions & background recording",
+              lead: "Android recording only requires the accessibility service and screen capture consent; neither Root nor Shizuku is required.",
+              tags: ["Android", "Permissions", "Background recording"],
+              sections: [
+                {
+                  id: "android-permission-accessibility",
+                  title: "Accessibility service (required)",
+                  html: `<p>Used to capture taps / long-presses, control text and screen position, and to highlight controls automatically. Recording cannot start until “StepLens 操作采集” is enabled.</p>
+<p>How to enable: Settings → Permissions → Accessibility service → Open, then enable “StepLens 操作采集” in the system Accessibility settings.</p>`
+                },
+                {
+                  id: "android-permission-overlay",
+                  title: "Overlay (optional)",
+                  html: `<p>The overlay permission displays controls above other apps. The current version controls recording from the foreground service notification, so recording works without overlay; the permission is reserved for a future floating control bar.</p>`
+                },
+                {
+                  id: "android-screen-capture",
+                  title: "Screen capture consent & foreground service",
+                  html: `<p>Every time you tap Start recording, the system asks for screen sharing consent and lets you share the whole screen or a single app. Recording is maintained by a foreground service (MediaProjection capture) and the accessibility service. On Android 10 and later a persistent “StepLens 正在录制” notification is shown; tap it to return to StepLens or use End recording in the notification.</p>
+<div class="docs-note"><b>Permissions</b>The current version does not require Root or Shizuku and never calls su or Shizuku privileged APIs. Recording, editing, export and sharing work without installing Shizuku, rooting the device or granting those permissions.</div>`
+                },
+                {
+                  id: "android-background",
+                  title: "Background recording",
+                  html: `<p>Recording continues when StepLens is in the background or you switch to another app. Settings → Permissions includes “Move to background automatically after recording starts” (key <code>background.autoMoveToBack</code>, on by default):</p>
+<ul>
+<li><strong>On</strong>: after recording starts and screen capture is granted, StepLens moves to the background so you can operate the target app directly.</li>
+<li><strong>Off</strong>: StepLens stays in the editor after recording starts; switch to the target app manually. Recording is still maintained by the foreground service.</li>
+</ul>
+<p>Locking the screen, system process reclamation or OEM battery/background restrictions may interrupt recording; keep the device unlocked and allow StepLens to run in the background. The setting is stored in local storage and persists across restarts.</p>`
                 },
               ],
             },

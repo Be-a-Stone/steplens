@@ -18,7 +18,14 @@ type NativePlugin = {
     items: Record<PermissionKey, PermissionItem>;
   }>;
   openSettings(options: { key: string }): Promise<void>;
+  openUrl(options: { url: string }): Promise<void>;
 };
+
+export const PERMISSION_TUTORIAL_BASE = "https://lyq.homes/docs.html#android-permissions";
+
+export function permissionTutorialUrl(_key: PermissionKey): string {
+  return PERMISSION_TUTORIAL_BASE;
+}
 
 const PermissionBridge = registerPlugin<NativePlugin>("PermissionBridge");
 
@@ -105,6 +112,16 @@ export async function openPermissionSettings(key: PermissionKey): Promise<void> 
     throw new Error("Web 预览环境不支持跳转系统设置，请在 Android App 中操作");
   }
   await PermissionBridge.openSettings({ key });
+}
+
+/// 用系统浏览器打开官网产品文档中的 Android 权限与后台录制说明。
+export async function openPermissionTutorial(key: PermissionKey): Promise<void> {
+  const url = permissionTutorialUrl(key);
+  if (!isNative()) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  await PermissionBridge.openUrl({ url });
 }
 
 export const STATUS_LABEL: Record<PermissionState, string> = {
