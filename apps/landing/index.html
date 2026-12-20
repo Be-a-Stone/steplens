@@ -19,9 +19,9 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261220h" />
-    <script src="download-config.js?v=20261220h" defer></script>
-    <script src="main.js?v=20261220h" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261220j" />
+    <script src="download-config.js?v=20261220j" defer></script>
+    <script src="main.js?v=20261220j" defer></script>
   </head>
   <body>
     <div class="page">
@@ -273,13 +273,14 @@
                   <div class="mock-toolbar">
                     <div class="mock-heading"><span>步骤 1</span><em class="mock-step-title">点击「导出」</em></div>
                     <div class="mock-tools">
-                      <span class="on">
+                      <span class="on" role="button" tabindex="0" data-mock-tool="select" aria-label="选择工具">
                         <svg viewBox="0 0 24 24"><path d="M4 3.5 11.5 21l2.3-6.2L20 12.5z" /></svg>
                       </span>
-                      <span>框选</span>
-                      <span>打码</span>
-                      <span>文字</span>
-                      <span class="primary">导出</span>
+                      <span role="button" tabindex="0" data-mock-tool="box">框选</span>
+                      <span role="button" tabindex="0" data-mock-tool="redact">打码</span>
+                      <span role="button" tabindex="0" data-mock-tool="text">文字</span>
+                      <span class="primary" role="button" tabindex="0" data-mock-tool="export">导出</span>
+                      <span class="mock-export-status" hidden aria-live="polite">已导出</span>
                     </div>
                   </div>
                   <div class="mock-canvas">
@@ -348,50 +349,87 @@
                       <span class="android-demo-pill"><i></i>本地预览</span>
                     </div>
                     <div class="android-app-body">
-                      <div class="android-hero">
-                        <h3>录制你的操作，<br />自动成文</h3>
-                        <p>Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。</p>
+                      <div class="android-home-view" data-android-view="home">
+                        <div class="android-hero">
+                          <div data-android-copy="manual">
+                            <h3>录制你的操作，<br />自动成文</h3>
+                            <p>Android 端支持屏幕录制、浏览与编辑文档；桌面端录制后也可在手机上查看。</p>
+                          </div>
+                          <div data-android-copy="auto" hidden>
+                            <h3>描述需求，AI 自动生成教程</h3>
+                            <p>输入要生成的教程需求，由产品自动完成并成文（预览版）。</p>
+                          </div>
+                        </div>
+                        <div class="android-mode-tabs" role="tablist" aria-label="工作模式">
+                          <button type="button" class="android-mode-tab on" data-android-mode="manual" role="tab" aria-selected="true">
+                            <span class="android-tab-ico cursor" aria-hidden="true"></span>
+                            <span><b>手动录制</b><small>边操作边截图</small></span>
+                          </button>
+                          <button type="button" class="android-mode-tab" data-android-mode="auto" role="tab" aria-selected="false">
+                            <span class="android-tab-ico spark" aria-hidden="true"></span>
+                            <span><b>AI 自动生成</b><small>描述需求成文</small></span>
+                          </button>
+                        </div>
+                        <div class="android-composer">
+                          <div class="android-composer-input">
+                            <span class="android-input-echo" hidden></span>
+                            <span data-android-copy="manual">描述要录制的操作，或输入文档标题…</span>
+                            <span data-android-copy="auto" hidden>输入要生成的教程，例如：生成一个 Java 环境配置教程…</span>
+                          </div>
+                          <div class="android-composer-foot">
+                            <small>
+                              <span data-android-copy="manual">留空将使用默认标题</span>
+                              <span data-android-copy="auto" hidden>仅界面预览 · 不执行操控</span>
+                            </small>
+                            <span class="android-new-btn">
+                              <span data-android-copy="manual">+ 新建文档</span>
+                              <span data-android-copy="auto" hidden>✦ 生成教程</span>
+                            </span>
+                          </div>
+                          <div class="android-suggestions">
+                            <button type="button" data-android-suggestion data-android-copy="manual">如何导出月度报表</button>
+                            <button type="button" data-android-suggestion data-android-copy="manual">新建客户并填写资料</button>
+                            <button type="button" data-android-suggestion data-android-copy="manual">配置系统通知</button>
+                            <button type="button" data-android-suggestion data-android-copy="auto" hidden>生成一个 Java 环境配置教程</button>
+                          </div>
+                        </div>
+                        <div class="android-section-head">
+                          <b>最近文档</b>
+                          <span>1 个</span>
+                        </div>
+                        <div class="android-doc-card">
+                          <span class="android-doc-cover" aria-hidden="true"></span>
+                          <div class="android-doc-main">
+                            <span class="android-doc-index">01</span>
+                            <b>如何导出月度报表</b>
+                            <small>4 步 · Numbers · 刚刚</small>
+                          </div>
+                          <span class="android-doc-arrow" aria-hidden="true">→</span>
+                        </div>
                       </div>
-                      <div class="android-mode-tabs">
-                        <div class="android-mode-tab on">
-                          <span class="android-tab-ico cursor" aria-hidden="true"></span>
-                          <span><b>手动录制</b><small>边操作边截图</small></span>
+
+                      <div class="android-settings-view" data-android-view="settings" hidden>
+                        <div class="android-settings-head">
+                          <h3>设置</h3>
+                          <p>外观、悬浮窗、快捷键与权限</p>
                         </div>
-                        <div class="android-mode-tab">
-                          <span class="android-tab-ico spark" aria-hidden="true"></span>
-                          <span><b>AI 自动生成</b><small>描述需求成文</small></span>
+                        <div class="android-settings-list">
+                          <div class="android-setting-row"><b>外观 / 主题</b><small>跟随系统</small></div>
+                          <div class="android-setting-row"><b>悬浮窗</b><small>录制时显示悬浮球</small></div>
+                          <div class="android-setting-row"><b>全局快捷键</b><small>开始 / 结束录制</small></div>
+                          <div class="android-setting-row"><b>权限设置</b><small>无障碍 / Shizuku / 悬浮窗</small></div>
                         </div>
-                      </div>
-                      <div class="android-composer">
-                        <div class="android-composer-input">描述要录制的操作，或输入文档标题…</div>
-                        <div class="android-composer-foot">
-                          <small>留空将使用默认标题</small>
-                          <span class="android-new-btn">+ 新建文档</span>
-                        </div>
-                        <div class="android-suggestions">
-                          <span>如何导出月度报表</span>
-                          <span>新建客户并填写资料</span>
-                          <span>配置系统通知</span>
-                        </div>
-                      </div>
-                      <div class="android-section-head">
-                        <b>最近文档</b>
-                        <span>1 个</span>
-                      </div>
-                      <div class="android-doc-card">
-                        <span class="android-doc-cover" aria-hidden="true"></span>
-                        <div class="android-doc-main">
-                          <span class="android-doc-index">01</span>
-                          <b>如何导出月度报表</b>
-                          <small>4 步 · Numbers · 刚刚</small>
-                        </div>
-                        <span class="android-doc-arrow" aria-hidden="true">→</span>
                       </div>
                     </div>
-                    <div class="android-tabbar">
-                      <span class="on">文档</span>
-                      <span>设置</span>
-                      <span>权限</span>
+                    <div class="android-tabbar" role="tablist" aria-label="主导航">
+                      <button type="button" class="on" data-android-tab="home" role="tab" aria-selected="true">
+                        <span class="android-nav-ico doc" aria-hidden="true"></span>
+                        文档
+                      </button>
+                      <button type="button" data-android-tab="settings" role="tab" aria-selected="false">
+                        <span class="android-nav-ico settings" aria-hidden="true"></span>
+                        设置
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -399,7 +437,7 @@
                 <div class="android-notes">
                   <span class="android-notes-tag">Android 端</span>
                   <h3>移动端触控界面</h3>
-                  <p>单列布局与底部导航，支持无障碍屏幕录制、文档浏览与编辑。</p>
+                  <p>单列布局与底部导航，可在手动录制 / AI 自动生成预览间切换，并查看设置页与建议词。</p>
                   <div class="android-note-chips">
                     <span>无障碍录制</span>
                     <span>文档编辑</span>

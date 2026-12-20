@@ -384,6 +384,97 @@
     });
   });
 
+
+  /* ---------------- 桌面端 mock 工具栏交互 ---------------- */
+  const mockToolButtons = Array.from(document.querySelectorAll(".mock-tools > [data-mock-tool]"));
+  const mockExportStatus = document.querySelector(".mock-export-status");
+  let mockExportTimer = 0;
+
+  mockToolButtons.forEach((el) => {
+    const activate = () => {
+      const tool = el.getAttribute("data-mock-tool");
+      if (tool === "export") {
+        if (mockExportStatus) {
+          mockExportStatus.hidden = false;
+          mockExportStatus.textContent = currentLang === "en" ? "Exported" : "已导出";
+          window.clearTimeout(mockExportTimer);
+          mockExportTimer = window.setTimeout(() => {
+            mockExportStatus.hidden = true;
+          }, 1400);
+        }
+        return;
+      }
+      mockToolButtons.forEach((btn) => {
+        if (btn.getAttribute("data-mock-tool") === "export") return;
+        btn.classList.toggle("on", btn === el);
+      });
+    };
+    el.addEventListener("click", activate);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activate();
+      }
+    });
+  });
+
+  /* ---------------- Android 端 mock 交互 ---------------- */
+  const androidModeButtons = Array.from(document.querySelectorAll("[data-android-mode]"));
+  const androidTabButtons = Array.from(document.querySelectorAll("[data-android-tab]"));
+  const androidViews = Array.from(document.querySelectorAll("[data-android-view]"));
+  const androidCopyNodes = Array.from(document.querySelectorAll(".android-screen [data-android-copy]"));
+  const androidInputEcho = document.querySelector(".android-composer-input .android-input-echo");
+
+  function renderAndroidMode(mode) {
+    if (mode !== "manual" && mode !== "auto") return;
+    androidModeButtons.forEach((btn) => {
+      const active = btn.getAttribute("data-android-mode") === mode;
+      btn.classList.toggle("on", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    androidCopyNodes.forEach((node) => {
+      node.hidden = node.getAttribute("data-android-copy") !== mode;
+    });
+    const inputPlaceholders = document.querySelectorAll(".android-composer-input [data-android-copy]");
+    if (androidInputEcho) {
+      androidInputEcho.hidden = true;
+      androidInputEcho.textContent = "";
+    }
+    inputPlaceholders.forEach((node) => {
+      node.hidden = node.getAttribute("data-android-copy") !== mode;
+    });
+  }
+
+  function renderAndroidTab(tab) {
+    if (tab !== "home" && tab !== "settings") return;
+    androidTabButtons.forEach((btn) => {
+      const active = btn.getAttribute("data-android-tab") === tab;
+      btn.classList.toggle("on", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    androidViews.forEach((view) => {
+      view.hidden = view.getAttribute("data-android-view") !== tab;
+    });
+  }
+
+  androidModeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => renderAndroidMode(btn.getAttribute("data-android-mode") || "manual"));
+  });
+  androidTabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => renderAndroidTab(btn.getAttribute("data-android-tab") || "home"));
+  });
+  document.querySelectorAll("[data-android-suggestion]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.querySelector(".android-composer-input");
+      if (!input || !androidInputEcho) return;
+      androidInputEcho.textContent = (btn.textContent || "").trim();
+      androidInputEcho.hidden = false;
+      input.querySelectorAll("[data-android-copy]").forEach((node) => {
+        node.hidden = true;
+      });
+    });
+  });
+
   /* ---------------- 界面文案（中 / 英） ---------------- */
   const UI = {
     zh: {
@@ -749,6 +840,22 @@
     "导出包可解压查看，或把": "Unzip the package to view it, or copy",
     "放入桌面端继续编辑；步骤与截图不会上传。": "into the desktop app to keep editing; steps and screenshots are never uploaded.",
     "把真实操作变成清晰的分步文档。": "Turn real actions into clear step-by-step guides.",
+    "描述需求，AI 自动生成教程": "Describe the tutorial, let AI generate",
+    "输入要生成的教程需求，由产品自动完成并成文（预览版）。": "Enter your tutorial request and let StepLens complete it and write the guide (preview).",
+    "输入要生成的教程，例如：生成一个 Java 环境配置教程…": "Describe the tutorial to generate, e.g. Set up a Java development environment…",
+    "仅界面预览 · 不执行操控": "UI preview only · no automation",
+    "✦ 生成教程": "✦ Generate tutorial",
+    "生成一个 Java 环境配置教程": "Generate a Java environment setup tutorial",
+    "外观、悬浮窗、快捷键与权限": "Appearance, overlay, shortcuts and permissions",
+    "外观 / 主题": "Appearance / theme",
+    "跟随系统": "Follow system",
+    "录制时显示悬浮球": "Show floating ball while recording",
+    "全局快捷键": "Global shortcuts",
+    "开始 / 结束录制": "Start / stop recording",
+    "权限设置": "Permissions",
+    "无障碍 / Shizuku / 悬浮窗": "Accessibility / Shizuku / overlay",
+    "单列布局与底部导航，可在手动录制 / AI 自动生成预览间切换，并查看设置页与建议词。": "Single-column layout and bottom navigation; switch between manual recording and AI auto-generate preview, and open settings or tap suggestions.",
+    "已导出": "Exported",
   };
 
   // 收集文本节点，保留原始中文以便来回切换。
@@ -1136,6 +1243,8 @@
   /* ---------------- 初始化 ---------------- */
   applyDetectedPlatform();
   renderStageView("desktop");
+  renderAndroidMode("manual");
+  renderAndroidTab("home");
   applyText(currentLang);
   renderStep(1);
   applyTheme(currentTheme);

@@ -4020,3 +4020,285 @@ html[data-theme="dark"] .android-composer {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------------- 展示区真实 UI 增强：外置切换 + 交互状态 ---------------- */
+.stage {
+  max-width: 1240px;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+.stage > .stage-switch {
+  position: static;
+  left: auto;
+  top: auto;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+}
+.stage:hover > .stage-switch,
+.stage:focus-within > .stage-switch {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+}
+.stage-switch-btn {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.stage-switch-btn:hover {
+  transform: translateX(2px);
+}
+.stage-view {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+.stage-hint {
+  grid-column: 2;
+  grid-row: 2;
+}
+@media (hover: none) {
+  .stage > .stage-switch {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+@media (max-width: 1100px) {
+  .stage {
+    grid-template-columns: 92px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .stage-switch-btn {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage > .stage-switch {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    justify-content: center;
+    margin-bottom: 10px;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  .stage-switch-btn {
+    width: auto;
+    height: 30px;
+    padding: 0 10px;
+  }
+  .stage-view {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .stage-hint {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+
+/* 桌面端 mock 工具交互 */
+.mock-tools {
+  position: relative;
+}
+.mock-tools > [data-mock-tool] {
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+.mock-tools > [data-mock-tool]:hover,
+.mock-tools > [data-mock-tool]:focus-visible {
+  border-color: var(--brand, #1b7568);
+}
+.mock-export-status {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 4;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--brand, #1b7568);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(8, 40, 60, 0.2);
+}
+.mock-export-status[hidden] {
+  display: none;
+}
+
+/* Android 端 mock 交互视图 */
+.android-home-view,
+.android-settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.android-mode-tab {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+.android-mode-tab:hover {
+  border-color: var(--a-accent);
+}
+.android-mode-tab:active {
+  transform: translateY(1px);
+}
+.android-composer-input {
+  display: flex;
+  align-items: center;
+}
+.android-input-echo {
+  color: var(--a-ink);
+  font-weight: 500;
+}
+.android-suggestions button {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 3px 6px;
+  border: 1px solid var(--a-line);
+  border-radius: 999px;
+  background: var(--a-surface-2);
+  color: var(--a-sub);
+  font: inherit;
+  font-size: 7.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.android-suggestions button:hover {
+  border-color: var(--a-accent);
+  background: var(--a-accent-soft);
+  color: var(--a-accent);
+}
+.android-settings-head {
+  padding: 4px 2px 2px;
+}
+.android-settings-head h3 {
+  margin: 0;
+  color: var(--a-ink);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.android-settings-head p {
+  margin: 3px 0 0;
+  color: var(--a-faint);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.android-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 4px;
+}
+.android-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--a-line);
+  border-radius: 10px;
+  background: var(--a-surface);
+}
+.android-setting-row b {
+  color: var(--a-ink);
+  font-size: 9.5px;
+  font-weight: 650;
+}
+.android-setting-row small {
+  color: var(--a-faint);
+  font-size: 8px;
+  text-align: right;
+}
+.android-tabbar {
+  padding: 8px 12px 13px;
+  gap: 6px;
+}
+.android-tabbar button {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--a-faint);
+  font: inherit;
+  font-size: 8.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.android-tabbar button.on {
+  border-color: rgba(27, 117, 104, 0.28);
+  background: var(--a-accent-soft);
+  color: var(--a-accent);
+  font-weight: 700;
+}
+.android-nav-ico {
+  position: relative;
+  display: block;
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+.android-nav-ico.doc {
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.android-nav-ico.doc::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 4px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 3px 0 currentColor;
+}
+.android-nav-ico.settings {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.android-nav-ico.settings::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
