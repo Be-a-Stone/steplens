@@ -63,11 +63,12 @@ def _is_directed_group_event(event_type: str, d: dict[str, Any], bot_ids: set[st
     for m in d.get("mentions") or []:
         if not isinstance(m, dict):
             continue
-        if m.get("is_you") or m.get("bot") is True:
+        if m.get("is_you") or m.get("bot") is True or m.get("is_bot") is True:
             return True
-        mid = str(m.get("id") or m.get("member_openid") or "")
-        if mid and bot_ids and mid in bot_ids:
-            return True
+        for key in ("id", "member_openid", "user_openid", "openid"):
+            mid = str(m.get(key) or "")
+            if mid and bot_ids and mid in bot_ids:
+                return True
     # Content may carry an explicit <@!id> / <@id> mention when mentions metadata is absent.
     for token in bot_ids:
         if token and (f"<@{token}>" in raw or f"<@!{token}>" in raw):
