@@ -158,7 +158,7 @@ pub(crate) fn validate_target(
     } else if result.non_empty {
         result
             .warnings
-            .push("目标目录不是空文件夹，StepLens 将在其中创建 projects/、settings.json、plugins.json 与 webview/。".into());
+            .push("目标目录不是空文件夹，StepLens 将在其中创建 projects/、settings.json、plugins.json（Windows 同时创建 webview/）。".into());
     }
     if result.same_as_default {
         result.warnings.push("这是当前运行形态的默认数据目录。".into());
@@ -277,11 +277,15 @@ where
         }
     }
 
-    // 预处理 WebView 目录，确保重启后 WebView 数据落在新目录下。
-    let webview_dir = target.join("webview");
-    if let Err(e) = fs::create_dir_all(&webview_dir) {
-        rollback_copied(&target, &migrated);
-        return Err(format!("创建 WebView 数据目录失败：{e}"));
+    // 预处理 WebView 目录，确保重启后 WebView 数据落在新目录下（仅 Windows 使用该目录；
+    // macOS 的 WKWebView 数据由系统 WebKit 管理，不随数据目录迁移）。
+    #[cfg(target_os = "windows")]
+    {
+        let webview_dir = target.join("webview");
+        if let Err(e) = fs::create_dir_all(&webview_dir) {
+            rollback_copied(&target, &migrated);
+            return Err(format!("创建 WebView 数据目录失败：{e}"));
+        }
     }
 
     let pointer_result = if target_is_default {
@@ -420,7 +424,10 @@ mod tests {
             "{\"id\":\"doc-1\"}"
         );
         assert_eq!(fs::read(target.join("projects/doc-1/shots/s1.png")).unwrap(), b"png");
+        #[cfg(target_os = "windows")]
         assert!(target.join("webview").is_dir());
+        #[cfg(not(target_os = "windows"))]
+        assert!(!target.join("webview").exists());
         // 旧目录数据保留。
         assert!(current.join("projects/doc-1/document.json").exists());
         let _ = fs::remove_dir_all(&root);

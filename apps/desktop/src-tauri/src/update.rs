@@ -693,7 +693,7 @@ pub fn download_installer(
             "installing",
             downloaded,
             total,
-            Some("安装程序已启动，应用即将退出并自动完成更新…".into()),
+            Some("SHA256 校验通过，正在启动 DMG 更新，应用即将退出并自动完成更新…".into()),
         );
         let app2 = app.clone();
         std::thread::spawn(move || {

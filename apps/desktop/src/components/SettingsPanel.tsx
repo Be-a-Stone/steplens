@@ -526,7 +526,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
       `项目目录：${dataInfo.projectsDir}`,
       `设置文件：${dataInfo.settingsPath}`,
       `插件配置：${dataInfo.pluginsPath}`,
-      `WebView 数据：${dataInfo.webviewDataDir ?? "—"}`,
+      `WebView 数据：${dataInfo.webviewDataDir ?? (isMacPlatform() ? "由系统 WebKit 管理" : "—")}`,
     ].filter(Boolean);
     try {
       await api.copyText(lines.join("\n"));
@@ -887,7 +887,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             </div>
             <div className="version-row">
               <span>WebView 数据</span>
-              <code>{dataInfo?.webviewDataDir ?? "—"}</code>
+              <code>
+                {dataInfo?.webviewDataDir ??
+                  (isMacPlatform() ? "由系统 WebKit 管理（不随数据目录迁移）" : "—")}
+              </code>
             </div>
           </div>
           <div className="version-actions about-data-actions">
@@ -902,9 +905,17 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             </button>
           </div>
           <p className="settings-hint">
-            设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于
-            %APPDATA%\StepLens（macOS 为 ~/Library/Application Support/StepLens），便携版默认位于
-            exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。
+            {isMacPlatform() ? (
+              <>
+                设置、项目、截图与插件配置都会存放在该目录下；WebView 数据由系统 WebKit 管理，不随数据目录迁移。
+                安装版默认位于 ~/Library/Application Support/StepLens，可在下方选择新的目录并迁移现有数据。
+              </>
+            ) : (
+              <>
+                设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于
+                %APPDATA%\StepLens，便携版默认位于 exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。
+              </>
+            )}
           </p>
 
           {(dataChange || (dataInfo?.configuredDataDir && dataInfo.configuredDataDir !== dataInfo.dataDir)) && (
@@ -1000,8 +1011,9 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               同时把现有项目、设置、插件与工具数据迁移到新目录（推荐）
             </label>
             <p className="settings-hint storage-note">
-              迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。
-              WebView 缓存不迁移，将在新目录下重新生成。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。
+              {isMacPlatform()
+                ? "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 数据由系统 WebKit 管理，不随数据目录迁移。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"
+                : "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 缓存不迁移，将在新目录下重新生成。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"}
             </p>
             {storageError && <p className="env-error">操作失败：{storageError}</p>}
             <div className="version-actions storage-actions">
@@ -1535,7 +1547,9 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             {s.network.proxyMode === "none" &&
               "不使用代理，所有网络请求直接连接目标服务器。"}
             {s.network.proxyMode === "system" &&
-              "读取并使用系统代理设置（Windows 系统代理 / 自动配置脚本）；解析失败时请求会返回明确错误。"}
+              (isMacPlatform()
+                ? "读取环境变量代理设置（HTTPS_PROXY / HTTP_PROXY / ALL_PROXY）；未设置时直连。"
+                : "读取并使用系统代理设置（Windows 系统代理 / 自动配置脚本）；解析失败时请求会返回明确错误。")}
             {s.network.proxyMode === "manual" &&
               "手动指定 HTTP 代理地址与端口（可填写用户名/密码进行 Basic 认证）；HTTP 代理同时支持通过 CONNECT 访问 HTTPS 目标。"}
             {s.network.proxyMode === "pac" &&
@@ -1626,13 +1640,20 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             </div>
             <div className="version-row">
               <span>WebView 数据</span>
-              <code>{dataInfo ? (dataInfo.webviewDataDir ?? "系统默认") : "读取中…"}</code>
+              <code>
+                {dataInfo
+                  ? (dataInfo.webviewDataDir ??
+                    (isMacPlatform() ? "由系统 WebKit 管理" : "系统默认"))
+                  : "读取中…"}
+              </code>
             </div>
             {dataInfo && (
               <p className="settings-hint about-data-hint">
                 {dataInfo.edition === "portable"
                   ? "便携版默认数据位于 exe 同级 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；可在「设置 → 数据与存储」中更改数据目录并迁移数据。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
-                  : "安装版默认数据位于 %APPDATA%\\StepLens（macOS 为 ~/Library/Application Support/StepLens），保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"}
+                  : isMacPlatform()
+                    ? "安装版默认数据位于 ~/Library/Application Support/StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据。WebView 数据由系统 WebKit 管理，不随数据目录迁移。"
+                    : "安装版默认数据位于 %APPDATA%\\StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"}
               </p>
             )}
           </div>

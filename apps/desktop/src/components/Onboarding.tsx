@@ -5,7 +5,7 @@ import {
   type PermissionReport,
   type Settings,
 } from "../api";
-import HotkeyRecorder, { findHotkeyConflict, modifierHintText } from "./HotkeyRecorder";
+import HotkeyRecorder, { findHotkeyConflict, isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
 import { AI_AUTOMATION_ENABLED } from "../edition";
@@ -287,7 +287,11 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
                 <li>编辑与导出：调整标题、说明、打码与文字标注，导出 HTML / Markdown / Word / PDF。</li>
                 <li>内置插件：CSDN、微信公众号、知乎、掘金、PDF 与演示大纲，安装版与便携版通用。</li>
                 {AI_AUTOMATION_ENABLED ? (
-                  <li>安装版完整功能：额外提供 AI 自动生成、屏幕操控环境检测与 MCP 服务。</li>
+                  isMacPlatform() ? (
+                    <li>macOS 安装版：手动录制、自动圈选、编辑导出、内置插件与 AI 文案；AI 自动生成与屏幕操控暂不支持 macOS。</li>
+                  ) : (
+                    <li>安装版完整功能：额外提供 AI 自动生成、屏幕操控环境检测与 MCP 服务。</li>
+                  )
                 ) : (
                   <li>便携版保留手动录制、编辑导出、内置插件与可选 AI 文案；不包含 AI 自动生成 / 屏幕操控 / MCP。</li>
                 )}
@@ -406,15 +410,23 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
                 </div>
                 <div className="wide">
                   <span>WebView 数据目录</span>
-                  <code>{dataInfo?.webviewDataDir ?? "—"}</code>
+                  <code>
+                    {dataInfo?.webviewDataDir ?? (isMacPlatform() ? "由系统 WebKit 管理" : "—")}
+                  </code>
                 </div>
               </div>
               <ul className="onboarding-list">
-                <li>项目文档、截图、settings.json、plugins.json 与 WebView 数据均存放在数据目录中。</li>
+                <li>
+                  {isMacPlatform()
+                    ? "项目文档、截图、settings.json 与 plugins.json 存放在数据目录中；WebView 数据由系统 WebKit 管理，不随数据目录迁移。"
+                    : "项目文档、截图、settings.json、plugins.json 与 WebView 数据均存放在数据目录中。"}
+                </li>
                 <li>
                   {dataInfo?.edition === "portable"
                     ? "便携版默认保存在 exe 同级的 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），与安装版隔离。"
-                    : "安装版默认保存在 %APPDATA%\\StepLens（macOS 为 ~/Library/Application Support/StepLens），与便携版隔离。"}
+                    : isMacPlatform()
+                      ? "安装版默认保存在 ~/Library/Application Support/StepLens。"
+                      : "安装版默认保存在 %APPDATA%\\StepLens，与便携版隔离。"}
                 </li>
                 <li>之后可在「设置 → 数据与存储」中更改数据目录，并选择是否迁移现有数据；旧目录数据会保留。</li>
               </ul>
@@ -465,7 +477,11 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
               </div>
               <ul className="onboarding-list">
                 {AI_AUTOMATION_ENABLED ? (
-                  <li>安装版还包含 AI 自动生成、屏幕操控与 MCP 服务，可在「设置」中按需配置。</li>
+                  isMacPlatform() ? (
+                    <li>macOS 暂不支持 AI 自动生成、屏幕操控与 MCP；手动录制、编辑导出、内置插件与 AI 文案可正常使用。</li>
+                  ) : (
+                    <li>安装版还包含 AI 自动生成、屏幕操控与 MCP 服务，可在「设置」中按需配置。</li>
+                  )
                 ) : (
                   <li>便携版不包含 AI 自动生成、屏幕操控与 MCP；仅保留可选 AI 文案。</li>
                 )}

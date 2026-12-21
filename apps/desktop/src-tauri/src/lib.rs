@@ -261,9 +261,17 @@ fn data_root() -> PathBuf {
     active_data_base().join("projects")
 }
 
-/// WebView 数据目录：安装版与便携版均跟随当前数据根目录，彼此隔离。
+/// WebView 数据目录：Windows 安装版与便携版均跟随当前数据根目录，彼此隔离；
+/// macOS 的 WKWebView 不使用该路径（数据由系统 WebKit 管理），返回 None。
 pub(crate) fn webview_data_dir() -> Option<PathBuf> {
-    Some(active_data_base().join("webview"))
+    #[cfg(target_os = "windows")]
+    {
+        Some(active_data_base().join("webview"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
 }
 
 pub(crate) fn build_variant() -> &'static str {
@@ -692,9 +700,16 @@ mod tests {
         let root = super::data_root();
         assert_eq!(root.parent(), Some(base.as_path()));
         assert_eq!(root.file_name().and_then(|s| s.to_str()), Some("projects"));
-        let webview = super::webview_data_dir().expect("WebView 数据目录应跟随数据根目录");
-        assert_eq!(webview.parent(), Some(base.as_path()));
-        assert_eq!(webview.file_name().and_then(|s| s.to_str()), Some("webview"));
+        #[cfg(target_os = "windows")]
+        {
+            let webview = super::webview_data_dir().expect("WebView 数据目录应跟随数据根目录");
+            assert_eq!(webview.parent(), Some(base.as_path()));
+            assert_eq!(webview.file_name().and_then(|s| s.to_str()), Some("webview"));
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            assert!(super::webview_data_dir().is_none());
+        }
     }
 
     #[test]
