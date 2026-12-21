@@ -49,8 +49,10 @@ fi
 # 1) 优先 gh
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   APK="$OUT_DIR/StepLens_${VERSION}_android.apk"
+  DMG="$OUT_DIR/StepLens_${VERSION}_universal.dmg"
   ASSETS=("$SETUP")
   if [ -f "$PORTABLE" ]; then ASSETS+=("$PORTABLE"); else echo "[release] 未找到便携版，跳过：$PORTABLE" >&2; fi
+  [ -f "$DMG" ] && ASSETS+=("$DMG")
   [ -f "$APK" ] && ASSETS+=("$APK")
   if [ -f "$MANIFEST" ]; then ASSETS+=("$MANIFEST"); else echo "[release] 未找到 SHA256SUMS.txt，跳过：$MANIFEST" >&2; fi
   if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then

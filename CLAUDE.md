@@ -76,17 +76,26 @@
 - 便携版归档后执行自检：确认不含 AI 自动操控 / 屏幕操控 / MCP 命令，且包含插件与诊断命令。
 - 其他环境变量：`STEPLENS_RESULT_DIR`、`STEPLENS_REPO`、`STEPLENS_RELEASE_TARGET`。
 
+### `npm run package:mac`（`scripts/macos/package.sh`）做什么
+
+- 使用 `scripts/build-signed.sh --target universal-apple-darwin --bundles dmg` 构建完整功能 macOS 通用二进制（`.app` 内含 arm64 + x86_64 捕获助手 `steplens-helper`）。
+- 校验 `Info.plist` 版本与当前版本一致、主程序与捕获助手为通用二进制、`codesign --deep --strict` 校验通过。
+- 归档 `StepLens_<版本>_universal.dmg` 到 `~/Desktop/result/<版本>/`，并在该目录生成/更新 `SHA256SUMS.txt`（保留归档目录中其它平台既有条目，按文件名去重）。
+- `scripts/windows/publish-release.sh` / `publish-release.mjs` 在归档目录存在 `StepLens_<版本>_universal.dmg` 时会一并上传；Release 说明（`release-notes.mjs`）包含 macOS DMG 行与安装说明。
+- macOS 的 WebView 数据由系统 WebKit 管理（`webview_data_dir()` 在非 Windows 返回 `None`），自定义数据目录只迁移 `projects/settings.json/plugins.json/tools/tools.json`。
+
 ### GitHub Release 说明统一结构
 
 - 由 `scripts/windows/release-notes.mjs`（`buildReleaseNotes(version, repo)`）自动生成，`publish-release.sh`（gh 与 REST 路径）与 `publish-release.mjs` 均调用：
   1. 标题：`## StepLens v<版本>（测试版 / 预览版 / Beta 版 / 正式版）`
   2. 版本概述段落（阶段说明 + 指向 What's new）
-  3. `### Download` 表格：逐行列出 Windows 安装包 `StepLens_<版本>_x64-setup.exe`、便携版 `StepLens_<版本>_x64-portable.exe`、Android `StepLens_<版本>_android.apk` 及 `SHA256SUMS.txt` 的 Release 资产下载链接、格式/适用平台与安装方式
-  4. `**安装说明**` 列表（含 Windows SmartScreen 未签名提示、Android 未知来源安装、macOS 当前需源码构建）
+  3. `### Download` 表格：逐行列出 Windows 安装包 `StepLens_<版本>_x64-setup.exe`、便携版 `StepLens_<版本>_x64-portable.exe`、macOS 通用 `StepLens_<版本>_universal.dmg`、Android `StepLens_<版本>_android.apk` 及 `SHA256SUMS.txt` 的 Release 资产下载链接、格式/适用平台与安装方式
+  4. `**安装说明**` 列表（含 Windows SmartScreen 未签名提示、macOS 未公证首次打开提示、Android 未知来源安装）
   5. `## What's new`：自动从 `CHANGELOG.md` 对应版本条目完整提取
 - 发布通道：优先 `gh` CLI；不可用时回退 GitHub REST API（`publish-release.mjs`，凭据取自本机 `git credential fill` 的 GitHub token）。两条路径在 Release 已存在时都会更新说明并覆盖上传资产（REST 用 `PATCH /repos/<repo>/releases/<id>`）。
 - tag 为 `v<版本>`，默认 target 为触发时 `HEAD` 提交。
-- `Be-a-Stone/steplens` 是私有仓库，GitHub 连接器可能无权访问；核验 Release 可用本机 git 凭据调 REST API 或 `gh`。
+- `Be-a-Stone/steplens` 是公开仓库；核验 Release 可用 `gh` 或 REST API。
+- 发布 macOS DMG 后需把其 SHA256 追加到 Release 的 `SHA256SUMS.txt`（安装版应用内更新会下载并校验该文件）。
 
 ## 落地页部署到阿里云
 

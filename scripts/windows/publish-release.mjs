@@ -144,6 +144,10 @@ async function upload(uploadUrl, file, name) {
   if (fs.existsSync(apk)) {
     uploads.push([apk, path.basename(apk)]);
   }
+  const dmg = path.join(outDir, `StepLens_${version}_universal.dmg`);
+  if (fs.existsSync(dmg)) {
+    uploads.push([dmg, path.basename(dmg)]);
+  }
   await removeExistingAssets(
     release.releaseId,
     uploads.map(([, name]) => name),

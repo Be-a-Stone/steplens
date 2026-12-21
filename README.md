@@ -131,6 +131,12 @@ Windows 打包（NSIS 安装包 + 归档 + 发布 Release）：
 cd apps/desktop && npm run package:win
 ```
 
+macOS 打包（Universal DMG + 归档 + 校验清单）：
+
+```bash
+cd apps/desktop && npm run package:mac
+```
+
 数据位置：macOS 为 `~/Library/Application Support/StepLens/`，Windows 为 `%APPDATA%\StepLens\`。
 
 ### 全局快捷键（设置 → 全局快捷键）
