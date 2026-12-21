@@ -212,6 +212,8 @@ async def gateway_session(
                         status["ready"] = True
                         status.setdefault("gateways", {}).setdefault(tag, {})["ready"] = True
                         user = (msg.get("d") or {}).get("user") or {}
+                        if user.get("id"):
+                            status["botUserId"] = user.get("id")
                         log.info("[%s] gateway READY, session established (bot=%s)", tag, user.get("username", "?"))
                     else:
                         if t not in ("READY",):

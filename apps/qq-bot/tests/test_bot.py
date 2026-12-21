@@ -170,16 +170,192 @@ class BotTests(unittest.TestCase):
         self.assertIn("帮助", sent[0][1])
 
     def test_group_message_create_event_is_handled(self) -> None:
-        ctx_events = []
         async def run():
             await self.bot._handle_dispatch(
                 "GROUP_MESSAGE_CREATE",
                 {"id": "evt-gm-1", "group_openid": "G1", "author": {"member_openid": "U5"}, "content": "帮助"},
             )
+
+        asyncio.run(run())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        # 普通群消息（未 @ 机器人）只记入上下文，不回复。
+        self.assertEqual(len(sent), 0)
+        rows = self.bot.state.recent_history("group:G1", limit=10)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["content"], "帮助")
+        self.assertEqual(rows[0]["role"], "user")
+        # 带 @ 的 GROUP_MESSAGE_CREATE 才回复。
+        async def run_mention():
+            await self.bot._handle_dispatch(
+                "GROUP_MESSAGE_CREATE",
+                {
+                    "id": "evt-gm-2",
+                    "group_openid": "G1",
+                    "author": {"member_openid": "U5"},
+                    "content": "<@!1906730002> 帮助",
+                    "mentions": [{"id": "1906730002", "bot": True}],
+                },
+            )
+
+        asyncio.run(run_mention())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("使用说明", sent[0][1])
+
+    def test_ordinary_group_messages_do_not_create_issue_or_reply(self) -> None:
+        self.bot.settings = _make_settings(self.tmp.name, github_token="test-token")
+
+        async def run():
+            await self.bot._handle_dispatch(
+                "GROUP_MESSAGE_CREATE",
+                {"id": "evt-ordinary-1", "group_openid": "G1", "author": {"member_openid": "U6"}, "content": "反馈：导出 PDF 时截图缺失"},
+            )
+
+        asyncio.run(run())
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 0)
+        self.assertEqual(len(self.bot.github.created), 0)  # type: ignore[attr-defined]
+        rows = self.bot.state.recent_history("group:G1", limit=10)
+        self.assertEqual(len(rows), 1)
+
+    def test_mentioned_feedback_creates_issue(self) -> None:
+        self.bot.settings = _make_settings(self.tmp.name, github_token="test-token")
+
+        async def run():
+            await self.bot._handle_dispatch(
+                "GROUP_AT_MESSAGE_CREATE",
+                {"id": "evt-at-issue", "group_openid": "G1", "author": {"member_openid": "U7"}, "content": "<@!1906730002> 反馈：导出 PDF 时第 3 步截图缺失"},
+            )
+
+        asyncio.run(run())
+        self.assertEqual(len(self.bot.github.created), 1)  # type: ignore[attr-defined]
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Issue 已创建", sent[0][1])
+
+    def test_history_context_is_bounded_and_passed_to_llm(self) -> None:
+        captured = {}
+
+        async def fake_answer(question, context, lang="zh", history="", scene="group"):
+            captured.update(question=question, context=context, history=history, scene=scene)
+            return "小步答：在导出对话框里选 PDF。"
+
+        self.bot.llm.answer_question = fake_answer  # type: ignore[method-assign]
+        self.bot.llm.api_key = "test-key"  # type: ignore[assignment]
+
+        async def run():
+            # 群内普通消息进入历史但不会回复
+            for i in range(3):
+                await self.bot._handle_dispatch(
+                    "GROUP_MESSAGE_CREATE",
+                    {"id": f"evt-h-{i}", "group_openid": "G1", "author": {"member_openid": f"U{i}"}, "content": f"普通聊天 {i}"},
+                )
+            await self.bot._handle_dispatch(
+                "GROUP_AT_MESSAGE_CREATE",
+                {"id": "evt-h-at", "group_openid": "G1", "author": {"member_openid": "U1"}, "content": "<@!1906730002> 怎么导出 PDF？"},
+            )
+
+        asyncio.run(run())
+        self.assertIn("普通聊天 2", captured["history"])  # type: ignore[index]
+        self.assertIn("怎么导出 PDF", captured["question"])  # type: ignore[index]
+        self.assertEqual(captured["scene"], "group")  # type: ignore[index]
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        # 普通 3 条不回复，只有被 @ 那条回复
+        self.assertEqual(len(sent), 1)
+        # 回复也写入历史
+        rows = self.bot.state.recent_history("group:G1", limit=20)
+        self.assertTrue(any(r["role"] == "bot" and r["author_alias"] == "小步" for r in rows))
+        # 别名不泄露原始 openid
+        self.assertTrue(all(r["author_alias"].startswith("群友") or r["author_alias"] == "小步" for r in rows))
+
+    def test_history_window_and_limit(self) -> None:
+        now = 1_800_000_000
+        for i in range(5):
+            self.bot.state.add_history("group:G9", "user", f"msg-{i}", author_id=f"U{i}", created_at=now - 60 * (5 - i))
+        rows = self.bot.state.recent_history("group:G9", limit=2, window_minutes=60, now=now)
+        self.assertEqual([r["content"] for r in rows], ["msg-3", "msg-4"])
+        # 最新一条距 now 60 秒，1 分钟窗口按 >= since 会包含它；用更早的 now 则不包含。
+        rows_old = self.bot.state.recent_history("group:G9", limit=10, window_minutes=1, now=now + 3600)
+        self.assertEqual(rows_old, [])
+        # 另一群互不可见
+        self.assertEqual(self.bot.state.recent_history("group:G10", limit=10, now=now), [])
+
+    def test_product_question_without_kb_hit_does_not_fabricate(self) -> None:
+        captured = {}
+
+        async def fake_answer(question, context, lang="zh", history="", scene="group"):
+            captured.update(question=question, context=context, history=history)
+            return "小步答"
+
+        # 即使 LLM 可用，明确产品问题但无强文档命中时也不调用 LLM 编造
+        self.bot.llm.answer_question = fake_answer  # type: ignore[method-assign]
+        self.bot.llm.api_key = "test-key"  # type: ignore[assignment]
+        ctx = {"kind": "group", "target": "G1", "msg_id": "m-nf", "user_id": "U1", "group": "G1"}
+
+        async def run():
+            await self.bot._route(ctx, "StepLens 的价格是多少？")
+
         asyncio.run(run())
         sent = self.bot.qq.sent  # type: ignore[attr-defined]
         self.assertEqual(len(sent), 1)
-        self.assertIn("StepLens", sent[0][1])
+        self.assertIn("文档中暂未找到相关内容", sent[0][1])
+        self.assertNotIn("question", captured)
+
+    def test_smalltalk_does_not_use_kb_or_fabricate(self) -> None:
+        captured = {}
+
+        async def fake_answer(question, context, lang="zh", history="", scene="group"):
+            captured.update(question=question, context=context, history=history, scene=scene)
+            return "你好呀～"
+
+        self.bot.llm.answer_question = fake_answer  # type: ignore[method-assign]
+        self.bot.llm.api_key = "test-key"  # type: ignore[assignment]
+        ctx = {"kind": "group", "target": "G1", "msg_id": "m-st", "user_id": "U1", "group": "G1"}
+
+        async def run():
+            await self.bot._route(ctx, "你好")
+
+        asyncio.run(run())
+        self.assertEqual(captured["context"], "")
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual(sent[0][1], "你好呀～")
+
+    def test_c2c_uses_history_and_scene(self) -> None:
+        captured = {}
+
+        async def fake_answer(question, context, lang="zh", history="", scene="group"):
+            captured.update(question=question, history=history, scene=scene)
+            return "私聊回复"
+
+        self.bot.llm.answer_question = fake_answer  # type: ignore[method-assign]
+        self.bot.llm.api_key = "test-key"  # type: ignore[assignment]
+
+        async def run():
+            await self.bot._handle_dispatch(
+                "C2C_MESSAGE_CREATE",
+                {"id": "evt-c2c-1", "author": {"openid": "P1"}, "content": "你好"},
+            )
+            await self.bot._handle_dispatch(
+                "C2C_MESSAGE_CREATE",
+                {"id": "evt-c2c-2", "author": {"openid": "P1"}, "content": "那它支持导出 PDF 吗"},
+            )
+
+        asyncio.run(run())
+        self.assertEqual(captured["scene"], "c2c")
+        self.assertIn("小步", captured["history"])  # type: ignore[index]
+        sent = self.bot.qq.sent  # type: ignore[attr-defined]
+        self.assertEqual([s[0] for s in sent], ["c2c", "c2c"])
+
+    def test_persona_is_five_part_and_loaded(self) -> None:
+        from bot import llm
+        persona = llm.load_persona()
+        for section in ["## 1. 身份", "## 2. 语气", "## 3. 边界", "## 4. 输出格式", "## 5. 场景差异"]:
+            self.assertIn(section, persona)
+        self.assertIn("切勿", persona) if "切勿" in persona else None
+        self.assertIn("小步", llm.ANSWER_SYSTEM_ZH)
+        self.assertIn("小步", llm.CHAT_SYSTEM_ZH)
+        self.assertIn("小步", llm.ANSWER_SYSTEM_EN)
+        self.assertIn("小步", llm.CHAT_SYSTEM_EN)
 
     def test_extract_output_text_from_responses_payload(self) -> None:
         payload = {

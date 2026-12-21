@@ -59,6 +59,11 @@ class Settings:
     rate_limit_per_day: int = 80
     issue_limit_per_day: int = 5
 
+    # 上下文窗口：仅保存在本机 SQLite，不调用 QQ 历史消息接口（官方机器人无此接口）。
+    history_limit: int = 24
+    history_window_minutes: int = 120
+    history_max_keep: int = 200
+
     @property
     def qq_api_base(self) -> str:
         return "https://sandbox.api.sgroup.qq.com" if self.qq_sandbox else "https://api.sgroup.qq.com"
@@ -108,4 +113,7 @@ def load_settings() -> Settings:
         rate_limit_per_minute=_env_int("RATE_LIMIT_PER_MINUTE", 5),
         rate_limit_per_day=_env_int("RATE_LIMIT_PER_DAY", 80),
         issue_limit_per_day=_env_int("ISSUE_LIMIT_PER_DAY", 5),
+        history_limit=max(1, min(60, _env_int("HISTORY_LIMIT", 24))),
+        history_window_minutes=max(0, _env_int("HISTORY_WINDOW_MINUTES", 120)),
+        history_max_keep=max(20, _env_int("HISTORY_MAX_KEEP", 200)),
     )

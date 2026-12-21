@@ -1,4 +1,4 @@
-"""Small SQLite-backed state store: message dedup, rate limits, pending issue confirmations."""
+"""Small SQLite-backed state store: message dedup, rate limits, pending issue confirmations, bounded chat history."""
 from __future__ import annotations
 
 import os
@@ -43,7 +43,32 @@ class StateStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS chat_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    scope TEXT NOT NULL,
+                    msg_id TEXT,
+                    author_id TEXT,
+                    author_alias TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS chat_members (
+                    scope TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    alias TEXT NOT NULL,
+                    PRIMARY KEY (scope, user_id)
+                )
+                """
+            )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_rate_user_time ON rate_events(user_id, kind, created_at)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_history_scope_time ON chat_history(scope, created_at)")
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -83,6 +108,110 @@ class StateStore:
                 return False
             conn.execute("INSERT INTO rate_events(user_id, kind, created_at) VALUES(?,?,?)", (user_id, kind, now))
             return True
+
+    # ---------------- bounded chat history (context window) ----------------
+    def alias_for(self, scope: str, user_id: str, bot_id: str = "") -> str:
+        """Stable per-scope display alias used in LLM context (never exposes openid)."""
+        uid = (user_id or "").strip()
+        if not uid:
+            return "群友"
+        if bot_id and uid == bot_id:
+            return "小步"
+        if scope.startswith("c2c:"):
+            return "对方"
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT alias FROM chat_members WHERE scope=? AND user_id=?", (scope, uid)
+            ).fetchone()
+            if row:
+                return row[0]
+            count = conn.execute("SELECT COUNT(*) FROM chat_members WHERE scope=?", (scope,)).fetchone()[0]
+            alias = f"群友{int(count) + 1}"
+            conn.execute(
+                "INSERT OR REPLACE INTO chat_members(scope, user_id, alias) VALUES(?,?,?)",
+                (scope, uid, alias),
+            )
+            return alias
+
+    def add_history(
+        self,
+        scope: str,
+        role: str,
+        content: str,
+        author_id: str = "",
+        author_alias: str = "",
+        msg_id: str = "",
+        created_at: int | None = None,
+        max_keep_per_scope: int = 200,
+    ) -> None:
+        """Append one message to the local rolling history and enforce a per-scope cap."""
+        text = (content or "").strip()
+        if not scope or not text:
+            return
+        if len(text) > 1200:
+            text = text[:1200] + "…"
+        now = int(time.time()) if created_at is None else int(created_at)
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO chat_history(scope, msg_id, author_id, author_alias, role, content, created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (scope, msg_id or "", author_id or "", author_alias or ("小步" if role == "bot" else "群友"), role, text, now),
+            )
+            # Drop rows outside the retention window and keep only the newest N per scope.
+            conn.execute(
+                "DELETE FROM chat_history WHERE scope=? AND id NOT IN ("
+                "SELECT id FROM chat_history WHERE scope=? ORDER BY id DESC LIMIT ?)",
+                (scope, scope, max_keep_per_scope),
+            )
+            if now % 25 == 0:
+                conn.execute("DELETE FROM chat_history WHERE created_at < ?", (now - 7 * 86400,))
+
+    def recent_history(
+        self,
+        scope: str,
+        limit: int = 20,
+        window_minutes: int = 60,
+        now: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Recent messages in a scope within [now - window, now], oldest first, bounded by limit."""
+        if not scope:
+            return []
+        limit = max(1, int(limit))
+        current = int(time.time()) if now is None else int(now)
+        with self._conn() as conn:
+            if window_minutes and int(window_minutes) > 0:
+                since = current - int(window_minutes) * 60
+                rows = conn.execute(
+                    "SELECT id, msg_id, author_id, author_alias, role, content, created_at "
+                    "FROM chat_history WHERE scope=? AND created_at >= ? ORDER BY id DESC LIMIT ?",
+                    (scope, since, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, msg_id, author_id, author_alias, role, content, created_at "
+                    "FROM chat_history WHERE scope=? ORDER BY id DESC LIMIT ?",
+                    (scope, limit),
+                ).fetchall()
+        items = [
+            {
+                "id": r[0],
+                "msg_id": r[1],
+                "author_id": r[2],
+                "author_alias": r[3],
+                "role": r[4],
+                "content": r[5],
+                "created_at": r[6],
+            }
+            for r in rows
+        ]
+        items.reverse()
+        return items
+
+    def history_stats(self) -> dict[str, int]:
+        with self._conn() as conn:
+            total = conn.execute("SELECT COUNT(*) FROM chat_history").fetchone()[0]
+            scopes = conn.execute("SELECT COUNT(DISTINCT scope) FROM chat_history").fetchone()[0]
+        return {"messages": int(total), "scopes": int(scopes)}
 
     def set_pending_issue(self, user_id: str, title: str, body: str, labels: list[str]) -> None:
         import json

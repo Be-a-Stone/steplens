@@ -45,6 +45,34 @@ ISSUE_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 ISSUE_KEYWORD_RE = re.compile(r"(反馈问题|问题反馈|提个?\s*(?:bug|issue)|提交\s*(?:issue|反馈)|创建\s*issue|我要反馈|file (?:an? )?issue|report (?:a )?bug)", re.IGNORECASE)
+PRODUCT_KEYWORD_RE = re.compile(
+    r"(stepslens|导出|导入|录制|圈选|截图|点击|快捷键|热键|标注|打码|马赛克|水印|主题|深色|浅色|"
+    r"插件|csdn|公众号|知乎|掘金|ai\s*文案|自动生成|电脑操控|屏幕操控|mcp|浏览器扩展|扩展|skill|教程|文档|"
+    r"安装|更新|版本|升级|下载|macos|mac\b|windows|win\b|android|安卓|apk|dmg|数据目录|存储|备份|迁移|"
+    r"pdf|word|docx|markdown|html|分享|设置|悬浮球|悬浮窗|首选项|试用|价格|收费|付费|免费|授权|开源|star|"
+    r"怎么用|如何使用|在哪|在哪里|支持吗|不支持|报错|失败|bug|issue)",
+    re.IGNORECASE,
+)
+KB_MIN_SCORE = 5.5
+
+
+def _is_directed_group_event(event_type: str, d: dict[str, Any], bot_ids: set[str], raw: str) -> bool:
+    """Whether a group message is addressed to the bot (@bot or GROUP_AT_MESSAGE_CREATE)."""
+    if event_type == "GROUP_AT_MESSAGE_CREATE":
+        return True
+    for m in d.get("mentions") or []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("is_you") or m.get("bot") is True:
+            return True
+        mid = str(m.get("id") or m.get("member_openid") or "")
+        if mid and bot_ids and mid in bot_ids:
+            return True
+    # Content may carry an explicit <@!id> / <@id> mention when mentions metadata is absent.
+    for token in bot_ids:
+        if token and (f"<@{token}>" in raw or f"<@!{token}>" in raw):
+            return True
+    return False
 
 
 class Bot:
@@ -117,18 +145,81 @@ class Bot:
                 await client.send_group_message(ctx["target"], content, msg_id, msg_seq)
             else:
                 await client.send_c2c_message(ctx["target"], content, msg_id, msg_seq)
+            self._record_history(ctx, content, "bot")
             log.info("reply sent kind=%s gateway=%s len=%d", ctx["kind"], ctx.get("gateway", "prod"), len(content))
         except Exception as exc:  # noqa: BLE001
             log.error("reply failed kind=%s gateway=%s: %s", ctx["kind"], ctx.get("gateway", "prod"), exc)
 
+    def _scope(self, ctx: dict[str, Any]) -> str:
+        return f"group:{ctx['group']}" if ctx["kind"] == "group" else f"c2c:{ctx['target']}"
+
+    def _bot_ids(self) -> set[str]:
+        ids = {
+            str(v)
+            for v in (
+                self.status.get("botUserId"),
+                self.settings.qq_app_id,
+            )
+            if v
+        }
+        return ids
+
+    def _record_history(self, ctx: dict[str, Any], content: str, role: str, author_alias: str = "") -> None:
+        text = (content or "").strip()
+        if not text:
+            return
+        scope = self._scope(ctx)
+        if role == "bot":
+            alias = "小步"
+            author_id = str(self.status.get("botUserId") or "bot")
+        else:
+            author_id = ctx.get("user_id") or ""
+            alias = author_alias or self.state.alias_for(scope, author_id, str(self.status.get("botUserId") or ""))
+        self.state.add_history(
+            scope=scope,
+            role=role,
+            content=text,
+            author_id=author_id,
+            author_alias=alias,
+            msg_id=str(ctx.get("msg_id") or ""),
+            max_keep_per_scope=self.settings.history_max_keep,
+        )
+
+    def _history_text(self, ctx: dict[str, Any]) -> str:
+        """Format the bounded recent conversation (excluding the current message) for the LLM."""
+        scope = self._scope(ctx)
+        rows = self.state.recent_history(
+            scope,
+            limit=self.settings.history_limit,
+            window_minutes=self.settings.history_window_minutes,
+        )
+        current_id = str(ctx.get("msg_id") or "")
+        lines: list[str] = []
+        for row in rows:
+            if current_id and row.get("msg_id") == current_id and row.get("role") == "user":
+                continue
+            ts = time.strftime("%H:%M", time.localtime(int(row.get("created_at") or 0)))
+            alias = row.get("author_alias") or "群友"
+            content = str(row.get("content") or "").replace("\n", " ").strip()
+            if len(content) > 180:
+                content = content[:180] + "…"
+            lines.append(f"[{ts}] {alias}: {content}")
+        text = "\n".join(lines[-max(1, self.settings.history_limit):])
+        if len(text) > 3500:
+            text = text[-3500:]
+        return text
+
     async def _handle_dispatch(self, event_type: str, d: dict[str, Any], gateway: str = "prod") -> None:
         sandbox = gateway == "sandbox"
+        raw_content = d.get("content", "") or ""
+        directed = True
         if event_type in ("GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE"):
             log.info("group event payload keys=%s mentions=%s", sorted(d.keys()), len(d.get("mentions") or []))
             group_openid = d.get("group_openid") or (d.get("group_id") or "")
             author = d.get("author") or {}
             user_id = author.get("member_openid") or author.get("id") or ""
             ctx = {"kind": "group", "target": group_openid, "msg_id": d.get("id"), "user_id": user_id, "group": group_openid, "sandbox": sandbox, "gateway": gateway}
+            directed = _is_directed_group_event(event_type, d, self._bot_ids(), raw_content)
         elif event_type == "C2C_MESSAGE_CREATE":
             author = d.get("author") or {}
             user_id = author.get("openid") or author.get("user_openid") or author.get("id") or ""
@@ -148,15 +239,21 @@ class Bot:
             log.info("ignored message from non-allowed group")
             return
 
-        text = self._clean_content(d.get("content", ""))
+        text = self._clean_content(raw_content)
+        ctx["directed"] = directed
+        # 群内所有消息都记入本地有界上下文；未 @ 的普通消息只记录，不回复、不建 Issue。
+        if text:
+            self._record_history(ctx, text, "user")
+        if ctx["kind"] == "group" and not directed:
+            log.info("group message not addressed to bot; stored as context only (len=%d)", len(text))
+            return
+
         if not text:
             # QQ 群里只 @ 机器人不输入文字时也要回应，避免用户以为机器人没上线。
-            raw = d.get("content", "") or ""
             log.info("event=%s kind=%s empty_content -> prompt", event_type, ctx["kind"])
-            await self._reply(ctx, HELP_EN if (ctx["kind"] == "group" and not raw.strip()) else HELP_ZH)
+            await self._reply(ctx, HELP_EN if (ctx["kind"] == "group" and not raw_content.strip()) else HELP_ZH)
             return
-        raw_content = d.get("content", "") or ""
-        log.info("event=%s kind=%s lang=%s len=%d mentions_bot=%s", event_type, ctx["kind"], self._detect_lang(text), len(text), ("<@" in raw_content) or ("@" in raw_content[:20]))
+        log.info("event=%s kind=%s lang=%s len=%d mentions_bot=%s", event_type, ctx["kind"], self._detect_lang(text), len(text), directed and ctx["kind"] == "group")
 
         if not self.state.allow_rate(ctx["user_id"], "msg", self.settings.rate_limit_per_minute, self.settings.rate_limit_per_day):
             await self._reply(ctx, "你发送得太频繁啦，请稍后再试。")
@@ -236,32 +333,70 @@ class Bot:
             return
         await self._reply(ctx, f"Issue 已创建：#{issue.get('number')} {issue.get('title')}\n{issue.get('html_url')}")
 
+    def _product_context(self, question: str, lang: str, history: str = "") -> tuple[bool, str]:
+        """Return (product_like, context). Product context only uses strong KB hits.
+
+        For short follow-up questions (e.g. "在哪里？") with no direct hit, retry the
+        retrieval with the recent conversation as extra query terms so references like
+        "那个" can be resolved from context.
+        """
+        def _strong(q: str):
+            hits = self.kb.search(q, lang=lang, top_k=4)
+            return [(score, chunk) for score, chunk in hits if score >= KB_MIN_SCORE]
+
+        strong = _strong(question)
+        if not strong and history.strip() and len(question) <= 40:
+            tail = " ".join(line.split(":", 1)[-1].strip() for line in history.strip().splitlines()[-6:])
+            strong = _strong(f"{question} {tail[-400:]}")
+        product_like = bool(strong) or bool(PRODUCT_KEYWORD_RE.search(question))
+        if not product_like:
+            return False, ""
+        parts = []
+        for idx, (_, chunk) in enumerate(strong[:3], start=1):
+            parts.append(f"[{idx}] {chunk.cite()}\n{chunk.text[:1000]}")
+        return True, "\n\n".join(parts)
+
+    def _not_found_reply(self, lang: str) -> str:
+        if lang == "en":
+            return (
+                "I couldn't find this in the StepLens docs. Check https://lyq.homes/docs.html "
+                "or @me feedback <details> to file an issue."
+            )
+        return (
+            "文档中暂未找到相关内容。可以查看 https://lyq.homes/docs.html ，"
+            "或发送「反馈：具体问题」让我帮你创建 GitHub Issue。"
+        )
+
     async def _answer_question(self, ctx: dict[str, Any], question: str) -> None:
         lang = self._detect_lang(question)
         smalltalk = looks_like_smalltalk(question)
-        context = "" if smalltalk else self.kb.context_for(question, lang=lang, top_k=4)
+        history = self._history_text(ctx)
+        product_like, context = (False, "") if smalltalk else self._product_context(question, lang, history)
         answer = ""
-        if self.llm.enabled:
-            try:
-                # 产品问题携带知识库上下文；寒暄闲聊不携带文档片段，交由模型自然简短回应。
-                answer = await self.llm.answer_question(question, context, lang)
-            except LLMError as exc:
-                log.warning("LLM answer failed, using fallback: %s", exc)
-        if not answer:
-            answer = fallback_smalltalk_reply(question, lang) if smalltalk else None
+        if product_like and not context:
+            # 明确的 StepLens 产品问题但没有可信文档片段：直接回复未找到，避免模型编造。
+            answer = self._not_found_reply(lang)
+            log.info("product question without strong KB hit -> not-found reply")
+        else:
+            if self.llm.enabled:
+                try:
+                    # 产品问题携带知识库上下文与近期群聊记录；闲聊不携带文档片段。
+                    answer = await self.llm.answer_question(
+                        question,
+                        context,
+                        lang,
+                        history=history,
+                        scene=ctx.get("kind", "group"),
+                    )
+                except LLMError as exc:
+                    log.warning("LLM answer failed, using fallback: %s", exc)
             if not answer:
-                answer = self.kb.fallback_answer(question, lang) or ""
-        if not answer:
-            if lang == "en":
-                answer = (
-                    "I couldn't find this in the StepLens docs. Check https://lyq.homes/docs.html "
-                    "or send \"feedback <details>\" to file an issue."
-                )
-            else:
-                answer = (
-                    "文档中暂未找到相关内容。可以查看 https://lyq.homes/docs.html ，"
-                    "或发送「反馈：具体问题」让我帮你创建 GitHub Issue。"
-                )
+                if smalltalk or not product_like:
+                    answer = fallback_smalltalk_reply(question, lang) or ""
+                if not answer:
+                    answer = self.kb.fallback_answer(question, lang) or ""
+            if not answer:
+                answer = self._not_found_reply(lang)
         await self._reply(ctx, answer)
 
     # ---------------- gateway loop / health ----------------
@@ -306,6 +441,7 @@ class Bot:
                 "kb": self.kb.stats,
                 "llm": self.llm.enabled,
                 "github": self.settings.has_github,
+                "history": self.state.history_stats(),
                 "pid": __import__("os").getpid(),
             }
             return web.json_response(body)

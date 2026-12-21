@@ -72,6 +72,12 @@ StepLens 在你正常操作软件时安静地记录每一次点击，在截图�
 - **macOS 暂不支持自动执行**（返回明确提示），Linux / 移动端未实现。
 - 第三方安装器的 UI 自动化不保证覆盖所有界面；点击依赖控件的可访问名称，部分应用可能失败并给出错误状态。
 
+### QQ 群助手（`apps/qq-bot/`）
+
+- 官方 QQ 机器人在群内只记录不逐条回复普通消息（本地留存有界近期上下文，供被 @ 或私聊时理解指代）；只有被 @ 时才回应，并在收到明确反馈时自动创建 GitHub Issue。
+- 产品问题严格依据官网文档（`apps/landing/docs.js` 与 `README.md` 构建的知识库）回答；文档未覆盖时明确说明「文档中暂未找到相关内容」，不编造。
+- 五段式人设定义在 `apps/qq-bot/persona.md`（身份 / 语气 / 边界 / 输出格式 / 场景差异），运行时加载并拼接为系统提示词。
+
 ### 其他制作方式
 
 - **Agent Skill（`skills/steplens-tutorial/`）**：可安装到任意电脑的 Agent Skill。Agent 采集操作步骤与截图并编写 `tutorial.json` 后，运行 `python scripts/build_tutorial.py tutorial.json --out ./tutorial-output` 即可生成 StepLens 兼容项目、单文件 HTML 与 Markdown 教程；加 `--install-steplens` 可直接装入 StepLens 项目目录。仅依赖 Python 3 标准库。
