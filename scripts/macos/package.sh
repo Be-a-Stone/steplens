@@ -34,7 +34,7 @@ VERSION="$(bash "$ROOT/scripts/version.sh" show)"
 echo "[1/4] 当前版本：$VERSION（target=$TARGET）"
 
 echo "[2/4] tauri build（release + universal DMG）"
-bash "$ROOT/scripts/build-signed.sh" --target "$TARGET" --bundles dmg
+bash "$ROOT/scripts/build-signed.sh" --target "$TARGET"
 
 APP="$ROOT/target/$TARGET/release/bundle/macos/StepLens.app"
 DMG="$ROOT/target/$TARGET/release/bundle/dmg/StepLens_${VERSION}_universal.dmg"
