@@ -9,7 +9,8 @@
 
 **在真实操作中，自动产出图文并茂的分步文档。**
 
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android-1b7568)
+<img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android-1b7568" alt="Platform" width="312">
+
 ![Core](https://img.shields.io/badge/core-Rust-1b7568?logo=rust&logoColor=white)
 ![Shell](https://img.shields.io/badge/shell-Tauri%202-24C8DB?logo=tauri&logoColor=white)
 ![UI](https://img.shields.io/badge/UI-React%2019-2f72a8?logo=react&logoColor=white)
