@@ -41,41 +41,6 @@ StepLens 在你正常操作软件时自动记录点击、快捷键与滚动，�
 - **可选 AI**：兼容 OpenAI 接口（默认 DeepSeek），支持录制后自动生成或编辑器内「AI 优化文案」；安装版 Windows 预览支持 AI 自动生成。
 - **插件与扩展**：内置 CSDN、微信公众号、知乎、掘金、PDF 手册、演示大纲插件；另提供 Agent Skill 与 Chrome / Edge 浏览器录制扩展。
 
-## 使用方式
-
-### 手动录制
-
-新建文档 → 点击「开始录制」→ 正常操作软件 → 停止录制 → 在编辑器中调整文案与标注 → 导出。
-
-- 录制时主窗口收起并显示置顶悬浮球：显示时长与步骤数，支持拖动、自动贴边、短按暂停/继续、长按结束。
-- 支持全局快捷键开始/结束录制、新建文档、显示/隐藏窗口与屏幕标注（录制中截屏标注并加入步骤）。
-- 录制期间可识别多选、选中文字、缩放与拖动，识别结果保存为步骤「识别详情」。
-
-### AI 自动生成（Windows 预览）
-
-在首页切换到「AI 自动生成」，描述教程需求；LLM 生成操作计划并逐步列出供确认，确认后在 Windows 上执行并截图成文，可继续在编辑器中编辑与导出。
-
-- 网页步骤可选内置浏览器（默认）或系统默认浏览器（需安装 StepLens 浏览器控制扩展）。
-- 本机步骤按 computer-use（`agent-desktop`）→ Windows CLI（`wincli`）→ 内置 Windows UI Automation 依次兜底。
-- 需先在设置 →「AI 文案」启用 AI 并配置 API Key；下载、启动程序等高风险动作会在确认时标注。
-
-### 其他方式
-
-- **QQ 群助手（`apps/qq-bot/`）**：群内仅被 @ 时回复，依据官网文档知识库回答产品问题；群反馈可自动创建 GitHub Issue。
-- **Agent Skill（`skills/steplens-tutorial/`）**：安装到任意电脑的 Agent Skill，仅依赖 Python 3；采集步骤与截图后生成 `tutorial.json`，运行 `python scripts/build_tutorial.py tutorial.json --out ./tutorial-output` 生成 StepLens 兼容项目、HTML 与 Markdown 教程。
-- **浏览器录制扩展（`apps/browser-extension/`）**：Chrome / Edge Manifest V3 扩展，记录网页点击、输入、滚动、快捷键与页面跳转并截图，导出 HTML、Markdown、`shots/` 与 StepLens 兼容项目。
-- 官网扩展压缩包由 `python scripts/package-extras.py` 生成到 `apps/landing/downloads/`。
-
-### 内置插件
-
-首页侧栏「插件」支持添加/移除并持久化到本地配置，选择文档后可预览、生成发布包或打开平台编辑器：
-
-- **CSDN / 知乎 / 掘金**：生成对应平台 Markdown 与截图发布包，确认后复制正文并打开编辑器，由用户登录、上传截图并手动发布。
-- **微信公众号**：生成内联样式 HTML 与本地预览，复制到公众号后台；图片需在后台重新上传（JPG/PNG，单张 <1MB）。
-- **PDF 手册 / 演示大纲**：复用 PDF 导出或生成按页分隔的 Markdown 大纲。
-
-插件仅在本机处理文件，不保存 Cookie / AppSecret，不自动登录、不调用未授权接口自动发布，也不依赖 AI 自动操控。
-
 ## 技术栈
 
 | 层 | 选型 |
@@ -161,4 +126,12 @@ cd apps/desktop && npm run package:mac   # macOS Universal DMG
 
 ## License
 
-本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 Stone-People-Like。
+本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 Be-a-Stone。
+
+## 如果你觉得可以请我喝杯咖啡吧
+
+<p align="center">
+  <img src="assets/community/sponsor-wechat.jpeg" alt="赞助我们：微信收款码" width="260">
+  &nbsp;&nbsp;
+  <img src="assets/community/join-qq-group.jpeg" alt="加入我们：stepslens项目群（QQ 群 1136039937）" width="300">
+</p>
