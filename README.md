@@ -131,7 +131,7 @@ cd apps/desktop && npm run package:mac   # macOS Universal DMG
 ## 如果你觉得可以请我喝杯咖啡吧
 
 <p align="center">
-  <img src="assets/community/sponsor-wechat.jpeg" alt="赞助我们：微信收款码" width="260">
+  <img src="assets/community/sponsor-wechat.jpeg" alt="赞助我们：微信收款码" height="260">
   &nbsp;&nbsp;
-  <img src="assets/community/join-qq-group.jpeg" alt="加入我们：stepslens项目群（QQ 群 1136039937）" width="300">
+  <img src="assets/community/join-qq-group.jpeg" alt="加入我们：stepslens项目群（QQ 群 1136039937）" height="260">
 </p>
