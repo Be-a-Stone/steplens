@@ -237,6 +237,12 @@
     if (!dlModal) return;
     dlModalTargetId = targetId || "windowsInstaller";
     dlModalOpener = opener || null;
+    // 从 Windows 版本下拉菜单打开时，菜单随即收起，关闭弹窗后应把焦点还给下拉触发按钮
+    if (opener && opener.closest && opener.closest(".dl-menu")) {
+      const wrap = opener.closest(".dl-wrap");
+      const trigger = wrap && wrap.querySelector(".dl-trigger");
+      if (trigger) dlModalOpener = trigger;
+    }
     winDropdowns.forEach(closeWinMenu);
     renderDownloadModal();
     dlModal.hidden = false;
@@ -535,6 +541,13 @@
   const EN_TEXT = {
     "把每一次操作，": "Turn every interaction,",
     "变成清晰的分步文档": "into a clear step-by-step guide",
+    "纯本地运行": "Runs fully local",
+    "Rust 核心": "Rust core",
+    "4 种导出格式": "4 export formats",
+    "无需账号": "No account needed",
+    "当前设备": "This device",
+    "基于控件外框定位": "Sized from real control bounds",
+    "快速滚动归并为一步": "Rapid scrolls merge into one step",
     "预览版": "Preview",
     "Beta 版": "Beta",
     "下载": "Download",
