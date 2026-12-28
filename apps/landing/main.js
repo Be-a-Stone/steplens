@@ -59,25 +59,20 @@
     return "windows";
   }
 
+  const platformButtons = Array.from(document.querySelectorAll(".actions [data-platform]"));
   const planColumns = Array.from(document.querySelectorAll(".plan-card .plan-col[data-platform]"));
-  const heroDownloadBtn = document.getElementById("heroDownloadBtn");
-  const heroDownloadNote = document.getElementById("heroDownloadNote");
-  const heroVisual = document.querySelector(".hero-visual");
-  const HERO_DOWNLOAD = {
-    windows: { target: "windowsInstaller", note: "Windows 10 / 11 · x64" },
-    macos: { target: "macos", note: "macOS 13+ · Universal DMG" },
-    android: { target: "android", note: "Android 7.0+ · APK" },
-  };
 
   function applyDetectedPlatform() {
     const platform = detectPlatform();
-    const config = HERO_DOWNLOAD[platform] || HERO_DOWNLOAD.windows;
     document.documentElement.dataset.platform = platform;
-    if (heroDownloadBtn) heroDownloadBtn.setAttribute("data-dl-target", config.target);
-    if (heroDownloadNote) heroDownloadNote.textContent = config.note;
-    if (heroVisual) {
-      heroVisual.setAttribute("aria-label", currentLang === "en" ? "StepLens capture preview" : "StepLens 录制效果预览");
-    }
+    platformButtons.forEach((el) => {
+      const matched = el.dataset.platform === platform;
+      const dl = el.classList.contains("dl") ? el : el.querySelector(".dl");
+      if (!dl) return;
+      dl.classList.toggle("dark", matched);
+      dl.classList.toggle("light", !matched);
+      dl.setAttribute("data-detected", matched ? "true" : "false");
+    });
     planColumns.forEach((col) => {
       const matched = col.dataset.platform === platform;
       col.classList.toggle("is-current", matched);
@@ -328,11 +323,11 @@
       },
     },
     4: {
-      zh: { title: "打码敏感数据", desc: "对合作方分成的数字打码遮挡。", label: "已打码" },
+      zh: { title: "滚动页面", desc: "向下滚动查看其余内容。", label: "继续下滑" },
       en: {
-        title: "Redact sensitive figures",
-        desc: "Redact the partner share numbers before exporting.",
-        label: "Redacted",
+        title: "Scroll the page",
+        desc: "Scroll down to see the rest of the content.",
+        label: "Keep scrolling",
       },
     },
   };
@@ -540,18 +535,6 @@
   const EN_TEXT = {
     "把每一次操作，": "Turn every interaction,",
     "变成清晰的分步文档": "into a clear step-by-step guide",
-    "1.0.0-beta.2 · Beta 版 · 本地运行": "1.0.0-beta.2 · Beta · Runs locally",
-    "下载 StepLens": "Download StepLens",
-    "其他平台与扩展": "Other platforms & extras",
-    "步骤": "Steps",
-    "已自动圈选": "Auto highlighted",
-    "选择报表周期": "Report period",
-    "按下 Ctrl+S": "Press Ctrl+S",
-    "打码敏感数据": "Redact figures",
-    "对合作方分成的数字打码遮挡。": "Redact the partner share numbers before exporting.",
-    "无需账号": "No account needed",
-    "可在左侧切换桌面端 / Android 端界面": "Switch between the desktop and Android previews on the left",
-    "1.0.0-beta.2 · Beta 版": "1.0.0-beta.2 · Beta",
     "预览版": "Preview",
     "Beta 版": "Beta",
     "下载": "Download",
@@ -899,7 +882,7 @@
     "拖动可排序": "Drag to reorder",
     "开始录制": "Start recording",
     "AI 优化": "AI optimize",
-    "选择报表周期": "Report period",
+    "选择报表周期": "Choose report period",
     "按下 Ctrl+S": "Press Ctrl+S",
     "滚动页面": "Scroll the page",
     "步骤详情": "Step details",
@@ -1247,7 +1230,6 @@
     }
     langOpts.forEach((el) => el.classList.toggle("on", el.dataset.lang === currentLang));
     applyText(currentLang);
-    applyDetectedPlatform();
     stageSwitchButtons.forEach((btn) => {
       const target = btn.getAttribute("data-stage-target");
       const label =

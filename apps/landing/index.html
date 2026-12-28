@@ -30,16 +30,9 @@
       content="安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤；支持 HTML、Markdown、Word 与 PDF。纯本地操作。"
     />
     <meta name="twitter:image" content="https://lyq.homes/assets/logo-light.png" />
-    <link rel="icon" type="image/png" href="assets/icon.png?v=20261228b" />
-    <link rel="apple-touch-icon" href="assets/icon.png?v=20261228b" />
+    <link rel="icon" type="image/png" href="assets/icon.png?v=20261228a" />
+    <link rel="apple-touch-icon" href="assets/icon.png?v=20261228a" />
     <link rel="preload" as="image" href="assets/bg.png" />
-    <link
-      rel="preload"
-      href="assets/fonts/noto-sans-sc-subset.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
     <script>
       (function () {
         try {
@@ -48,9 +41,9 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261228b" />
-    <script src="download-config.js?v=20261228b" defer></script>
-    <script src="main.js?v=20261228b" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261228a" />
+    <script src="download-config.js?v=20261228a" defer></script>
+    <script src="main.js?v=20261228a" defer></script>
   </head>
   <body>
     <div class="page">
@@ -128,87 +121,94 @@
       </nav>
 
       <header class="hero" id="top">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <p class="hero-eyebrow">1.0.0-beta.2 · Beta 版 · 本地运行</p>
-            <h1>把每一次操作，<br /><span class="mark">变成清晰的分步文档</span></h1>
-            <p class="lede">
-              安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤。纯本地，支持 HTML、Markdown、Word 与 PDF。
-            </p>
+        <div class="badge">
+          <b>Beta 版</b>
+          1.0.0-beta.2
+        </div>
+        <h1>把每一次操作，<br /><span>变成清晰的分步文档</span></h1>
+        <p class="lede">
+          安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤。纯本地，支持 HTML、Markdown、Word 与 PDF。
+        </p>
 
-            <div class="actions" aria-label="下载 StepLens">
-              <button
-                type="button"
-                class="dl dark dl-hero"
-                id="heroDownloadBtn"
-                data-dl-target="windowsInstaller"
-                aria-haspopup="dialog"
-              >
-                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />
-                </svg>
-                <span class="dl-hero-text">
-                  <strong>下载 StepLens</strong>
-                  <small id="heroDownloadNote">Windows 10 / 11 · x64</small>
+        <div class="actions" aria-label="下载 StepLens">
+          <div class="dl-wrap" data-platform="windows">
+            <button
+              type="button"
+              class="dl dark dl-trigger"
+              id="winDownloadBtn"
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-controls="winDownloadMenu"
+            >
+              <svg class="dl-os-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3.5 5.5 11 4.4v7.1H3.5zM12 4.2 20.5 3v8.5H12zM3.5 12.6H11v7.1l-7.5-1.1zM12 12.6h8.5V21L12 19.8z" />
+              </svg>
+              <span>
+                <small>下载 · 选择版本</small>
+                <strong>Windows</strong>
+              </span>
+              <svg class="dl-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            <div class="dl-menu" id="winDownloadMenu" role="menu" aria-label="选择 Windows 版本" hidden>
+              <button type="button" class="dl-item" role="menuitem" data-dl-target="windowsInstaller">
+                <span class="di-main">
+                  <b>安装包</b>
+                  <small>StepLens_1.0.0-beta.2_x64-setup.exe</small>
                 </span>
+                <span class="di-tag">本机</span>
               </button>
-              <a class="hero-secondary" href="#download">其他平台与扩展</a>
-            </div>
-
-            <div class="more">
-              <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.2" target="_blank" rel="noreferrer">Release 说明</a>
-              <a href="https://github.com/Be-a-Stone/steplens/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">更新日志</a>
-            </div>
-          </div>
-
-          <div class="hero-visual" aria-label="StepLens 录制效果预览">
-            <div class="hp-window">
-              <div class="hp-bar">
-                <span class="hp-brand">
-                  <img src="assets/icon.png" alt="" width="18" height="18" />
-                  <span>StepLens</span>
+              <button type="button" class="dl-item" role="menuitem" data-dl-target="windowsPortable">
+                <span class="di-main">
+                  <b>便携版</b>
+                  <small>StepLens_1.0.0-beta.2_x64-portable.exe</small>
                 </span>
-                <span class="hp-doc">如何导出月度报表</span>
-                <span class="hp-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              </div>
-              <div class="hp-body">
-                <div class="hp-side">
-                  <div class="hp-side-title">步骤</div>
-                  <ol class="hp-steps">
-                    <li class="on">
-                      <span class="hp-num">1</span>
-                      <span class="hp-step">
-                        <b>点击「导出」</b>
-                        <small>已自动圈选</small>
-                      </span>
-                    </li>
-                    <li>
-                      <span class="hp-num">2</span>
-                      <span class="hp-step"><b>选择报表周期</b></span>
-                    </li>
-                    <li>
-                      <span class="hp-num">3</span>
-                      <span class="hp-step"><b>按下 Ctrl+S</b><kbd>Ctrl+S</kbd></span>
-                    </li>
-                    <li>
-                      <span class="hp-num">4</span>
-                      <span class="hp-step"><b>打码敏感数据</b></span>
-                    </li>
-                  </ol>
-                </div>
-                <div class="hp-canvas">
-                  <img src="assets/report-shot.png" alt="" width="1600" height="1000" decoding="async" />
-                  <span class="hp-hl" aria-hidden="true"></span>
-                  <span class="hp-tag">注意这里</span>
-                </div>
-              </div>
-              <div class="hp-foot">
-                <span>4 步</span>
-                <span class="hp-dot" aria-hidden="true">·</span>
-                <span>HTML / Markdown / Word / PDF</span>
-              </div>
+                <span class="di-tag">免安装</span>
+              </button>
             </div>
           </div>
+          <button type="button" class="dl light" data-platform="macos" data-dl-target="macos">
+            <svg class="dl-os-icon" viewBox="0 0 1024 1024" aria-hidden="true">
+              <path fill="currentColor" d="M849.124134 704.896288c-1.040702 3.157923-17.300015 59.872622-57.250912 118.190843-34.577516 50.305733-70.331835 101.018741-126.801964 101.909018-55.532781 0.976234-73.303516-33.134655-136.707568-33.134655-63.323211 0-83.23061 32.244378-135.712915 34.110889-54.254671 2.220574-96.003518-54.951543-130.712017-105.011682-70.934562-102.549607-125.552507-290.600541-52.30118-416.625816 36.040844-63.055105 100.821243-103.135962 171.364903-104.230899 53.160757-1.004887 103.739712 36.012192 136.028093 36.012192 33.171494 0 94.357018-44.791136 158.90615-38.089503 27.02654 1.151219 102.622262 11.298324 151.328567 81.891102-3.832282 2.607384-90.452081 53.724599-89.487104 157.76107C739.079832 663.275355 847.952448 704.467523 849.124134 704.896288M633.69669 230.749408c29.107945-35.506678 48.235584-84.314291 43.202964-132.785236-41.560558 1.630127-92.196819 27.600615-122.291231 62.896492-26.609031 30.794353-50.062186 80.362282-43.521213 128.270409C557.264926 291.935955 604.745311 264.949324 633.69669 230.749408" />
+            </svg>
+            <span>
+              <small>Beta 版 · DMG · Universal</small>
+              <strong>macOS</strong>
+            </span>
+          </button>
+          <button type="button" class="dl light" data-platform="android" data-dl-target="android">
+            <svg class="dl-os-icon" viewBox="0 0 1024 1024" aria-hidden="true">
+              <path fill="currentColor" d="M247.987001 693.495634c0 60.182684 54.235229 108.978017 109.493763 108.978017l0 108.978017c0 30.066783 25.167193 54.489008 55.258535 54.489008s55.258535-24.422226 55.258535-54.489008l0-107.764376 106.423845 0 0 107.764376c0 30.066783 25.167193 54.489008 55.258535 54.489008 30.088272 0 55.258535-24.422226 55.258535-54.489008L684.938748 802.472628c109.493763 0 109.493763-48.794309 109.493763-108.978017L794.432511 401.526933l-546.44551 0L247.987001 693.495634zM893.181559 421.051615c-30.088272 0-54.746882 24.373107-54.746882 54.489008l0 217.955011c0 30.066783 24.658609 54.489008 54.746882 54.489008s54.746882-24.422226 54.746882-54.489008L947.928441 475.540623C947.928441 445.423699 923.269831 421.051615 893.181559 421.051615zM130.818441 421.051615c-30.091342 0-54.746882 24.373107-54.746882 54.489008l0 217.955011c0 30.066783 24.65554 54.489008 54.746882 54.489008 30.091342 0 54.746882-24.422226 54.746882-54.489008L185.565323 475.540623C185.565323 445.423699 160.909783 421.051615 130.818441 421.051615zM792.641725 333.424882c0-65.288982-34.605146-122.874515-86.371136-155.3563L706.270589 58.060347l-56.352449 0 0 96.650247c-6.640234-1.515516-13.412474-2.673899-20.298302-3.440355-0.373507-7.220449-9.442046-28.196179-29.65746-28.196179L437.597453 123.07406c-20.300348 0-27.402093 21.211091-27.619034 28.314883-5.279237 0.618077-10.487865 1.472538-15.623839 2.533706L394.35458 58.060347 338.002131 58.060347l0 117.779474c-53.780881 32.031531-90.01513 90.775446-90.01513 157.585061l0 11.364839 544.655747 0L792.642748 333.424882zM393.523655 259.799024l-54.6906 0 0-54.6906 54.6906 0L393.523655 259.799024zM704.608739 257.468956l-54.6906 0 0-54.373375 54.6906 0L704.608739 257.468956z" />
+            </svg>
+            <span>
+              <small>Beta 版 · 1.0.0-beta.2</small>
+              <strong>Android APK</strong>
+            </span>
+          </button>
+        </div>
+
+        <div class="hero-extras" aria-label="扩展与工具下载">
+          <span class="hero-extras-label">扩展与工具</span>
+          <a class="hero-extra-link" href="downloads/steplens-skill.zip" download>
+            <span class="hero-extra-badge">Skill</span>
+            <span class="hero-extra-text">
+              <small>Agent Skill</small>
+              <strong>下载 Skill (.zip)</strong>
+            </span>
+          </a>
+          <a class="hero-extra-link" href="downloads/steplens-browser-extension.zip" download>
+            <span class="hero-extra-badge">Browser</span>
+            <span class="hero-extra-text">
+              <small>Chrome / Edge</small>
+              <strong>下载浏览器扩展 (.zip)</strong>
+            </span>
+          </a>
+        </div>
+
+        <div class="more">
+          <a href="https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.2" target="_blank" rel="noreferrer">Release 说明</a>
+          <a href="https://github.com/Be-a-Stone/steplens/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">更新日志</a>
         </div>
       </header>
 
@@ -342,7 +342,7 @@
                               <svg class="sl-ico" width="14" height="14"><use href="#si-grip"></use></svg>
                             </span>
                             <span class="step-num">1</span>
-                            <span class="thumb"><img src="assets/step-1.png" alt="" width="128" height="84" decoding="async" draggable="false" /></span>
+                            <span class="thumb"><img src="assets/step-shot.png" alt="" width="1600" height="1025" loading="lazy" decoding="async" draggable="false" /></span>
                             <span class="txt">
                               <span class="t">
                                 <span class="kind-icon">
@@ -358,7 +358,7 @@
                               <svg class="sl-ico" width="14" height="14"><use href="#si-grip"></use></svg>
                             </span>
                             <span class="step-num">2</span>
-                            <span class="thumb"><img src="assets/step-2.png" alt="" width="128" height="84" decoding="async" draggable="false" /></span>
+                            <span class="thumb"><img src="assets/step-shot.png" alt="" width="1600" height="1025" loading="lazy" decoding="async" draggable="false" /></span>
                             <span class="txt">
                               <span class="t">
                                 <span class="kind-icon">
@@ -374,7 +374,7 @@
                               <svg class="sl-ico" width="14" height="14"><use href="#si-grip"></use></svg>
                             </span>
                             <span class="step-num">3</span>
-                            <span class="thumb"><img src="assets/step-3.png" alt="" width="128" height="84" decoding="async" draggable="false" /></span>
+                            <span class="thumb"><img src="assets/step-shot.png" alt="" width="1600" height="1025" loading="lazy" decoding="async" draggable="false" /></span>
                             <span class="txt">
                               <span class="t">
                                 <span class="kind-icon">
@@ -391,15 +391,15 @@
                               <svg class="sl-ico" width="14" height="14"><use href="#si-grip"></use></svg>
                             </span>
                             <span class="step-num">4</span>
-                            <span class="thumb"><img src="assets/step-4.png" alt="" width="128" height="84" decoding="async" draggable="false" /></span>
+                            <span class="thumb"><img src="assets/step-shot.png" alt="" width="1600" height="1025" loading="lazy" decoding="async" draggable="false" /></span>
                             <span class="txt">
                               <span class="t">
                                 <span class="kind-icon">
-                                  <svg class="sl-ico" width="13" height="13"><use href="#si-blur"></use></svg>
+                                  <svg class="sl-ico" width="13" height="13"><use href="#si-scroll"></use></svg>
                                 </span>
-                                <span class="step-title">打码敏感数据</span>
+                                <span class="step-title">滚动页面</span>
                               </span>
-                              <span class="d">对合作方分成的数字打码遮挡。</span>
+                              <span class="d">向下滚动查看其余内容。</span>
                             </span>
                           </button>
                         </div>
@@ -413,7 +413,7 @@
                           </div>
                           <span class="spacer"></span>
                           <button type="button" class="tool ai-tool" tabindex="-1">
-                            <svg class="sl-ico" width="15" height="15"><use href="#si-text"></use></svg>
+                            <svg class="sl-ico" width="15" height="15"><use href="#si-sparkles"></use></svg>
                             AI 优化
                           </button>
                           <button type="button" class="btn primary small with-icon" data-mock-tool="export">
@@ -457,7 +457,7 @@
                         <div class="canvas-scroll">
                           <div class="canvas-stage">
                             <div class="shot-wrap" data-step="1">
-                              <img src="assets/report-shot.png" alt="" width="1600" height="1000" decoding="async" draggable="false" />
+                              <img src="assets/step-shot.png" alt="" width="1600" height="1025" loading="lazy" decoding="async" draggable="false" />
                               <div class="shot-layer">
                                 <div class="ov auto"></div>
                                 <div class="ov manual"></div>
@@ -562,7 +562,7 @@
                               </button>
                               <button type="button" role="tab" class="mode-tab" data-android-mode="auto" aria-selected="false">
                                 <span class="mode-tab-icon">
-                                  <svg class="sl-ico" width="16" height="16"><use href="#si-text"></use></svg>
+                                  <svg class="sl-ico" width="16" height="16"><use href="#si-sparkles"></use></svg>
                                 </span>
                                 <span class="mode-tab-text">
                                   <b>AI 自动生成</b>
@@ -586,7 +586,7 @@
                                     <svg class="sl-ico" width="16" height="16"><use href="#si-plus"></use></svg>
                                   </span>
                                   <span data-android-copy="auto" hidden>
-                                    <svg class="sl-ico" width="16" height="16"><use href="#si-text"></use></svg>
+                                    <svg class="sl-ico" width="16" height="16"><use href="#si-sparkles"></use></svg>
                                   </span>
                                   <span data-android-copy="manual">新建文档</span>
                                   <span data-android-copy="auto" hidden>生成教程</span>
@@ -728,6 +728,7 @@
                 </div>
 
                 <div class="android-notes">
+                  <span class="android-notes-tag">Android 端</span>
                   <h3>移动端触控界面</h3>
                   <p>单列布局与底部导航，可在手动录制 / AI 自动生成预览间切换，并查看设置页与建议词。</p>
                   <div class="android-note-chips">
@@ -738,7 +739,7 @@
                 </div>
               </div>
             </div>
-            <p class="stage-hint">可在左侧切换桌面端 / Android 端界面</p>
+            <p class="stage-hint">悬停展示区可在左侧切换桌面端 / Android 端界面</p>
           </div>
         </section>
 
@@ -748,27 +749,31 @@
 
           <div class="wall">
             <article class="voice">
+              <span class="v-tag">自动圈选与识别</span>
               <h3>点到哪里，就圈到哪里</h3>
               <p>记录点击、输入、滚动与快捷键，自动圈选控件，并识别多选、选中文字、缩放与拖动。</p>
               <div class="v-chip-row"><span>自动圈选</span><span>多选与选字</span><span>连续滚动合并</span></div>
             </article>
 
             <article class="voice">
+              <span class="v-tag">编辑与导出</span>
               <h3>改文案、打码，一次导出</h3>
               <p>编辑器可调整标题说明、框选打码与文字标注；导出 HTML、Markdown、Word 或 PDF，隐藏步骤不会出现。</p>
               <div class="v-chip-row"><span>框选 / 打码 / 文字</span><span>HTML / Markdown</span><span>Word / PDF</span></div>
             </article>
 
             <article class="voice">
+              <span class="v-tag">插件与扩展</span>
               <h3>从教程到发布，一条链路</h3>
               <p>内置 CSDN、微信公众号、知乎、掘金与 PDF / 演示大纲插件，一键准备发布包并打开编辑器；另提供 Agent Skill 与浏览器扩展。</p>
               <div class="v-chip-row"><span>发布包 + 编辑器</span><span>不自动登录 / 发布</span><span>安装版 + 便携版通用</span></div>
             </article>
 
             <article class="voice">
+              <span class="v-tag">本地优先 · 可选 AI</span>
               <h3>数据留在本机，AI 按需启用</h3>
               <p>文档是本地文件夹（<code>document.json</code> + <code>shots/</code>），默认无需联网；AI 文案按需调用，Windows 安装版支持 AI 自动生成，便携版不包含 AI 自动操控。</p>
-              <div class="v-chip-row"><span>无需账号</span><span>Rust 核心</span><span>不保存平台凭据</span></div>
+              <div class="v-chip-row"><span>0 云端</span><span>Rust 核心</span><span>不保存平台凭据</span></div>
             </article>
           </div>
         </section>
@@ -870,6 +875,7 @@
 
           <div class="extras-card" id="ecosystem" aria-label="扩展与工具">
             <div class="extras-head">
+              <div class="extras-kicker">扩展与工具</div>
               <h3>Agent Skill 与浏览器扩展</h3>
               <p>在任意电脑用 Agent 制作教程，或在浏览器里直接录制网页操作。</p>
             </div>
@@ -973,7 +979,7 @@
               </a>
               <p class="footer-tagline">把真实操作变成清晰的分步文档。</p>
               <div class="footer-badges">
-                <span class="footer-pill">1.0.0-beta.2 · Beta 版</span>
+                <span class="footer-pill">1.0.0-beta.2 Beta 版</span>
               </div>
             </div>
 
