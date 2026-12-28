@@ -59,12 +59,21 @@ body {
   height: 100svh;
   pointer-events: none;
   background-color: #2f6f7f;
+  /* 顶部压暗暗幕：保证浅色主题下白色 Hero 文案在明亮天空背景上仍有足够对比度（≥ 4.5:1） */
   background-image:
+    linear-gradient(
+      to bottom,
+      rgba(6, 34, 52, 0.42) 0%,
+      rgba(6, 34, 52, 0.44) 60%,
+      rgba(6, 34, 52, 0.40) 68%,
+      rgba(6, 34, 52, 0.20) 79%,
+      rgba(6, 34, 52, 0) 90%
+    ),
     radial-gradient(ellipse 58% 44% at 50% 24%, rgba(10, 50, 78, 0.34), rgba(10, 50, 78, 0) 72%),
     linear-gradient(to bottom, rgba(8, 42, 62, 0.18), transparent 34%, transparent 74%, rgba(8, 42, 52, 0.2)),
     url(assets/bg.png);
-  background-position: center top, center top, center 30%;
-  background-size: 100% 100%, 100% 100%, cover;
+  background-position: center top, center top, center top, center 30%;
+  background-size: 100% 100%, 100% 100%, 100% 100%, cover;
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
@@ -115,6 +124,7 @@ a {
   font-weight: 650;
   font-size: 17px;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   text-shadow: 0 1px 8px rgba(6, 34, 52, 0.35);
 }
 .brand img {
@@ -139,6 +149,7 @@ a {
   color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
   font-weight: 550;
+  white-space: nowrap;
   text-shadow: 0 1px 8px rgba(6, 34, 52, 0.35);
   border: 1px solid transparent;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
@@ -171,12 +182,14 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  flex: none;
   height: 34px;
   padding: 0 14px;
   border-radius: 999px;
   color: var(--ink);
   font-size: 14px;
   font-weight: 550;
+  white-space: nowrap;
   background: var(--glass);
   border: 1px solid var(--glass-line);
   backdrop-filter: blur(14px) saturate(1.4);
@@ -334,6 +347,7 @@ html[data-theme="dark"] .theme-btn .icon-sun {
   font-weight: 680;
   letter-spacing: -0.035em;
   color: #fff;
+  text-wrap: balance;
   text-shadow: 0 1px 2px rgba(8, 40, 60, 0.25), 0 4px 28px rgba(8, 40, 60, 0.28);
 }
 .hero h1 span {
@@ -522,7 +536,7 @@ html[data-theme="dark"] .theme-btn .icon-sun {
   font-weight: 550;
 }
 .more a {
-  color: rgba(255, 255, 255, 0.95);
+  color: #fff;
   text-shadow: 0 1px 6px rgba(10, 40, 60, 0.45);
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.45);
@@ -1627,6 +1641,8 @@ html[data-theme="dark"] .bg-layer {
     radial-gradient(ellipse 62% 46% at 50% 22%, rgba(4, 12, 18, 0.46), rgba(4, 12, 18, 0.08) 74%),
     linear-gradient(to bottom, rgba(4, 12, 18, 0.22), rgba(4, 12, 18, 0.06) 42%, rgba(4, 12, 18, 0.32)),
     url(assets/bg-dark.png);
+  background-position: center top, center top, center 30%;
+  background-size: 100% 100%, 100% 100%, cover;
 }
 html[data-theme="dark"] .nav.scrolled {
   background: rgba(10, 14, 17, 0.46);
@@ -1905,14 +1921,13 @@ html[data-theme="dark"] .footer {
   .nav {
     height: auto;
     min-height: 60px;
-    flex-wrap: wrap;
-    row-gap: 8px;
+    flex-wrap: nowrap;
     padding-top: 10px;
     padding-bottom: 10px;
   }
   .nav-end {
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
   }
   .pill-link {
@@ -1940,6 +1955,66 @@ html[data-theme="dark"] .footer {
   .repo-stars {
     padding: 2px 6px;
     font-size: 10.5px;
+  }
+}
+/* 窄屏导航：优先保留品牌、语言、主题与下载，仓库徽标让位给单行布局 */
+@media (max-width: 640px) {
+  .repo-pill {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .nav {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .brand {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .nav-docs-link {
+    padding: 0 8px;
+  }
+  .nav-end {
+    gap: 5px;
+  }
+  .pill-link {
+    padding: 0 9px;
+  }
+}
+/* ≤380px 时文档入口收为图标，保证导航保持单行 */
+@media (max-width: 380px) {
+  .nav-docs-link span {
+    display: none;
+  }
+  .nav-docs-link {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 340px) {
+  .nav {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 15px;
+    gap: 7px;
+  }
+  .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .nav-end {
+    gap: 4px;
+  }
+  .pill-link {
+    padding: 0 7px;
+  }
+}
+/* 超窄屏（≤360px）：避免主标题末字单独换行 */
+@media (max-width: 360px) {
+  .hero h1 {
+    font-size: 30px;
   }
 }
 
@@ -2423,7 +2498,7 @@ body.dl-modal-open {
 }
 .dl-channels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px;
   margin-top: 22px;
 }
@@ -3302,7 +3377,7 @@ html[data-theme="dark"] .extra-link:hover {
   margin: 16px auto 0;
 }
 .hero-extras-label {
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.96);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.04em;
@@ -3313,10 +3388,10 @@ html[data-theme="dark"] .extra-link:hover {
   align-items: center;
   gap: 8px;
   padding: 6px 12px 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--ink);
   text-decoration: none;
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
@@ -3325,8 +3400,8 @@ html[data-theme="dark"] .extra-link:hover {
 }
 .hero-extra-link:hover {
   transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.48);
+  background: #fff;
+  border-color: #fff;
 }
 .hero-extra-badge {
   display: inline-flex;
@@ -3335,7 +3410,8 @@ html[data-theme="dark"] .extra-link:hover {
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(27, 117, 104, 0.12);
+  color: var(--brand);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -3348,13 +3424,36 @@ html[data-theme="dark"] .extra-link:hover {
   text-align: left;
 }
 .hero-extra-text small {
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--muted);
   font-size: 10px;
   font-weight: 500;
 }
 .hero-extra-text strong {
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 650;
+}
+html[data-theme="dark"] .hero-extras-label {
+  color: rgba(255, 255, 255, 0.86);
+}
+html[data-theme="dark"] .hero-extra-link {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #fff;
+}
+html[data-theme="dark"] .hero-extra-link:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+html[data-theme="dark"] .hero-extra-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+html[data-theme="dark"] .hero-extra-text small {
+  color: rgba(255, 255, 255, 0.78);
+}
+html[data-theme="dark"] .hero-extra-text strong {
+  color: #fff;
 }
 
 /* 下载弹窗内扩展与工具入口 */

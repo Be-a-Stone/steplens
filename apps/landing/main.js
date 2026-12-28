@@ -198,21 +198,16 @@
     if (!dlChannelList) return;
     dlChannelList.innerHTML = "";
     const channels = Array.isArray(DOWNLOAD_CONFIG.channels) ? DOWNLOAD_CONFIG.channels : [];
-    channels.forEach((channel) => {
+    // 只展示已配置可用链接的渠道，未填写 URL 的渠道不进入弹窗，避免出现一排“待补充”占位。
+    const availableChannels = channels.filter((channel) => !!resolveChannelUrl(channel, targetId));
+    availableChannels.forEach((channel) => {
       const url = resolveChannelUrl(channel, targetId);
-      const available = !!url;
-      const item = document.createElement(available ? "a" : "button");
-      item.className = available ? "dl-channel" : "dl-channel pending";
+      const item = document.createElement("a");
+      item.className = "dl-channel";
       item.dataset.channelId = channel.id || "";
-      if (available) {
-        item.href = url;
-        item.target = "_blank";
-        item.rel = "noreferrer";
-      } else {
-        item.type = "button";
-        item.disabled = true;
-        item.setAttribute("aria-disabled", "true");
-      }
+      item.href = url;
+      item.target = "_blank";
+      item.rel = "noreferrer";
       const mark = document.createElement("span");
       mark.className = "dl-channel-mark";
       mark.textContent = channel.mark || channelText(channel, "name", lang).slice(0, 2) || "↓";
@@ -221,23 +216,15 @@
       const name = document.createElement("b");
       name.textContent = channelText(channel, "name", lang);
       const desc = document.createElement("small");
-      desc.textContent =
-        channelText(channel, "desc", lang) ||
-        (available ? url : lang === "en" ? "Link coming soon" : "链接待补充");
+      desc.textContent = channelText(channel, "desc", lang) || url;
       body.append(name, desc);
       const state = document.createElement("span");
       state.className = "dl-channel-state";
-      state.textContent = available
-        ? lang === "en"
-          ? "Open"
-          : "前往下载"
-        : lang === "en"
-          ? "Soon"
-          : "待补充";
+      state.textContent = lang === "en" ? "Open" : "前往下载";
       item.append(mark, body, state);
       dlChannelList.append(item);
     });
-    if (!channels.length) {
+    if (!availableChannels.length) {
       const empty = document.createElement("p");
       empty.className = "dl-modal-empty";
       empty.textContent = lang === "en" ? "No download sources configured yet." : "暂未配置下载渠道。";
@@ -245,6 +232,7 @@
     }
   }
 
+  // .page 在下方语言切换逻辑中已声明，这里直接复用（仅打开弹窗时才会读取）
   function openDownloadModal(targetId, opener) {
     if (!dlModal) return;
     dlModalTargetId = targetId || "windowsInstaller";
@@ -253,6 +241,7 @@
     renderDownloadModal();
     dlModal.hidden = false;
     document.body.classList.add("dl-modal-open");
+    if (pageRoot) pageRoot.inert = true;
     window.requestAnimationFrame(() => {
       if (dlModalClose) dlModalClose.focus();
     });
@@ -262,6 +251,7 @@
     if (!dlModal || dlModal.hidden) return;
     dlModal.hidden = true;
     document.body.classList.remove("dl-modal-open");
+    if (pageRoot) pageRoot.inert = false;
     if (dlModalOpener && typeof dlModalOpener.focus === "function") dlModalOpener.focus();
   }
 
@@ -271,9 +261,29 @@
     });
     if (dlModalClose) dlModalClose.addEventListener("click", closeDownloadModal);
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !dlModal.hidden) {
+      if (dlModal.hidden) return;
+      if (e.key === "Escape") {
         e.preventDefault();
         closeDownloadModal();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      // 把 Tab 焦点约束在弹窗内部，关闭后由 closeDownloadModal 归还给触发按钮
+      const focusables = Array.from(
+        dlModal.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => el.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !dlModal.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dlModal.contains(active)) {
+        e.preventDefault();
+        first.focus();
       }
     });
   }
