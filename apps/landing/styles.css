@@ -7955,3 +7955,67 @@ html[data-theme="dark"] body:not(.docs-body) .extra-card:hover {
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow: var(--lg-ring), 0 40px 80px -30px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(86, 215, 191, 0.2);
 }
+
+/* ---------- C5：下载弹窗 + 页脚 + 移动端降档 ---------- */
+
+/* 下载弹窗：强玻璃面板（backdrop blur8 保留），渠道列表结构不动 */
+body:not(.docs-body) .dl-modal {
+  background: var(--lg-tint-strong);
+  border-color: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), 0 30px 80px -24px rgba(6, 30, 44, 0.5), 0 10px 26px -12px rgba(6, 30, 44, 0.3);
+}
+html[data-theme="dark"] body:not(.docs-body) .dl-modal {
+  background: var(--lg-tint-strong);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: var(--lg-ring), 0 30px 80px -24px rgba(0, 0, 0, 0.7);
+}
+
+/* 页脚：sticky 揭示层保持实心（backdrop 采样无意义），仅顶高光对齐 lg */
+body:not(.docs-body) .footer {
+  box-shadow: inset 0 1px 0 var(--lg-hi), 0 -24px 60px -40px rgba(0, 0, 0, 0.5);
+}
+
+/* 移动端降档：blur 收窄、去 saturate、tint 提高不透明度保可读 */
+@media (max-width: 640px) {
+  body:not(.docs-body) .hero .badge,
+  body:not(.docs-body) .actions .dl.light,
+  body:not(.docs-body) .actions .dl.dark,
+  body:not(.docs-body) .stage-switch-btn,
+  body:not(.docs-body) .stage-float {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  body:not(.docs-body) .nav.scrolled,
+  body:not(.docs-body) .hero-trust,
+  body:not(.docs-body) .hero-extras,
+  body:not(.docs-body) .hero .more a {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  body:not(.docs-body) .voice,
+  body:not(.docs-body) .plan-col,
+  body:not(.docs-body) .extra-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  body:not(.docs-body) .voice {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(247, 251, 250, 0.72));
+  }
+  body:not(.docs-body) .plan-col,
+  body:not(.docs-body) .extra-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(244, 249, 248, 0.74));
+  }
+  html[data-theme="dark"] body:not(.docs-body) .voice {
+    background: linear-gradient(180deg, rgba(26, 33, 38, 0.8), rgba(15, 20, 24, 0.72));
+  }
+  html[data-theme="dark"] body:not(.docs-body) .plan-col,
+  html[data-theme="dark"] body:not(.docs-body) .extra-card {
+    background: linear-gradient(180deg, rgba(22, 29, 33, 0.82), rgba(13, 18, 21, 0.74));
+  }
+  body:not(.docs-body) .dl-modal {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
