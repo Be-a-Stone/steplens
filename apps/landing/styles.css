@@ -7661,3 +7661,134 @@ html[data-theme="dark"] body:not(.docs-body) .bg-layer::after {
     radial-gradient(ellipse 46% 30% at 50% 16%, rgba(95, 224, 198, 0.08), rgba(95, 224, 198, 0) 70%),
     radial-gradient(ellipse 90% 34% at 50% 100%, rgba(0, 4, 8, 0.44), rgba(0, 4, 8, 0) 72%);
 }
+
+/* ---------- C2：导航 + Hero 玻璃化 ---------- */
+
+/* 吸顶导航：深色玻璃条 */
+body:not(.docs-body) .nav.scrolled {
+  background: var(--lg-tint-hero);
+  backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 30px -22px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] body:not(.docs-body) .nav.scrolled {
+  background: rgba(6, 11, 15, 0.52);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+/* 公告胶囊：白玻璃 pill + 折射亮环（深色主题改烟熏玻璃） */
+body:not(.docs-body) .hero .badge {
+  background: var(--lg-tint);
+  border-color: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), var(--lg-shadow);
+}
+body:not(.docs-body) .hero .badge:hover {
+  box-shadow: var(--lg-ring), 0 2px 5px rgba(10, 25, 35, 0.12), 0 18px 40px -18px rgba(10, 25, 35, 0.34);
+}
+html[data-theme="dark"] body:not(.docs-body) .hero .badge {
+  background: var(--lg-tint);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* 下载按钮：全部玻璃化（含主 CTA），双层亮环近似边缘折射 */
+body:not(.docs-body) .dl {
+  position: relative;
+  border-radius: 18px;
+}
+body:not(.docs-body) .actions .dl.light {
+  background: var(--lg-tint);
+  border-color: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), var(--lg-shadow);
+}
+body:not(.docs-body) .actions .dl.light:hover {
+  background: var(--lg-tint-strong);
+  box-shadow: var(--lg-ring), 0 2px 5px rgba(10, 25, 35, 0.12), 0 22px 46px -18px rgba(10, 25, 35, 0.36);
+}
+/* 主 CTA：深色烟熏玻璃（浅色主题）/ 亮玻璃（深色主题），顶部镜面高光 */
+body:not(.docs-body) .actions .dl.dark {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 42%), rgba(10, 18, 22, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    0 2px 5px rgba(4, 16, 24, 0.2),
+    0 18px 42px -18px rgba(4, 16, 24, 0.6);
+}
+body:not(.docs-body) .actions .dl.dark:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 46%), rgba(12, 22, 27, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(96, 224, 202, 0.25),
+    0 24px 50px -18px rgba(4, 16, 24, 0.65);
+}
+html[data-theme="dark"] body:not(.docs-body) .actions .dl.dark {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 42%), rgba(240, 248, 246, 0.78);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #0e1614;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.4),
+    0 2px 5px rgba(0, 0, 0, 0.25),
+    0 18px 42px -18px rgba(0, 0, 0, 0.65);
+}
+html[data-theme="dark"] body:not(.docs-body) .actions .dl.dark:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 46%), rgba(248, 252, 251, 0.9);
+}
+html[data-theme="dark"] body:not(.docs-body) .actions .dl.light {
+  background: var(--lg-tint);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: var(--lg-ring), var(--lg-shadow);
+}
+html[data-theme="dark"] body:not(.docs-body) .actions .dl.light:hover {
+  background: rgba(34, 43, 49, 0.8);
+}
+
+/* Windows 版本下拉：强玻璃菜单 */
+body:not(.docs-body) .dl-menu {
+  background: var(--lg-tint-strong);
+  border-color: rgba(255, 255, 255, 0.7);
+  border-radius: 18px;
+  backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), 0 22px 52px -18px rgba(4, 24, 34, 0.5);
+}
+html[data-theme="dark"] body:not(.docs-body) .dl-menu {
+  background: var(--lg-tint-strong);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Hero 信任条 / 扩展船坞 / 底部链接：暗幕上的深玻璃 + 亮环 */
+body:not(.docs-body) .hero-trust,
+body:not(.docs-body) .hero-extras {
+  background: var(--lg-tint-hero);
+  border-color: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 14px 34px -24px rgba(0, 0, 0, 0.55);
+}
+body:not(.docs-body) .hero .more a {
+  background: var(--lg-tint-hero);
+  border-color: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+body:not(.docs-body) .hero .more a:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.38);
+}
