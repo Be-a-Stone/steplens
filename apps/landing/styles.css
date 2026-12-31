@@ -8100,3 +8100,21 @@ body:not(.docs-body) .actions > [data-platform][data-detected="true"]::after {
 html[lang="en"] body:not(.docs-body) .actions > [data-platform][data-detected="true"]::after {
   content: "This device";
 }
+
+/* Beta 版本徽标：GlassBadge（跑马灯玻璃胶囊）。材质/动画由组件负责，
+   这里只放宽默认 w-16/h-22 以容纳版本号文案，并对齐旧 .badge 的居中布局。 */
+#betaGlassBadge {
+  display: flex;
+  justify-content: center;
+}
+#betaGlassBadge [data-glass-host] {
+  flex: none;
+  width: 196px;
+  height: 28px;
+  font-size: 12.5px;
+  /* 组件默认品牌蓝底，改为品牌青绿玻璃 tint */
+  background: rgba(27, 117, 104, 0.55);
+}
+html[data-theme="dark"] #betaGlassBadge [data-glass-host] {
+  background: rgba(47, 163, 145, 0.35);
+}

@@ -40,11 +40,11 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="vendor/liquidglass-vue.css?v=20270101h" />
-    <link rel="stylesheet" href="styles.css?v=20270101h" />
-    <script src="download-config.js?v=20270101h" defer></script>
-    <script src="main.js?v=20270101h" defer></script>
-    <script src="vendor/steplens-glass-dropdown.js?v=20270101h" defer></script>
+    <link rel="stylesheet" href="vendor/liquidglass-vue.css?v=20270101j" />
+    <link rel="stylesheet" href="styles.css?v=20270101j" />
+    <script src="download-config.js?v=20270101j" defer></script>
+    <script src="main.js?v=20270101j" defer></script>
+    <script src="vendor/steplens-glass-dropdown.js?v=20270101j" defer></script>
   </head>
   <body>
     <div class="page">
@@ -122,10 +122,8 @@
       </nav>
 
       <header class="hero" id="top">
-        <div class="badge">
-          <b>Beta 版</b>
-          1.0.0-beta.2
-        </div>
+        <!-- Beta 版本徽标：@thegw/liquidglass-vue GlassBadge（同一预打包产物） -->
+        <div id="betaGlassBadge"></div>
         <h1>把每一次操作，<br /><span>变成清晰的分步文档</span></h1>
         <p class="lede">
           安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤。纯本地，支持 HTML、Markdown、Word 与 PDF。
