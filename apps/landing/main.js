@@ -515,7 +515,7 @@
       starsError: "Star 数暂时无法获取，可点击前往 GitHub 查看",
       starsFallback: "暂不可用",
       winMenuLabel: "选择 Windows 版本",
-      themeColor: "#2f6f7f",
+      themeColor: "#2c5a68",
     },
     en: {
       title: "StepLens — Turn every interaction into a clear step-by-step guide",
@@ -533,7 +533,7 @@
       starsError: "Star count is temporarily unavailable — click to view on GitHub",
       starsFallback: "Unavailable",
       winMenuLabel: "Choose Windows version",
-      themeColor: "#0b1013",
+      themeColor: "#070c10",
     },
   };
 

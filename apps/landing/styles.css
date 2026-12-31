@@ -7553,3 +7553,111 @@ html[data-theme="dark"] .extra-link {
     display: none;
   }
 }
+
+/* ============================================================
+   Liquid Glass —— 液态玻璃主题段
+   参考 liquidglass-vue.cn 材质配方：半透明 tint + backdrop blur +
+   1px 半透明边 + 双层 inset 亮环（折射高光近似）+ 柔和外阴影。
+   折射不用 SVG feDisplacementMap（Safari 不支持 backdrop-filter:url()，
+   feImage data-URI 在 WebKit 有渲染 bug），用纯 CSS 亮环 + 镜面渐变近似。
+   全部带 body:not(.docs-body) 隔离（docs.html 共用本文件）。
+   ============================================================ */
+
+:root {
+  --lg-blur: 14px;
+  --lg-blur-lg: 20px;
+  --lg-sat: 1.6;
+  --lg-tint: rgba(255, 255, 255, 0.62);
+  --lg-tint-strong: rgba(255, 255, 255, 0.8);
+  /* 暗幕上的深色玻璃（nav / hero 附件条） */
+  --lg-tint-hero: rgba(10, 28, 38, 0.32);
+  --lg-edge: rgba(10, 25, 35, 0.1);
+  --lg-hi: rgba(255, 255, 255, 0.9);
+  --lg-ring:
+    inset 0 1px 0 var(--lg-hi),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+  --lg-shadow:
+    0 1px 3px rgba(10, 25, 35, 0.1),
+    0 14px 34px -18px rgba(10, 25, 35, 0.28);
+  --lg-spec: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 40%);
+  --lg-r: 22px;
+  --lg-pill: 999px;
+  /* 页面基底色（同时用于 body / .page-content / theme-color） */
+  --lg-base: #2c5a68;
+}
+html[data-theme="dark"] {
+  --lg-tint: rgba(24, 30, 34, 0.66);
+  --lg-tint-strong: rgba(20, 26, 30, 0.82);
+  --lg-tint-hero: rgba(8, 14, 18, 0.4);
+  --lg-edge: rgba(255, 255, 255, 0.12);
+  --lg-hi: rgba(255, 255, 255, 0.16);
+  --lg-ring:
+    inset 0 1px 0 var(--lg-hi),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --lg-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    0 14px 34px -18px rgba(0, 0, 0, 0.55);
+  --lg-spec: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 40%);
+  --lg-base: #070c10;
+}
+
+/* ---------- 背景：CSS 渐变光斑（替代像素风景图，保留顶部暗幕保白字对比） ----------
+   色团用 radial-gradient 本身柔化，不加 filter:blur —— 光栅一次即可，滚动零开销。 */
+body:not(.docs-body) {
+  background-color: var(--lg-base);
+}
+body:not(.docs-body) .bg-layer {
+  background-color: var(--lg-base);
+  background-image:
+    /* 顶部暗幕：浅色主题下白色 Hero 文案对比度 ≥ 4.5:1 */
+    linear-gradient(
+      to bottom,
+      rgba(6, 30, 46, 0.5) 0%,
+      rgba(6, 30, 46, 0.46) 52%,
+      rgba(6, 30, 46, 0.26) 72%,
+      rgba(6, 30, 46, 0.06) 88%,
+      rgba(6, 30, 46, 0) 100%
+    ),
+    radial-gradient(ellipse 52% 42% at 16% 20%, rgba(64, 206, 184, 0.5), rgba(64, 206, 184, 0) 70%),
+    radial-gradient(ellipse 46% 40% at 86% 14%, rgba(96, 165, 250, 0.42), rgba(96, 165, 250, 0) 70%),
+    radial-gradient(ellipse 50% 44% at 74% 66%, rgba(167, 139, 250, 0.32), rgba(167, 139, 250, 0) 72%),
+    radial-gradient(ellipse 56% 46% at 22% 82%, rgba(45, 160, 190, 0.42), rgba(45, 160, 190, 0) 72%),
+    radial-gradient(ellipse 40% 34% at 52% 44%, rgba(125, 235, 210, 0.24), rgba(125, 235, 210, 0) 70%),
+    linear-gradient(168deg, #2e6472 0%, #275666 46%, #20495c 100%);
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: auto;
+}
+html[data-theme="dark"] body:not(.docs-body) .bg-layer {
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(2, 8, 12, 0.42) 0%,
+      rgba(2, 8, 12, 0.3) 56%,
+      rgba(2, 8, 12, 0.08) 84%,
+      rgba(2, 8, 12, 0) 100%
+    ),
+    radial-gradient(ellipse 52% 42% at 16% 20%, rgba(38, 150, 132, 0.3), rgba(38, 150, 132, 0) 70%),
+    radial-gradient(ellipse 46% 40% at 86% 14%, rgba(56, 110, 190, 0.26), rgba(56, 110, 190, 0) 70%),
+    radial-gradient(ellipse 50% 44% at 74% 66%, rgba(118, 92, 200, 0.22), rgba(118, 92, 200, 0) 72%),
+    radial-gradient(ellipse 56% 46% at 22% 82%, rgba(24, 100, 130, 0.3), rgba(24, 100, 130, 0) 72%),
+    radial-gradient(ellipse 40% 34% at 52% 44%, rgba(64, 190, 165, 0.14), rgba(64, 190, 165, 0) 70%),
+    linear-gradient(168deg, #0b141a 0%, #081015 48%, #060c11 100%);
+}
+body:not(.docs-body) .page-content {
+  background-color: var(--lg-base);
+}
+/* 聚光/暗角与新背景协调（覆写 L6230 段） */
+body:not(.docs-body) .bg-layer::after {
+  background:
+    radial-gradient(ellipse 46% 30% at 50% 16%, rgba(160, 245, 228, 0.14), rgba(160, 245, 228, 0) 70%),
+    radial-gradient(ellipse 90% 34% at 50% 100%, rgba(4, 18, 28, 0.34), rgba(4, 18, 28, 0) 72%);
+}
+html[data-theme="dark"] body:not(.docs-body) .bg-layer::after {
+  background:
+    radial-gradient(ellipse 46% 30% at 50% 16%, rgba(95, 224, 198, 0.08), rgba(95, 224, 198, 0) 70%),
+    radial-gradient(ellipse 90% 34% at 50% 100%, rgba(0, 4, 8, 0.44), rgba(0, 4, 8, 0) 72%);
+}
