@@ -67,11 +67,15 @@
     document.documentElement.dataset.platform = platform;
     platformButtons.forEach((el) => {
       const matched = el.dataset.platform === platform;
+      // 旧手工 .dl 按钮（若存在）继续切换深浅样式
       const dl = el.classList.contains("dl") ? el : el.querySelector(".dl");
-      if (!dl) return;
-      dl.classList.toggle("dark", matched);
-      dl.classList.toggle("light", !matched);
-      dl.setAttribute("data-detected", matched ? "true" : "false");
+      if (dl) {
+        dl.classList.toggle("dark", matched);
+        dl.classList.toggle("light", !matched);
+      }
+      // 液态玻璃组件宿主（#winGlassDropdown / #macGlassButton / #androidGlassButton）：
+      // data-detected 挂在宿主上，由 styles.css 渲染「本机」角标
+      el.setAttribute("data-detected", matched ? "true" : "false");
     });
     planColumns.forEach((col) => {
       const matched = col.dataset.platform === platform;
