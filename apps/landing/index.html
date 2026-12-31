@@ -30,8 +30,8 @@
       content="安静记录点击、快捷键与滚动，自动圈选控件并生成可导出的图文步骤；支持 HTML、Markdown、Word 与 PDF。纯本地操作。"
     />
     <meta name="twitter:image" content="https://lyq.homes/assets/logo-light.png" />
-    <link rel="icon" type="image/png" href="assets/icon.png?v=20270101e" />
-    <link rel="apple-touch-icon" href="assets/icon.png?v=20270101e" />
+    <link rel="icon" type="image/png" href="assets/icon.png?v=20270101f" />
+    <link rel="apple-touch-icon" href="assets/icon.png?v=20270101f" />
     <script>
       (function () {
         try {
@@ -40,9 +40,11 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="styles.css?v=20270101e" />
-    <script src="download-config.js?v=20270101e" defer></script>
-    <script src="main.js?v=20270101e" defer></script>
+    <link rel="stylesheet" href="vendor/liquidglass-vue.css?v=20270101g" />
+    <link rel="stylesheet" href="styles.css?v=20270101g" />
+    <script src="download-config.js?v=20270101g" defer></script>
+    <script src="main.js?v=20270101g" defer></script>
+    <script src="vendor/steplens-glass-dropdown.js?v=20270101g" defer></script>
   </head>
   <body>
     <div class="page">
@@ -130,44 +132,8 @@
         </p>
 
         <div class="actions" aria-label="下载 StepLens">
-          <div class="dl-wrap" data-platform="windows">
-            <button
-              type="button"
-              class="dl dark dl-trigger"
-              id="winDownloadBtn"
-              aria-haspopup="true"
-              aria-expanded="false"
-              aria-controls="winDownloadMenu"
-            >
-              <span class="dl-sheen" aria-hidden="true"></span>
-              <svg class="dl-os-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3.5 5.5 11 4.4v7.1H3.5zM12 4.2 20.5 3v8.5H12zM3.5 12.6H11v7.1l-7.5-1.1zM12 12.6h8.5V21L12 19.8z" />
-              </svg>
-              <span>
-                <small>下载 · 选择版本</small>
-                <strong>Windows</strong>
-              </span>
-              <svg class="dl-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            <div class="dl-menu" id="winDownloadMenu" role="menu" aria-label="选择 Windows 版本" hidden>
-              <button type="button" class="dl-item" role="menuitem" data-dl-target="windowsInstaller">
-                <span class="di-main">
-                  <b>安装包</b>
-                  <small>StepLens_1.0.0-beta.2_x64-setup.exe</small>
-                </span>
-                <span class="di-tag">本机</span>
-              </button>
-              <button type="button" class="dl-item" role="menuitem" data-dl-target="windowsPortable">
-                <span class="di-main">
-                  <b>便携版</b>
-                  <small>StepLens_1.0.0-beta.2_x64-portable.exe</small>
-                </span>
-                <span class="di-tag">免安装</span>
-              </button>
-            </div>
-          </div>
+          <!-- Windows 下载：@thegw/liquidglass-vue GlassDropdownMenu（预打包产物 vendor/，含 Vue runtime） -->
+          <div id="winGlassDropdown" data-platform="windows"></div>
           <button type="button" class="dl light" data-platform="macos" data-dl-target="macos">
               <span class="dl-sheen" aria-hidden="true"></span>
             <svg class="dl-os-icon" viewBox="0 0 1024 1024" aria-hidden="true">

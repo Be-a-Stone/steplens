@@ -8019,3 +8019,21 @@ body:not(.docs-body) .footer {
     -webkit-backdrop-filter: blur(12px);
   }
 }
+
+/* ============================================================
+   逐组件精修（按用户标注）
+   ============================================================ */
+
+/* 标注 4：Windows 下载按钮改用 @thegw/liquidglass-vue GlassDropdownMenu
+   （vendor/steplens-glass-dropdown.js，真实 WebGL 折射 + 弹簧动画）。
+   这里只做布局对位：与相邻 .dl 按钮同高居中。 */
+#winGlassDropdown {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+}
+#winGlassDropdown [data-slot="menu-trigger"] {
+  height: 58px;
+  padding: 0 26px;
+  font-size: 16px;
+}

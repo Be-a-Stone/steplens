@@ -80,56 +80,10 @@
     });
   }
 
-  const winDropdowns = Array.from(document.querySelectorAll(".dl-wrap[data-platform='windows']")).map(
-    (wrap) => ({
-      wrap,
-      btn: wrap.querySelector(".dl-trigger"),
-      menu: wrap.querySelector(".dl-menu"),
-    }),
-  );
-
-  function closeWinMenu(item) {
-    if (!item || !item.btn || !item.menu) return;
-    item.menu.hidden = true;
-    item.btn.setAttribute("aria-expanded", "false");
-  }
-
-  function closeAllWinMenus(except) {
-    winDropdowns.forEach((item) => {
-      if (item.menu !== except) closeWinMenu(item);
-    });
-  }
-
-  winDropdowns.forEach((item) => {
-    const { wrap, btn, menu } = item;
-    if (!wrap || !btn || !menu) return;
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const willOpen = menu.hidden;
-      closeAllWinMenus(menu);
-      menu.hidden = !willOpen;
-      btn.setAttribute("aria-expanded", String(willOpen));
-    });
-    menu.addEventListener("click", (e) => {
-      if (e.target.closest("[data-dl-target], a")) closeWinMenu(item);
-    });
-  });
-
-  document.addEventListener("click", (e) => {
-    winDropdowns.forEach((item) => {
-      if (!item.menu || item.menu.hidden) return;
-      if (item.wrap && !item.wrap.contains(e.target)) closeWinMenu(item);
-    });
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    winDropdowns.forEach((item) => {
-      if (item.menu && !item.menu.hidden) {
-        closeWinMenu(item);
-        if (item.btn) item.btn.focus();
-      }
-    });
-  });
+  // Windows 版本下拉已改用 @thegw/liquidglass-vue GlassDropdownMenu
+  // （vendor/steplens-glass-dropdown.js 自行管理开合与焦点），这里只保留空集合以兼容旧调用点。
+  const winDropdowns = [];
+  function closeWinMenu() {}
 
   /* ---------------- 下载途径选择弹窗 ---------------- */
   // 渠道配置集中在 download-config.js 的 window.STEPLENS_DOWNLOAD_CONFIG
