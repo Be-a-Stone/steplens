@@ -7872,3 +7872,86 @@ body:not(.docs-body) .android-device {
     0 34px 80px -24px rgba(6, 34, 48, 0.55),
     0 0 44px -10px rgba(64, 206, 184, 0.16);
 }
+
+/* ---------- C4：功能卡与下载区玻璃化 ---------- */
+
+/* 功能特性卡：降不透明度让光斑透出，序号水印/高光线保留 */
+body:not(.docs-body) .voice {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(247, 251, 250, 0.55));
+  border-color: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), 0 26px 56px -28px rgba(4, 24, 34, 0.45), 0 2px 6px rgba(4, 24, 34, 0.07);
+}
+body:not(.docs-body) .voice:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(249, 252, 251, 0.68));
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--lg-ring), 0 34px 68px -28px rgba(4, 24, 34, 0.5),
+    0 0 0 1px rgba(86, 215, 191, 0.2), 0 18px 42px -24px rgba(47, 179, 157, 0.35);
+}
+html[data-theme="dark"] body:not(.docs-body) .voice {
+  background: linear-gradient(180deg, rgba(26, 33, 38, 0.66), rgba(15, 20, 24, 0.56));
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: var(--lg-ring), 0 26px 56px -28px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+html[data-theme="dark"] body:not(.docs-body) .voice:hover {
+  background: linear-gradient(180deg, rgba(32, 41, 47, 0.78), rgba(19, 25, 29, 0.68));
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: var(--lg-ring), 0 34px 68px -28px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(86, 215, 191, 0.22);
+}
+
+/* 下载方案卡：玻璃化 + 亮环，缎带与 is-current 品牌光环保留 */
+body:not(.docs-body) .plan-col {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(244, 249, 248, 0.62));
+  border-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(4, 24, 34, 0.5), 0 10px 24px -14px rgba(4, 24, 34, 0.24);
+}
+body:not(.docs-body) .plan-col:hover {
+  box-shadow: var(--lg-ring), 0 42px 84px -30px rgba(4, 24, 34, 0.55), 0 14px 30px -16px rgba(4, 24, 34, 0.28);
+}
+body:not(.docs-body) .plan-col.is-current {
+  border-color: rgba(47, 179, 157, 0.6);
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(4, 24, 34, 0.5),
+    0 0 0 1px rgba(47, 179, 157, 0.35), 0 22px 54px -26px rgba(47, 179, 157, 0.4);
+}
+body:not(.docs-body) .plan-col.is-current:hover {
+  box-shadow: var(--lg-ring), 0 42px 84px -30px rgba(4, 24, 34, 0.55),
+    0 0 0 1px rgba(47, 179, 157, 0.4), 0 26px 60px -24px rgba(47, 179, 157, 0.5);
+}
+html[data-theme="dark"] body:not(.docs-body) .plan-col {
+  background: linear-gradient(180deg, rgba(22, 29, 33, 0.72), rgba(13, 18, 21, 0.62));
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(0, 0, 0, 0.72), 0 10px 24px -14px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] body:not(.docs-body) .plan-col:hover {
+  box-shadow: var(--lg-ring), 0 42px 84px -30px rgba(0, 0, 0, 0.78), 0 14px 30px -16px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] body:not(.docs-body) .plan-col.is-current {
+  border-color: rgba(111, 214, 197, 0.55);
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(111, 214, 197, 0.3), 0 22px 54px -26px rgba(64, 206, 184, 0.3);
+}
+
+/* 扩展与工具卡：玻璃化 + 亮环 */
+body:not(.docs-body) .extra-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(245, 250, 249, 0.58));
+  border-color: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--lg-sat));
+  box-shadow: var(--lg-ring), 0 34px 72px -30px rgba(4, 24, 34, 0.5), 0 10px 24px -14px rgba(4, 24, 34, 0.24);
+}
+body:not(.docs-body) .extra-card:hover {
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--lg-ring), 0 40px 80px -30px rgba(4, 24, 34, 0.55), 0 0 0 1px rgba(86, 215, 191, 0.2);
+}
+html[data-theme="dark"] body:not(.docs-body) .extra-card {
+  background: linear-gradient(180deg, rgba(22, 29, 33, 0.72), rgba(13, 18, 21, 0.62));
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: var(--lg-ring), 0 34px 72px -30px rgba(0, 0, 0, 0.72), 0 10px 24px -14px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] body:not(.docs-body) .extra-card:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: var(--lg-ring), 0 40px 80px -30px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(86, 215, 191, 0.2);
+}
