@@ -358,12 +358,6 @@ header .pill > a.home::before {
   cursor: not-allowed;
 }
 
-/* ============ 页脚猫咪 logo：已隐藏 ============ */
-/* 用户要求取消页脚的纯动物 logo 展示。 */
-.steplens-horse-wrap {
-  display: none !important;
-}
-
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
