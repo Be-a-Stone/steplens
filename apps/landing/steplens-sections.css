@@ -34,6 +34,31 @@ body {
 .css-cjx5gc.gathered .after,
 .css-cjx5gc.swapped .after { visibility: visible; }
 .css-cjx5gc.swapped .after .word { opacity: 1; }
+
+/* 用 StepLens 纯动物（猫）logo 替换参考站导航胶囊左侧的内联 SVG 马。
+   SVG 由 chrome 的 React 组件渲染，不便直接改 vendor 代码；
+   这里把 SVG 隐藏，并在父级 <a class="home"> 上用背景图代替。 */
+header .pill > a.home {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  min-height: 22px;
+}
+header .pill > a.home > svg[viewBox="0 0 25 21"] {
+  display: none !important;
+}
+header .pill > a.home::before {
+  content: "";
+  display: inline-block;
+  width: 26px;
+  height: 24px;
+  background-image: url("/assets/steplens-cat-mark.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
