@@ -8599,3 +8599,160 @@ html[data-theme="dark"] #betaGlassBadge [data-glass-host][data-glass-ready] {
   background: rgba(47, 163, 145, 0.35) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
 }
+
+/* ============================================================
+   去多余发光与渐变：彩色光晕一律移除，品牌渐变改纯色，
+   仅保留玻璃材质本身的中性亮环/柔和投影与背景光斑。
+   ============================================================ */
+
+/* --- 彩色光晕移除 --- */
+body:not(.docs-body) .hero::before {
+  display: none; /* Hero 顶部青绿聚光 */
+}
+body:not(.docs-body) .stage::before {
+  display: none; /* Tour 展示区椭圆光晕 */
+}
+body:not(.docs-body) .hero .badge::before {
+  box-shadow: none; /* 公告胶囊圆点光晕 */
+}
+body:not(.docs-body) .hero-trust-item svg {
+  filter: none; /* 信任条图标荧光 */
+}
+body:not(.docs-body) .stage-hint::before {
+  box-shadow: none; /* 提示圆点光晕 */
+}
+body:not(.docs-body) .live h2::after,
+body:not(.docs-body) .voices h2::after,
+body:not(.docs-body) .cta h2::after {
+  background: var(--brand-bright);
+  box-shadow: none; /* 标题下划线：渐变+光晕 → 纯色 */
+}
+body:not(.docs-body) .plan-col.is-current::before {
+  background: var(--brand-bright);
+  box-shadow: none; /* 当前设备卡顶部缎带光晕 */
+}
+body:not(.docs-body) .plan-col.is-current,
+body:not(.docs-body) .plan-col.is-current:hover {
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(4, 24, 34, 0.5),
+    0 0 0 1px rgba(47, 179, 157, 0.35); /* 去掉青绿扩散光 */
+}
+html[data-theme="dark"] body:not(.docs-body) .plan-col.is-current,
+html[data-theme="dark"] body:not(.docs-body) .plan-col.is-current:hover {
+  box-shadow: var(--lg-ring), 0 36px 74px -30px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(111, 214, 197, 0.3);
+}
+body:not(.docs-body) .voice:hover {
+  box-shadow: var(--lg-ring), 0 34px 68px -28px rgba(4, 24, 34, 0.5),
+    0 0 0 1px rgba(86, 215, 191, 0.2); /* 去掉青绿扩散光 */
+}
+html[data-theme="dark"] body:not(.docs-body) .voice:hover {
+  box-shadow: var(--lg-ring), 0 34px 68px -28px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(86, 215, 191, 0.22);
+}
+body:not(.docs-body) .extra-card:hover {
+  box-shadow: var(--lg-ring), 0 40px 80px -30px rgba(4, 24, 34, 0.55),
+    0 0 0 1px rgba(86, 215, 191, 0.2);
+}
+html[data-theme="dark"] body:not(.docs-body) .extra-card:hover {
+  box-shadow: var(--lg-ring), 0 40px 80px -30px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(86, 215, 191, 0.2);
+}
+/* mock 外框与 Android 机身的品牌光环 */
+body:not(.docs-body) .sl-desk {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 44px 92px -30px rgba(3, 22, 32, 0.62),
+    0 14px 30px -12px rgba(3, 22, 32, 0.36);
+}
+html[data-theme="dark"] body:not(.docs-body) .sl-desk {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 44px 92px -30px rgba(0, 0, 0, 0.8),
+    0 14px 30px -12px rgba(0, 0, 0, 0.55);
+}
+body:not(.docs-body) .android-device {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 34px 80px -24px rgba(6, 34, 48, 0.55);
+}
+/* Android mock 内图标光晕 */
+body:not(.docs-body) .phone-icon {
+  background: var(--brand);
+  box-shadow: none;
+}
+
+/* --- 品牌渐变 → 纯色（保留 hover 深浅变化） --- */
+body:not(.docs-body) .hero .badge b {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html[data-theme="dark"] body:not(.docs-body) .hero .badge b {
+  background: var(--brand-bright);
+  box-shadow: none;
+}
+body:not(.docs-body) .sf-icon {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+body:not(.docs-body) .plan-popular {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html[data-theme="dark"] body:not(.docs-body) .plan-popular {
+  background: var(--brand-bright);
+  box-shadow: none;
+}
+/* 导航下载 CTA */
+body:not(.docs-body) .nav .download-pill.lg-nav-el {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+body:not(.docs-body) .nav .download-pill.lg-nav-el:hover {
+  background: var(--brand-2);
+}
+html[data-theme="dark"] body:not(.docs-body) .nav .download-pill.lg-nav-el {
+  background: var(--brand-bright);
+  box-shadow: none;
+}
+html[data-theme="dark"] body:not(.docs-body) .nav .download-pill.lg-nav-el:hover {
+  background: #8fe6d6;
+}
+/* Tour 切换 active */
+body:not(.docs-body) .stage-switch .lg-wrap > .stage-switch-btn.active {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html[data-theme="dark"] body:not(.docs-body) .stage-switch .lg-wrap > .stage-switch-btn.active {
+  background: var(--brand-bright);
+  box-shadow: none;
+}
+/* 扩展卡 primary 下载按钮 */
+.extra-actions .lg-wrap > .extra-btn.primary {
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.extra-actions .lg-wrap > .extra-btn.primary:hover {
+  background: var(--brand-2);
+}
+html[data-theme="dark"] .extra-actions .lg-wrap > .extra-btn.primary {
+  background: var(--brand-bright);
+  color: #06231d;
+  box-shadow: none;
+}
+html[data-theme="dark"] .extra-actions .lg-wrap > .extra-btn.primary:hover {
+  background: #8fe6d6;
+}
+/* Hero 大标题第二行：渐变文字 → 纯色 */
+body:not(.docs-body) .hero h1 span {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
+  color: #c9f2dc;
+  filter: none;
+  text-shadow: 0 2px 4px rgba(5, 29, 44, 0.3);
+}
