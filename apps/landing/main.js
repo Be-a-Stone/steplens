@@ -324,6 +324,99 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 把参考站的 community / writing / small-talk 三个英文区域
+     替换为 StepLens 的中文内容：功能特性 / 使用场景 / 常见问题。 */
+  (function replaceBottomSections() {
+    function makeSection(title, subtitle, bodyHtml) {
+      return `
+        <div class="sl-section">
+          <h2 class="sl-title">${title}</h2>
+          ${subtitle ? `<p class="sl-sub">${subtitle}</p>` : ""}
+          ${bodyHtml}
+        </div>
+      `;
+    }
+
+    // Beyond work → 功能特性
+    const FEATURES = [
+      { t: "自动圈选", d: "边操作边截图，自动识别你点过的控件。" },
+      { t: "多格式导出", d: "一键导出 HTML、Markdown、Word、PDF。" },
+      { t: "本地优先", d: "所有数据保存在本机，无需账号、不上云。" },
+      { t: "AI 文案", d: "可选启用 AI 自动生成步骤说明。" },
+      { t: "步骤编辑", d: "标题、说明、打码、框选、文字标注都可改。" },
+      { t: "浏览器扩展", d: "Chrome / Edge 网页录制，操作即教程。" },
+    ];
+    const featuresHtml = `
+      <ul class="sl-grid sl-grid-3">
+        ${FEATURES.map((f) => `<li class="sl-cell"><b>${f.t}</b><span>${f.d}</span></li>`).join("")}
+      </ul>
+    `;
+
+    // Taste notes → 使用场景
+    const SCENARIOS = [
+      { t: "新人培训", d: "把常见操作录一遍，新人打开就能跟着做。" },
+      { t: "客户支持", d: "把解决步骤发给客户，不用再反复电话指导。" },
+      { t: "产品文档", d: "把每个功能的真实操作变成可维护的文档。" },
+      { t: "流程沉淀", d: "把团队内部的工作流程标准化、可复用。" },
+    ];
+    const scenariosHtml = `
+      <ul class="sl-grid sl-grid-2">
+        ${SCENARIOS.map((s) => `<li class="sl-cell"><b>${s.t}</b><span>${s.d}</span></li>`).join("")}
+      </ul>
+    `;
+
+    // Small talk → 常见问题
+    const FAQ = [
+      { q: "StepLens 是免费的吗？", a: "是的，目前 Beta 版完全免费，无需注册账号。" },
+      { q: "数据会上传到云端吗？", a: "不会。所有截图和文档都保存在你的本机，AI 文案为可选调用。" },
+      { q: "支持哪些平台？", a: "Windows 10/11、macOS 13+（Apple Silicon 与 Intel）、Android 7.0+。" },
+      { q: "AI 自动生成在所有端都能用吗？", a: "Windows 安装版完整支持；macOS 暂不支持；便携版不包含 AI 自动操控。" },
+      { q: "导出的文档能编辑吗？", a: "可以。HTML / Markdown 直接编辑，Word 用 Office 打开，PDF 适合分享。" },
+    ];
+    const faqHtml = `
+      <ul class="sl-faq">
+        ${FAQ.map((f) => `<li><b>${f.q}</b><p>${f.a}</p></li>`).join("")}
+      </ul>
+    `;
+
+    const SECTIONS = [
+      {
+        match: ".block.screen.community",
+        build: () => makeSection("功能与特性", "把每一次操作，变成清晰的分步文档。", featuresHtml),
+      },
+      {
+        match: "#writing.block.screen.writing",
+        build: () => makeSection("使用场景", "从团队到客户，都能找到用法。", scenariosHtml),
+      },
+      {
+        match: "#small-talk.block.talk",
+        build: () => makeSection("常见问题", "关于 StepLens 的一些答案。", faqHtml),
+      },
+    ];
+
+    function patch() {
+      SECTIONS.forEach(({ match, build }) => {
+        const el = document.querySelector(match);
+        if (!el) return;
+        if (el.dataset.steplensBottom === "1") return;
+        el.innerHTML = build();
+        el.dataset.steplensBottom = "1";
+      });
+    }
+
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
