@@ -36,6 +36,67 @@
     appearanceRoot.dataset.steplensAppearance = appearanceRoot.getAttribute("data-appearance") || "light";
   }
 
+  /* 把参考站导航里的 "Book a call" 按钮替换为 StepLens GitHub 仓库链接。
+     chrome 是 React 渲染的，按钮选择器：
+       - header a.right.cta （右上角双 pill 按钮：文本 pill + 圆 arrow pill）
+       - header a.bar-action （顶部栏的单一 action 按钮）
+     React 可能在 patch 之后再次重渲染，所以用 MutationObserver 持续监听。 */
+  (function replaceBookACall() {
+    const GITHUB_URL = "https://github.com/Be-a-Stone/steplens";
+    const GITHUB_LABEL = "Be-a-Stone/steplens";
+    const GITHUB_ICON_SVG =
+      '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.55 7.55 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+
+    function patchLink(a) {
+      // 改 href 与 aria-label
+      if (a.href !== GITHUB_URL) {
+        a.href = GITHUB_URL;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.setAttribute("aria-label", GITHUB_LABEL + " on GitHub");
+      }
+      a.dataset.steplensPatched = "1";
+
+      // 找文本 pill（.cta-pill 不带 .round 的那个）；
+      // 找不到的话退化到 <span> 子节点；都没有就直接 innerHTML 替换。
+      const textPill = a.querySelector(".cta-pill:not(.round)") || a.querySelector("span");
+      if (textPill && textPill.dataset.steplensPatched === "1") return; // 已 patch
+
+      if (textPill) {
+        textPill.innerHTML = GITHUB_ICON_SVG + "<span>" + GITHUB_LABEL + "</span>";
+        textPill.dataset.steplensPatched = "1";
+      } else {
+        a.innerHTML = GITHUB_ICON_SVG + "<span>" + GITHUB_LABEL + "</span>";
+      }
+    }
+
+    function scan() {
+      const candidates = document.querySelectorAll(
+        'a[href*="cal.com"], a[data-steplens-patched="1"]'
+      );
+      candidates.forEach(patchLink);
+    }
+
+    scan();
+    // 注意：右上角的 "Book a call" 不在 #root 内，而是在 body 直接子节点上。
+    // 所以 MutationObserver 装在 document.body 上。
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        scan();
+      });
+    });
+    mo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["href"],
+    });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
