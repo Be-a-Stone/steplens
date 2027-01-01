@@ -19,6 +19,21 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* 修复横屏/宽屏下 hero 标题 before/after 同时可见的问题。
+   参考站原本依赖 JS 在 .css-cjx5gc 上加 .gathered/.swapped 来切换，
+   某些视口下切换失败会导致两组文案同时显示。
+   这里强制：
+   - 默认（未 gathered/swapped）只显示 before；
+   - gathered 之后只显示 after；
+   并让 before 的淡出、after 的淡入不依赖 --out 变量。 */
+.css-cjx5gc .after { visibility: hidden; }
+.css-cjx5gc .before { visibility: visible; }
+.css-cjx5gc.gathered .before,
+.css-cjx5gc.swapped .before { visibility: hidden !important; }
+.css-cjx5gc.gathered .after,
+.css-cjx5gc.swapped .after { visibility: visible; }
+.css-cjx5gc.swapped .after .word { opacity: 1; }
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
