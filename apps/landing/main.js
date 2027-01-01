@@ -251,44 +251,49 @@
   /* 把 #about 区域（参考站的地球 + Poland 标注）改造为「多端展示」。
      隐藏地球 canvas 与原 copy，注入一个 Mac / Windows / Android 三端演示卡。 */
   (function replaceAbout() {
+    const SCREENS = [
+      {
+        key: "macos",
+        label: "macOS",
+        sub: "Apple Silicon / Intel 通用",
+        img: "/assets/steplens-home.png",
+      },
+      {
+        key: "windows",
+        label: "Windows",
+        sub: "Windows 10 / 11 · x64",
+        img: "/assets/steplens-editor.png",
+      },
+      {
+        key: "android",
+        label: "Android",
+        sub: "Android 7.0+",
+        img: "", // 暂无截图，显示占位
+      },
+    ];
+
     function buildShowcase() {
       const wrap = document.createElement("div");
       wrap.className = "steplens-showcase";
       wrap.innerHTML = `
-        <div class="sc-head">
+        <div class="sc-bg" aria-hidden="true">
+          ${SCREENS.map(
+            (s, i) => `
+            <div class="sc-bg-layer sc-bg-${s.key}" data-idx="${i}" style="opacity:${i === 0 ? 1 : 0}">
+              ${s.img
+                ? `<img src="${s.img}" alt="" loading="eager" decoding="async" />`
+                : `<div class="sc-bg-placeholder">${s.label}</div>`}
+            </div>`
+          ).join("")}
+          <div class="sc-bg-scrim"></div>
+        </div>
+        <div class="sc-fg">
           <h2 class="sc-title">一份录制，多端查看</h2>
           <p class="sc-sub">StepLens 同时支持桌面端与移动端。录一次，到处看。</p>
-        </div>
-        <div class="sc-grid">
-          <div class="sc-card" data-platform="macos">
-            <div class="sc-frame sc-frame-desktop">
-              <div class="sc-frame-bar"><span></span><span></span><span></span></div>
-              <img class="sc-shot" src="/assets/steplens-home.png" alt="macOS 上的 StepLens 工作台" loading="lazy" decoding="async" />
-            </div>
-            <div class="sc-meta">
-              <span class="sc-os">macOS</span>
-              <span class="sc-note">Apple Silicon / Intel 通用</span>
-            </div>
-          </div>
-          <div class="sc-card" data-platform="windows">
-            <div class="sc-frame sc-frame-desktop">
-              <div class="sc-frame-bar"><span></span><span></span><span></span></div>
-              <img class="sc-shot" src="/assets/steplens-editor.png" alt="Windows 上的 StepLens 编辑器" loading="lazy" decoding="async" />
-            </div>
-            <div class="sc-meta">
-              <span class="sc-os">Windows</span>
-              <span class="sc-note">Windows 10 / 11 · x64</span>
-            </div>
-          </div>
-          <div class="sc-card" data-platform="android">
-            <div class="sc-frame sc-frame-phone">
-              <div class="sc-frame-notch"></div>
-              <div class="sc-shot sc-shot-empty">敬请期待</div>
-            </div>
-            <div class="sc-meta">
-              <span class="sc-os">Android</span>
-              <span class="sc-note">Android 7.0+</span>
-            </div>
+          <div class="sc-dots" role="tablist" aria-label="平台切换">
+            ${SCREENS.map(
+              (s, i) => `<span class="sc-dot${i === 0 ? " on" : ""}" data-idx="${i}" aria-label="${s.label}"></span>`
+            ).join("")}
           </div>
         </div>
       `;
@@ -306,9 +311,58 @@
       if (globe) globe.style.display = "none";
       const copy = sticky.querySelector(".copy");
       if (copy) copy.style.display = "none";
-      // 注入多端展示
       sticky.appendChild(buildShowcase());
       about.dataset.steplensAbout = "1";
+      setupScrollDriver(about, sticky);
+    }
+
+    function setupScrollDriver(about, sticky) {
+      const refScroller = document.querySelector('[data-stage="true"]');
+      if (!refScroller) return;
+      const layers = Array.from(sticky.querySelectorAll(".sc-bg-layer"));
+      const dots = Array.from(sticky.querySelectorAll(".sc-dot"));
+      if (!layers.length) return;
+
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+      function apply(progress) {
+        // progress ∈ [0, 1]；3 段：0→0.5 是 mac→windows，0.5→1 是 windows→android
+        // 把进度映射到 [0, N-1]，N=3
+        const N = layers.length;
+        const seg = clamp(progress * (N - 1), 0, N - 1);
+        layers.forEach((layer, i) => {
+          // 每张图的「中心位置」在 i，离中心越远越透明
+          const dist = Math.abs(seg - i);
+          const opacity = clamp(1 - dist, 0, 1);
+          layer.style.opacity = String(opacity);
+        });
+        const active = Math.round(seg);
+        dots.forEach((d, i) => d.classList.toggle("on", i === active));
+      }
+
+      function measure() {
+        const refTop = refScroller.scrollTop;
+        const aboutTop = about.offsetTop;
+        // about 的滚动有效行程：scroller 高度 - sticky 高度
+        const scroller = about.querySelector(".scroller");
+        const range = Math.max(1, (scroller?.scrollHeight || 1) - (sticky?.clientHeight || 0));
+        const p = clamp((refTop - aboutTop) / range, 0, 1);
+        apply(p);
+      }
+
+      let ticking = false;
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          measure();
+        });
+      }
+
+      refScroller.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+      measure();
     }
 
     patch();
