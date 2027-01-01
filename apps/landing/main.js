@@ -99,6 +99,85 @@
     });
   })();
 
+  /* 把参考站 work 区域的 3 张项目卡替换为 StepLens 的真实 UI 截图。
+     卡 1（design-studio，Everytake mock）→ steplens-home.png
+     卡 2（cal-discover，img）           → steplens-editor.png
+     卡 3（schneider，mock）             → 删除（只保留 2 张真实截图）
+     所有卡片 href 改为 GitHub 仓库，caption 文案改为中文。 */
+  (function replaceWorkCards() {
+    const GITHUB_URL = "https://github.com/Be-a-Stone/steplens";
+    const CARDS = [
+      {
+        match: 'a[href="/work/design-studio"]',
+        img: "/assets/steplens-home.png",
+        alt: "StepLens 工作台：手动录制 / AI 自动生成双模式",
+        tags: ["桌面应用", "工作台"],
+        title: "录制你的操作，自动产出分步文档",
+        subtitle: "手动录制 + AI 自动生成双模式，边操作边截图、自动圈选控件。",
+      },
+      {
+        match: 'a[href="/work/cal-discover"]',
+        img: "/assets/steplens-editor.png",
+        alt: "StepLens 编辑器：步骤列表、预览与步骤详情",
+        tags: ["编辑器", "多格式导出"],
+        title: "改文案、打码，一次导出四种格式",
+        subtitle: "支持 HTML、Markdown、Word、PDF 导出，隐藏步骤不会出现。",
+      },
+    ];
+    const REMOVE = ['a[href="/work/schneider"]'];
+
+    function buildCaption(tags, title, subtitle) {
+      const tagHtml = tags
+        .map(
+          (t) =>
+            `<span class="sm gray keep-case css-13ruki2 ebi1wwa0" style="--ground: var(--pill-gray); --ground-hover: var(--pill-gray-hover); --ink: var(--pill-gray-ink); --dot: var(--palette-b60);"><span class="css-1h52dri ebi1wwa1">${t}</span></span>`
+        )
+        .join("");
+      return `<span class="caption"><span class="tags">${tagHtml}</span><span class="title">${title}</span><span class="subtitle">${subtitle}</span></span>`;
+    }
+
+    function buildCard(card, cfg) {
+      if (card.dataset.steplensCard === "1") return;
+      card.href = GITHUB_URL;
+      card.target = "_blank";
+      card.rel = "noopener noreferrer";
+      card.setAttribute("aria-label", cfg.title);
+      // 保留 <a class="lift">，内部完全重写：img + caption
+      card.innerHTML =
+        `<span class="card steplens-shot-card">` +
+        `<span class="block peek"><span class="window"><span class="browser"><span class="top" aria-hidden="true"></span>` +
+        `<span class="screen"><img alt="${cfg.alt}" loading="lazy" decoding="async" src="${cfg.img}" /></span>` +
+        `</span></span></span>` +
+        `</span>` +
+        buildCaption(cfg.tags, cfg.title, cfg.subtitle);
+      card.dataset.steplensCard = "1";
+    }
+
+    function scan() {
+      CARDS.forEach((cfg) => {
+        document.querySelectorAll(cfg.match).forEach((el) => buildCard(el, cfg));
+      });
+      REMOVE.forEach((sel) => {
+        document.querySelectorAll(sel).forEach((el) => {
+          const li = el.closest("li");
+          (li || el).remove();
+        });
+      });
+    }
+
+    scan();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        scan();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
@@ -381,7 +460,9 @@
   const overlayText = document.querySelector(".sl-desk .ov-text");
   const detailNumber = document.querySelector(".sl-desk .detail-number");
 
-  let currentLang = safeGet(LANG_KEY) === "en" ? "en" : "zh";
+  // 站点固定中文（hero 区域保留英文文案由参考站 chrome 自己处理）。
+  // 不再读取 localStorage 也不提供中英切换。
+  let currentLang = "zh";
   let currentStep = 1;
 
   function renderStep(step) {
@@ -1269,9 +1350,9 @@
   const metaDesc = document.querySelector('meta[name="description"]');
 
   function applyLanguage(lang) {
-    currentLang = lang === "en" ? "en" : "zh";
-    safeSet(LANG_KEY, currentLang);
-    document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+    // 站点固定中文，忽略传入的 lang 参数。
+    currentLang = "zh";
+    document.documentElement.lang = "zh-CN";
     const ui = UI[currentLang];
     document.title = ui.title;
     if (metaDesc) metaDesc.setAttribute("content", ui.desc);
@@ -1305,11 +1386,11 @@
     updateRepoUi();
   }
 
-  if (langToggle) {
-    langToggle.addEventListener("click", () => {
-      applyLanguage(currentLang === "zh" ? "en" : "zh");
-    });
-  }
+  // 隐藏所有中英文切换入口。
+  if (langToggle) langToggle.style.display = "none";
+  document.querySelectorAll(".lang-btn, .lang-opt").forEach((el) => {
+    el.style.display = "none";
+  });
 
 
   /* ---------------- 一键复制安装指令 ---------------- */
