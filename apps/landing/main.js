@@ -846,24 +846,35 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
-  /* 把页面右侧的「Site of the Day」竖排徽章替换为「StepLens」竖排文字。
-     原徽章是 <a> 内嵌 SVG path 画的字符，这里整体替换为普通文本 +
-     writing-mode: vertical-rl，保持竖排展示。 */
+  /* 把页面右侧的「Site of the Day」竖排徽章替换为「猫咪 logo + StepLens」
+     竖排组合，点击回到页面顶部。
+     文字方向用 writing-mode: vertical-lr（从下往上读）。 */
   (function replaceSideBadge() {
-    const GITHUB_URL = "https://github.com/Be-a-Stone/steplens";
-
     function patch() {
       // 原徽章选择器：一个指向 awwwards.com 的链接，内部有 SVG
       const a = document.querySelector('a[href*="awwwards.com"]');
       if (!a) return;
       if (a.dataset.steplensBadge === "1") return;
-      // 改链接为项目 GitHub
-      a.href = GITHUB_URL;
-      a.target = "_blank";
-      a.rel = "noreferrer";
-      a.setAttribute("aria-label", "StepLens on GitHub");
-      // 替换内部为竖排文本
-      a.innerHTML = '<span class="steplens-side-badge-text">StepLens</span>';
+      // 改为「回到顶部」行为：用 #top 锚点 + preventDefault 平滑滚动
+      a.href = "#top";
+      a.removeAttribute("target");
+      a.removeAttribute("rel");
+      a.setAttribute("aria-label", "回到顶部");
+      a.innerHTML = `
+        <span class="steplens-side-badge-inner">
+          <img class="steplens-side-badge-logo" src="/assets/steplens-cat-mark.png" alt="" />
+          <span class="steplens-side-badge-text">StepLens</span>
+        </span>
+      `;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const refScroller = document.querySelector('[data-stage="true"]');
+        if (refScroller) {
+          refScroller.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
       a.dataset.steplensBadge = "1";
     }
 

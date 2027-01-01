@@ -358,10 +358,21 @@ header .pill > a.home::before {
   cursor: not-allowed;
 }
 
-/* ============ 右侧竖排徽章（替换原 Site of the Day） ============ */
+/* ============ 右侧竖排徽章（猫咪 logo + StepLens 回到顶部） ============ */
+.steplens-side-badge-inner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.steplens-side-badge-logo {
+  width: 28px;
+  height: auto;
+  display: block;
+}
 .steplens-side-badge-text {
   display: inline-block;
-  writing-mode: vertical-rl;
+  writing-mode: vertical-lr;
   text-orientation: mixed;
   font-family: var(--font-site);
   font-size: 14px;
