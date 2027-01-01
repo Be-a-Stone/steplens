@@ -638,17 +638,68 @@
       </ul>
     `;
 
-    // Small talk → 常见问题
-    const FAQ = [
-      { q: "StepLens 是免费的吗？", a: "是的，目前 Beta 版完全免费，无需注册账号。" },
-      { q: "数据会上传到云端吗？", a: "不会。所有截图和文档都保存在你的本机，AI 文案为可选调用。" },
-      { q: "支持哪些平台？", a: "Windows 10/11、macOS 13+（Apple Silicon 与 Intel）、Android 7.0+。" },
-      { q: "AI 自动生成在所有端都能用吗？", a: "Windows 安装版完整支持；macOS 暂不支持；便携版不包含 AI 自动操控。" },
-      { q: "导出的文档能编辑吗？", a: "可以。HTML / Markdown 直接编辑，Word 用 Office 打开，PDF 适合分享。" },
+    // Small talk → 下载 StepLens
+    // 链接从 window.STEPLENS_DOWNLOAD_CONFIG 读取，不硬编码。
+    const PLATFORMS = [
+      {
+        key: "windowsInstaller",
+        name: "Windows",
+        requirement: "Windows 10 / 11 · x64 安装包",
+        cta: "下载 Windows",
+      },
+      {
+        key: "macos",
+        name: "macOS",
+        requirement: "macOS 13+ · Universal DMG（Apple Silicon / Intel）",
+        cta: "下载 macOS",
+      },
+      {
+        key: "android",
+        name: "Android",
+        requirement: "Android 7.0+ · APK",
+        cta: "下载 Android",
+      },
     ];
-    const faqHtml = `
-      <ul class="sl-faq">
-        ${FAQ.map((f) => `<li><b>${f.q}</b><p>${f.a}</p></li>`).join("")}
+
+    function isValidUrl(url) {
+      if (!url || typeof url !== "string") return false;
+      const u = url.trim();
+      if (!u) return false;
+      if (/REPLACE|TODO|PLACEHOLDER/i.test(u)) return false;
+      return /^https?:\/\//i.test(u);
+    }
+
+    function resolveDownloadUrl(platformKey) {
+      const cfg = window.STEPLENS_DOWNLOAD_CONFIG;
+      if (!cfg || !Array.isArray(cfg.channels)) return "";
+      // 优先找 overrides 里有该平台链接的 channel；否则用 channel.url
+      for (const ch of cfg.channels) {
+        if (ch.overrides && isValidUrl(ch.overrides[platformKey])) {
+          return ch.overrides[platformKey];
+        }
+      }
+      for (const ch of cfg.channels) {
+        if (isValidUrl(ch.url)) return ch.url;
+      }
+      return "";
+    }
+
+    const downloadsHtml = `
+      <ul class="sl-grid sl-grid-3 sl-dl-grid">
+        ${PLATFORMS.map((p) => {
+          const url = resolveDownloadUrl(p.key);
+          const disabled = !url;
+          return `
+            <li class="sl-cell sl-cell-lg sl-dl-cell">
+              <div class="sl-dl-platform">${p.name}</div>
+              <p class="sl-dl-req">${p.requirement}</p>
+              ${
+                disabled
+                  ? `<button type="button" class="sl-dl-btn" disabled aria-disabled="true">待补充</button>`
+                  : `<a class="sl-dl-btn" href="${url}" target="_blank" rel="noopener noreferrer">${p.cta}</a>`
+              }
+            </li>`;
+        }).join("")}
       </ul>
     `;
 
@@ -663,7 +714,7 @@
       },
       {
         match: "#small-talk.block.talk",
-        build: () => makeSection("常见问题", "关于 StepLens 的一些答案。", faqHtml),
+        build: () => makeSection("下载 StepLens", "选择你的平台，立即开始。", downloadsHtml),
       },
     ];
 

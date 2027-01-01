@@ -309,6 +309,55 @@ header .pill > a.home::before {
   line-height: 1.55;
 }
 
+/* ============ 下载 StepLens（small-talk 替换为下载区） ============ */
+.sl-dl-grid {
+  /* 桌面三列；窄屏由 .sl-grid-2/3 已有 media query 降为单列 */
+}
+.sl-dl-cell {
+  text-align: center;
+  align-items: center;
+  gap: 12px;
+}
+.sl-dl-platform {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--palette-b100);
+  letter-spacing: -0.01em;
+}
+.sl-dl-req {
+  margin: 0;
+  font-size: 13px;
+  color: var(--palette-b60);
+  line-height: 1.55;
+}
+.sl-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--palette-b0);
+  background: var(--palette-b100);
+  border: 1px solid var(--palette-b100);
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+.sl-dl-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--palette-b100) 18%, transparent);
+}
+.sl-dl-btn:disabled,
+.sl-dl-btn[aria-disabled="true"] {
+  background: var(--palette-b20);
+  border-color: var(--palette-b20);
+  color: var(--palette-b60);
+  cursor: not-allowed;
+}
+
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
