@@ -40,11 +40,12 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="vendor/liquidglass-vue.css?v=20270101j" />
-    <link rel="stylesheet" href="styles.css?v=20270101j" />
-    <script src="download-config.js?v=20270101j" defer></script>
-    <script src="main.js?v=20270101j" defer></script>
-    <script src="vendor/steplens-glass-dropdown.js?v=20270101j" defer></script>
+    <link rel="stylesheet" href="vendor/liquidglass-vue.css?v=20270101k" />
+    <link rel="stylesheet" href="styles.css?v=20270101k" />
+    <!-- vendor 必须先于 main.js 执行（导航按钮由组件渲染，main.js 依赖其 id）；两者 defer 按文档顺序执行 -->
+    <script src="vendor/steplens-glass-dropdown.js?v=20270101k" defer></script>
+    <script src="download-config.js?v=20270101k" defer></script>
+    <script src="main.js?v=20270101k" defer></script>
   </head>
   <body>
     <div class="page">
@@ -57,67 +58,14 @@
             <img src="assets/icon.png" alt="" width="30" height="30" />
             <span>StepLens</span>
           </a>
-          <a class="nav-docs-link" href="docs.html" aria-label="产品文档">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H18a1 1 0 0 1 1 1v14.5a2.5 2.5 0 0 1-2.5 2.5H6.5A1.5 1.5 0 0 1 5 19.5z" />
-              <path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4.5" />
-            </svg>
-            <span>文档</span>
-          </a>
+          <!-- 导航按钮组：@thegw/liquidglass-vue GlassButton（render slot 保留 a/button 语义与 id；vendor 同步先于 main.js 执行） -->
+          <span id="navDocsGlass"></span>
         </div>
         <div class="nav-end">
-          <a
-            class="pill-link repo-pill"
-            id="repoLink"
-            href="https://github.com/Be-a-Stone/steplens"
-            target="_blank"
-            rel="noreferrer"
-            title="https://github.com/Be-a-Stone/steplens"
-            aria-label="https://github.com/Be-a-Stone/steplens"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.7c-2.7.6-3.3-1.2-3.3-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.4-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.3.3.6.9.6 1.8v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"
-              />
-            </svg>
-            <span class="repo-name">Be-a-Stone/steplens</span>
-            <span class="repo-stars loading" id="repoStars" aria-busy="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
-              </svg>
-              <span id="repoStarsCount">…</span>
-            </span>
-          </a>
-          <button
-            class="pill-link lang-btn"
-            id="langToggle"
-            type="button"
-            aria-label="切换语言"
-            title="切换语言"
-          >
-            <span class="lang-opt on" data-lang="zh">中</span><span class="lang-sep">/</span><span class="lang-opt" data-lang="en">EN</span>
-          </button>
-          <button
-            class="pill-link theme-btn"
-            id="themeToggle"
-            type="button"
-            aria-label="切换深色主题"
-            title="切换浅色 / 深色主题"
-          >
-            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
-            </svg>
-            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
-            </svg>
-          </button>
-          <a class="pill-link download-pill" href="#download">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />
-            </svg>
-            下载
-          </a>
+          <span id="navRepoGlass"></span>
+          <span id="navLangGlass"></span>
+          <span id="navThemeGlass"></span>
+          <span id="navDownloadGlass"></span>
         </div>
       </nav>
 

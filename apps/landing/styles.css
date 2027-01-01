@@ -8118,3 +8118,174 @@ html[lang="en"] body:not(.docs-body) .actions > [data-platform][data-detected="t
 html[data-theme="dark"] #betaGlassBadge [data-glass-host] {
   background: rgba(47, 163, 145, 0.35);
 }
+
+/* 导航按钮组：GlassButton render slot 输出真实 a/button（id 供 main.js 绑定）。
+   材质/弹簧动画由组件负责；这里恢复旧导航的尺寸、图标与配色细节。 */
+#navDocsGlass,
+#navRepoGlass,
+#navLangGlass,
+#navThemeGlass,
+#navDownloadGlass {
+  display: inline-flex;
+  align-items: center;
+}
+/* 组件 sm 尺寸 h-32/13px，对位旧 pill-link 34px/14px */
+.nav .lg-nav-el {
+  height: 34px;
+  padding: 0 14px;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.nav .lg-nav-el svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 文档入口：透明玻璃（无底色），hover 由组件材质呈现 */
+.nav .nav-docs-link.lg-nav-el {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 8px rgba(6, 34, 52, 0.35);
+  padding: 0 12px;
+  gap: 6px;
+}
+.nav .nav-docs-link.lg-nav-el:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.nav .nav-docs-link.lg-nav-el svg {
+  stroke-width: 1.7;
+}
+/* GitHub 图标实心 */
+.nav .repo-pill.lg-nav-el > svg {
+  fill: currentColor;
+  stroke: none;
+}
+.nav .repo-pill.lg-nav-el {
+  padding: 0 12px;
+}
+.nav .repo-name {
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+}
+.nav .repo-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(27, 117, 104, 0.1);
+  color: var(--brand);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.nav .repo-stars svg {
+  width: 11px !important;
+  height: 11px !important;
+  fill: currentColor;
+  stroke: none;
+}
+html[data-theme="dark"] .nav .repo-stars {
+  background: rgba(255, 255, 255, 0.1);
+  color: #bfe9e2;
+}
+/* 语言切换 */
+.nav .lang-btn.lg-nav-el {
+  gap: 4px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.nav .lang-opt {
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.nav .lang-opt.on {
+  opacity: 1;
+  color: var(--brand);
+}
+html[data-theme="dark"] .nav .lang-opt.on {
+  color: var(--brand-bright);
+}
+.nav .lang-sep {
+  opacity: 0.35;
+  font-size: 11px;
+}
+/* 主题切换：方形圆钮，moon/sun 按主题显隐 */
+.nav .theme-btn.lg-nav-el {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+.nav .theme-btn .icon-moon {
+  fill: currentColor;
+  stroke: none;
+}
+.nav .theme-btn .icon-sun {
+  display: none;
+}
+html[data-theme="dark"] .nav .theme-btn .icon-moon {
+  display: none;
+}
+html[data-theme="dark"] .nav .theme-btn .icon-sun {
+  display: block;
+}
+/* 下载锚点：品牌渐变实心（维持 CTA 权重），玻璃亮环保留 */
+.nav .download-pill.lg-nav-el {
+  background: var(--premium-grad);
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 10px 24px -10px rgba(24, 150, 130, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+.nav .download-pill.lg-nav-el:hover {
+  background: linear-gradient(135deg, #46d2b9 0%, #1f8375 58%, #176a5f 100%);
+}
+html[data-theme="dark"] .nav .download-pill.lg-nav-el {
+  color: #06231d;
+  background: linear-gradient(135deg, #8ff0dc 0%, #52cdb7 55%, #3bb8a2 100%);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+html[data-theme="dark"] .nav .download-pill.lg-nav-el:hover {
+  background: linear-gradient(135deg, #a8f6e6 0%, #61d8c2 55%, #45c4ad 100%);
+}
+/* 窄屏对位（沿用旧断点行为） */
+@media (max-width: 900px) {
+  .nav .lg-nav-el {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .nav .repo-name {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 640px) {
+  #navRepoGlass {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .nav .nav-docs-link.lg-nav-el span {
+    display: none;
+  }
+  .nav .nav-docs-link.lg-nav-el {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 430px) {
+  html[lang="en"] .nav .nav-docs-link.lg-nav-el span {
+    display: none;
+  }
+}
