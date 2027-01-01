@@ -217,6 +217,37 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 把参考站导航里的 Work / About / Writing / Play 换成中文（最多两字）。 */
+  (function translateMainNav() {
+    const LABELS = {
+      Work: "作品",
+      About: "关于",
+      Writing: "随笔",
+      Play: "实验",
+    };
+    function scan() {
+      const links = document.querySelectorAll('nav[aria-label="Main"] a, nav.links a');
+      links.forEach((a) => {
+        const text = a.textContent.trim();
+        if (LABELS[text] && a.dataset.steplensNav !== "1") {
+          a.textContent = LABELS[text];
+          a.dataset.steplensNav = "1";
+        }
+      });
+    }
+    scan();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        scan();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
