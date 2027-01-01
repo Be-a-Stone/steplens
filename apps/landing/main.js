@@ -25,8 +25,51 @@
     }
   };
 
-  /* ---------------- 导航滚动背景 ---------------- */
+  // 独立 DOM 由 index.html 的内联引导脚本挂载，vendor 组件先于本脚本完成挂载。
+  const pageRoot = document.getElementById("steplens-content");
   const nav = document.querySelector(".nav");
+  const referenceRoot = document.getElementById("root");
+  const referenceScroller = document.querySelector('[data-stage="true"]');
+  let referenceAtEnd = false;
+  let scrollRaf = 0;
+  const referenceOverflow = () =>
+    referenceScroller ? referenceScroller.scrollHeight - referenceScroller.clientHeight : 0;
+  function updateScrollBoundary() {
+    scrollRaf = 0;
+    if (!referenceScroller || !referenceRoot || pageRoot.hidden) return;
+    if (referenceAtEnd) {
+      if (window.scrollY < 1) {
+        referenceAtEnd = false;
+        document.documentElement.classList.remove("steplens-reference-end");
+      }
+      return;
+    }
+    if (referenceScroller.scrollTop >= referenceOverflow() - 2) {
+      referenceAtEnd = true;
+      document.documentElement.classList.add("steplens-reference-end");
+    }
+  }
+  function requestScrollBoundary() {
+    if (!scrollRaf) scrollRaf = window.requestAnimationFrame(updateScrollBoundary);
+  }
+  if (referenceScroller) referenceScroller.addEventListener("scroll", requestScrollBoundary, { passive: true });
+  window.addEventListener("scroll", requestScrollBoundary, { passive: true });
+  window.addEventListener("wheel", (event) => {
+    if (pageRoot.hidden || !referenceScroller) return;
+    if (referenceAtEnd && event.deltaY < 0 && window.scrollY <= 0) {
+      referenceAtEnd = false;
+      document.documentElement.classList.remove("steplens-reference-end");
+      referenceScroller.scrollTop = referenceOverflow();
+    } else if (!referenceAtEnd && event.deltaY > 0 && referenceScroller.scrollTop >= referenceOverflow() - 2) {
+      referenceAtEnd = true;
+      document.documentElement.classList.add("steplens-reference-end");
+    }
+  }, { passive: true, capture: true });
+  const appearanceRoot = document.querySelector("#root [data-appearance]");
+  if (appearanceRoot && !appearanceRoot.dataset.steplensAppearance) {
+    appearanceRoot.dataset.steplensAppearance = appearanceRoot.getAttribute("data-appearance") || "light";
+  }
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
@@ -92,12 +135,12 @@
   /* ---------------- 下载途径选择弹窗 ---------------- */
   // 渠道配置集中在 download-config.js 的 window.STEPLENS_DOWNLOAD_CONFIG
   const DOWNLOAD_CONFIG = window.STEPLENS_DOWNLOAD_CONFIG || { version: "", targets: {}, channels: [] };
-  const dlModal = document.getElementById("downloadModal");
-  const dlModalTitle = document.getElementById("downloadModalTitle");
-  const dlModalTarget = document.getElementById("downloadModalTarget");
-  const dlModalClose = document.getElementById("downloadModalClose");
-  const dlChannelList = document.getElementById("downloadChannelList");
-  const dlModalHint = document.getElementById("downloadModalHint");
+  const dlModal = document.getElementById("downloadModal") || contentSource.content.getElementById("downloadModal");
+  const dlModalTitle = document.getElementById("downloadModalTitle") || contentSource.content.getElementById("downloadModalTitle");
+  const dlModalTarget = document.getElementById("downloadModalTarget") || contentSource.content.getElementById("downloadModalTarget");
+  const dlModalClose = document.getElementById("downloadModalClose") || contentSource.content.getElementById("downloadModalClose");
+  const dlChannelList = document.getElementById("downloadChannelList") || contentSource.content.getElementById("downloadChannelList");
+  const dlModalHint = document.getElementById("downloadModalHint") || contentSource.content.getElementById("downloadModalHint");
   let dlModalTargetId = "windowsInstaller";
   let dlModalOpener = null;
 
@@ -206,6 +249,8 @@
     dlModal.hidden = false;
     document.body.classList.add("dl-modal-open");
     if (pageRoot) pageRoot.inert = true;
+    const referenceRoot = document.getElementById("root");
+    if (referenceRoot) referenceRoot.inert = true;
     window.requestAnimationFrame(() => {
       if (dlModalClose) dlModalClose.focus();
     });
@@ -216,6 +261,8 @@
     dlModal.hidden = true;
     document.body.classList.remove("dl-modal-open");
     if (pageRoot) pageRoot.inert = false;
+    const referenceRoot = document.getElementById("root");
+    if (referenceRoot) referenceRoot.inert = false;
     if (dlModalOpener && typeof dlModalOpener.focus === "function") dlModalOpener.focus();
   }
 
@@ -336,7 +383,7 @@
   });
 
   /* ---------------- 展示区：桌面端 / Android 端切换 ---------------- */
-  const stageEl = document.querySelector(".stage");
+  const stageEl = pageRoot.querySelector(".stage");
   const stageSwitchButtons = Array.from(document.querySelectorAll(".stage-switch-btn"));
   const stagePanels = Array.from(document.querySelectorAll("[data-stage-panel]"));
   const STAGE_VIEWS = ["desktop", "android"];
@@ -891,7 +938,6 @@
 
   // 收集文本节点，保留原始中文以便来回切换。
   const textEntries = [];
-  const pageRoot = document.querySelector(".page");
   const EXCLUDE_SELECTOR =
     ".repo-stars, .sl-desk .step-index, .sl-desk .canvas-sub, .sl-desk .field input, .sl-desk .field textarea, .sl-desk .ov-text";
   if (pageRoot) {
@@ -937,6 +983,11 @@
   function applyTheme(theme) {
     currentTheme = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = currentTheme;
+    const appearanceRoot = document.querySelector("#root [data-appearance]");
+    if (appearanceRoot) {
+      const initialAppearance = appearanceRoot.dataset.steplensAppearance || "light";
+      appearanceRoot.dataset.appearance = currentTheme === "dark" ? "dark" : initialAppearance;
+    }
     safeSet(THEME_KEY, currentTheme);
     updateThemeUi();
   }
@@ -1180,7 +1231,7 @@
   /* ---------------- 语言切换 ---------------- */
   const langToggle = document.getElementById("langToggle");
   const langOpts = Array.from(document.querySelectorAll(".lang-opt"));
-  const brandLink = document.querySelector(".brand");
+  const brandLink = nav.querySelector(".brand");
   const metaDesc = document.querySelector('meta[name="description"]');
 
   function applyLanguage(lang) {
@@ -1285,6 +1336,8 @@
   });
 
   /* ---------------- 初始化 ---------------- */
+  pageRoot.hidden = false;
+  updateScrollBoundary();
   applyDetectedPlatform();
   renderStageView("desktop");
   renderAndroidMode("manual");
