@@ -178,6 +178,45 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 处理参考站「Experiments」实验列表：
+     - 删除所有参考站的实验卡内容（图片、视频、标题、链接）
+     - 只保留 4 个空占位 <li>，方便后续填入 StepLens 自己的内容 */
+  (function replaceExperiments() {
+    const KEEP = 4;
+
+    function blankLi(li) {
+      if (li.dataset.steplensBlank === "1") return;
+      // 清空内容，保留 data-flow / data-in / style 让布局不塌
+      li.innerHTML =
+        '<a class="lift steplens-blank" href="#" aria-label="占位" onclick="return false">' +
+        '<span class="tile" style="background: var(--palette-b10, #f4f4f6); aspect-ratio: 4/3; display:flex; align-items:center; justify-content:center; color: var(--palette-b40); font-size: 13px; letter-spacing: 1px;">敬请期待</span>' +
+        '</a>';
+      li.dataset.steplensBlank = "1";
+    }
+
+    function scan() {
+      const ul = document.querySelector('ul.wall[aria-label="Experiments"]');
+      if (!ul) return;
+      const items = Array.from(ul.querySelectorAll(":scope > li"));
+      items.forEach((li, idx) => {
+        if (idx < KEEP) blankLi(li);
+        else li.remove();
+      });
+    }
+
+    scan();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        scan();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
