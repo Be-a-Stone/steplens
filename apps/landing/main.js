@@ -248,6 +248,82 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 把 #about 区域（参考站的地球 + Poland 标注）改造为「多端展示」。
+     隐藏地球 canvas 与原 copy，注入一个 Mac / Windows / Android 三端演示卡。 */
+  (function replaceAbout() {
+    function buildShowcase() {
+      const wrap = document.createElement("div");
+      wrap.className = "steplens-showcase";
+      wrap.innerHTML = `
+        <div class="sc-head">
+          <h2 class="sc-title">一份录制，多端查看</h2>
+          <p class="sc-sub">StepLens 同时支持桌面端与移动端。录一次，到处看。</p>
+        </div>
+        <div class="sc-grid">
+          <div class="sc-card" data-platform="macos">
+            <div class="sc-frame sc-frame-desktop">
+              <div class="sc-frame-bar"><span></span><span></span><span></span></div>
+              <img class="sc-shot" src="/assets/steplens-home.png" alt="macOS 上的 StepLens 工作台" loading="lazy" decoding="async" />
+            </div>
+            <div class="sc-meta">
+              <span class="sc-os">macOS</span>
+              <span class="sc-note">Apple Silicon / Intel 通用</span>
+            </div>
+          </div>
+          <div class="sc-card" data-platform="windows">
+            <div class="sc-frame sc-frame-desktop">
+              <div class="sc-frame-bar"><span></span><span></span><span></span></div>
+              <img class="sc-shot" src="/assets/steplens-editor.png" alt="Windows 上的 StepLens 编辑器" loading="lazy" decoding="async" />
+            </div>
+            <div class="sc-meta">
+              <span class="sc-os">Windows</span>
+              <span class="sc-note">Windows 10 / 11 · x64</span>
+            </div>
+          </div>
+          <div class="sc-card" data-platform="android">
+            <div class="sc-frame sc-frame-phone">
+              <div class="sc-frame-notch"></div>
+              <div class="sc-shot sc-shot-empty">敬请期待</div>
+            </div>
+            <div class="sc-meta">
+              <span class="sc-os">Android</span>
+              <span class="sc-note">Android 7.0+</span>
+            </div>
+          </div>
+        </div>
+      `;
+      return wrap;
+    }
+
+    function patch() {
+      const about = document.querySelector("#about");
+      if (!about) return;
+      if (about.dataset.steplensAbout === "1") return;
+      const sticky = about.querySelector(".sticky");
+      if (!sticky) return;
+      // 隐藏原地球 canvas 与 copy
+      const globe = sticky.querySelector("canvas.globe");
+      if (globe) globe.style.display = "none";
+      const copy = sticky.querySelector(".copy");
+      if (copy) copy.style.display = "none";
+      // 注入多端展示
+      sticky.appendChild(buildShowcase());
+      about.dataset.steplensAbout = "1";
+    }
+
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;

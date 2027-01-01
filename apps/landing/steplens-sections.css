@@ -59,6 +59,122 @@ header .pill > a.home::before {
   background-repeat: no-repeat;
   background-position: center;
 }
+
+/* ============ About 多端展示（替换参考站地球区） ============ */
+#about .sticky {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
+}
+.steplens-showcase {
+  position: relative;
+  z-index: 2;
+  width: min(1100px, 92vw);
+  padding: 48px 32px;
+  color: var(--palette-b100);
+  pointer-events: auto;
+}
+.steplens-showcase .sc-head {
+  text-align: center;
+  margin-bottom: 36px;
+}
+.steplens-showcase .sc-title {
+  margin: 0 0 10px;
+  font-family: var(--font-site);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--palette-b100);
+}
+.steplens-showcase .sc-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--palette-b60);
+}
+.steplens-showcase .sc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+@media (max-width: 720px) {
+  .steplens-showcase .sc-grid { grid-template-columns: 1fr; gap: 18px; }
+}
+.steplens-showcase .sc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.steplens-showcase .sc-frame {
+  position: relative;
+  background: var(--palette-b0);
+  border: 1px solid var(--palette-b20);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--palette-b100) 8%, transparent);
+  aspect-ratio: 16 / 10;
+}
+.steplens-showcase .sc-frame-phone {
+  aspect-ratio: 9 / 16;
+  max-width: 220px;
+  margin: 0 auto;
+  border-radius: 22px;
+}
+.steplens-showcase .sc-frame-bar {
+  display: flex;
+  gap: 5px;
+  padding: 8px 10px;
+  background: var(--palette-b10);
+  border-bottom: 1px solid var(--palette-b20);
+}
+.steplens-showcase .sc-frame-bar span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--palette-b40);
+}
+.steplens-showcase .sc-frame-notch {
+  width: 60px;
+  height: 6px;
+  margin: 8px auto 4px;
+  border-radius: 999px;
+  background: var(--palette-b30);
+}
+.steplens-showcase .sc-shot {
+  display: block;
+  width: 100%;
+  height: calc(100% - 28px);
+  object-fit: cover;
+  object-position: top center;
+}
+.steplens-showcase .sc-frame-phone .sc-shot,
+.steplens-showcase .sc-shot-empty {
+  height: calc(100% - 18px);
+}
+.steplens-showcase .sc-shot-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--palette-b40);
+  font-size: 13px;
+  letter-spacing: 1px;
+  background: var(--palette-b10);
+}
+.steplens-showcase .sc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+.steplens-showcase .sc-os {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--palette-b100);
+}
+.steplens-showcase .sc-note {
+  font-size: 12px;
+  color: var(--palette-b60);
+}
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
