@@ -358,6 +358,18 @@ header .pill > a.home::before {
   cursor: not-allowed;
 }
 
+/* ============ 页脚猫咪 logo：默认淡蓝白，hover 变原色 ============ */
+/* 原参考站是 canvas.site-footer-horse，现在已被 replaceFooter 换成 <img>。
+   保持类名不变，默认降饱和 + 提亮 + 降透明度模拟像素小马的淡蓝白感；
+   hover 整个 footer 时恢复原始彩色。 */
+img.site-footer-horse {
+  filter: saturate(0.1) brightness(1.6) opacity(0.55);
+  transition: filter 220ms ease, opacity 220ms ease;
+}
+footer:hover img.site-footer-horse {
+  filter: saturate(1) brightness(1) opacity(1);
+}
+
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
