@@ -8289,3 +8289,313 @@ html[data-theme="dark"] .nav .download-pill.lg-nav-el:hover {
     display: none;
   }
 }
+
+/* ============================================================
+   其余按钮全量组件化（克隆式 GlassButton render slot）
+   材质/动画由组件负责；以下仅做布局对位与状态色保留。
+   ============================================================ */
+
+/* 宿主 span：默认继承原元素的布局占位 */
+.lg-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+/* plan-btn / plan-alt / extra-btn 原为块级占满 */
+.plan-action .lg-wrap,
+.extra-actions .lg-wrap:has(.extra-btn) {
+  display: flex;
+  width: 100%;
+}
+.plan-action .lg-wrap + .lg-wrap {
+  margin-top: 10px;
+}
+.plan-action .lg-wrap > .plan-btn,
+.extra-actions .lg-wrap > .extra-btn {
+  width: 100%;
+}
+/* plan-alt：文字链接形态（去玻璃底，保留下划线） */
+.plan-action .lg-wrap > .plan-alt {
+  width: 100%;
+  height: auto;
+  padding: 4px 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: rgba(93, 104, 100, 0.35);
+  text-underline-offset: 3px;
+}
+.plan-action .lg-wrap > .plan-alt:hover {
+  color: var(--ink);
+  background: transparent;
+}
+html[data-theme="dark"] .plan-action .lg-wrap > .plan-alt {
+  color: var(--muted);
+  text-decoration-color: rgba(164, 176, 178, 0.4);
+}
+html[data-theme="dark"] .plan-action .lg-wrap > .plan-alt:hover {
+  color: var(--ink);
+}
+/* plan-btn：对位旧尺寸；primary（当前设备）保持深色实心 CTA */
+.plan-action .lg-wrap > .plan-btn {
+  height: 48px;
+  font-size: 14px;
+  font-weight: 650;
+  gap: 8px;
+}
+.plan-action .lg-wrap > .plan-btn .plan-os-icon {
+  width: 16px !important;
+  height: 16px !important;
+  fill: currentColor;
+  stroke: none;
+}
+.plan-action .lg-wrap > .plan-btn.primary {
+  background: #141615;
+  border-color: #141615;
+  color: #fff;
+}
+.plan-action .lg-wrap > .plan-btn.primary:hover {
+  background: #000;
+}
+html[data-theme="dark"] .plan-action .lg-wrap > .plan-btn.primary {
+  background: #f3f6f6;
+  border-color: #f3f6f6;
+  color: #101417;
+}
+html[data-theme="dark"] .plan-action .lg-wrap > .plan-btn.primary:hover {
+  background: #fff;
+}
+/* hero-extras 下载入口：白玻璃胶囊内的双行文案与徽标 */
+.hero-extras .lg-wrap > .hero-extra-link {
+  height: auto;
+  padding: 6px 14px 6px 8px;
+  gap: 8px;
+}
+.hero-extras .lg-wrap .hero-extra-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(27, 117, 104, 0.12);
+  border: 1px solid rgba(27, 117, 104, 0.2);
+  color: var(--brand);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.hero-extras .lg-wrap .hero-extra-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+  text-align: left;
+}
+.hero-extras .lg-wrap .hero-extra-text small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.hero-extras .lg-wrap .hero-extra-text strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+html[data-theme="dark"] .hero-extras .lg-wrap .hero-extra-text small {
+  color: rgba(255, 255, 255, 0.78);
+}
+html[data-theme="dark"] .hero-extras .lg-wrap .hero-extra-text strong {
+  color: #fff;
+}
+html[data-theme="dark"] .hero-extras .lg-wrap .hero-extra-badge {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: transparent;
+  color: #fff;
+}
+/* .more 胶囊：深玻璃 + 白字 + 箭头（hero 与下载区共用） */
+.lg-wrap > .more-link,
+.more .lg-wrap > a {
+  height: auto;
+  padding: 6px 15px;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: rgba(255, 255, 255, 0.92);
+  background: var(--lg-tint-hero);
+  border-color: rgba(255, 255, 255, 0.16);
+  text-decoration: none;
+}
+.more .lg-wrap > a::after {
+  content: "→";
+  font-size: 12px;
+  opacity: 0.6;
+  transition: transform 0.18s var(--premium-ease), opacity 0.18s var(--premium-ease);
+}
+.more .lg-wrap > a:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+.more .lg-wrap > a:hover::after {
+  transform: translateX(2px);
+  opacity: 1;
+}
+/* Product Tour 切换：38px 方形玻璃钮，active 保持品牌实心 */
+.stage-switch .lg-wrap {
+  width: 100%;
+}
+.stage-switch .lg-wrap > .stage-switch-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 12px;
+}
+.stage-switch .lg-wrap > .stage-switch-btn.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+html[data-theme="dark"] .stage-switch .lg-wrap > .stage-switch-btn.active {
+  background: var(--brand-bright);
+  border-color: var(--brand-bright);
+  color: #08110f;
+}
+.stage-switch .lg-wrap .stage-edge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+.stage-switch .lg-wrap .stage-edge-icon svg {
+  display: block;
+  width: 18px !important;
+  height: 18px !important;
+}
+@media (max-width: 1100px) {
+  .stage-switch .lg-wrap > .stage-switch-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .stage-switch .lg-wrap {
+    width: auto;
+  }
+}
+/* 复制安装指令：品牌实心小胶囊（copied 态绿色保留） */
+.install-box-head .lg-wrap > .copy-btn {
+  height: auto;
+  padding: 6px 12px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.install-box-head .lg-wrap > .copy-btn:hover {
+  background: var(--brand-2);
+}
+.install-box-head .lg-wrap > .copy-btn.copied {
+  background: #1d8a62;
+  border-color: #1d8a62;
+}
+.install-box-head .lg-wrap > .copy-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 扩展卡：primary 下载按钮品牌实心；extra-link 文字链接形态 */
+.extra-actions .lg-wrap > .extra-btn {
+  height: 42px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.extra-actions .lg-wrap > .extra-btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.extra-actions .lg-wrap > .extra-btn.primary:hover {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+}
+.extra-actions .lg-wrap > .extra-link {
+  height: auto;
+  padding: 4px 2px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(93, 104, 100, 0.35);
+  text-underline-offset: 3px;
+}
+.extra-actions .lg-wrap > .extra-link:hover {
+  color: var(--brand);
+  background: transparent;
+}
+html[data-theme="dark"] .extra-actions .lg-wrap > .extra-link {
+  color: var(--ink-2);
+}
+html[data-theme="dark"] .extra-actions .lg-wrap > .extra-link:hover {
+  color: var(--brand-bright);
+}
+/* 窄屏：hero-extras 纵排时占满 */
+@media (max-width: 640px) {
+  .hero-extras .lg-wrap {
+    width: 100%;
+  }
+  .hero-extras .lg-wrap > .hero-extra-link {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Beta 徽标静态化：GlassBadge 的跑马灯在 canvas 内绘制，speed=0 仍会平铺两份。
+   组件自带静态降级 = 隐藏 marquee、显示居中 fallback 文本（reduced-motion 同款 DOM）。
+   注意组件运行时注入 `[data-glass-ready]{background:transparent!important;…}`
+   与 `[data-glass-ready] [data-glass-fallback]{visibility:hidden}`，
+   因此静态徽标需：隐藏 canvas 绘制层、恢复 fallback 可见、
+   用更高优先级 !important 恢复玻璃底板（品牌青绿 tint + blur + 亮环）。 */
+#betaGlassBadge [data-glass-host] > canvas {
+  display: none !important;
+}
+#betaGlassBadge [data-glass-fallback]:has([data-glass-marquee]) {
+  display: none !important;
+}
+#betaGlassBadge [data-glass-host][data-glass-ready] [data-glass-fallback].hidden {
+  display: block !important;
+  visibility: visible !important;
+}
+#betaGlassBadge [data-glass-host][data-glass-ready] {
+  background: rgba(27, 117, 104, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  backdrop-filter: blur(12px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.5) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 8px 20px -12px rgba(4, 24, 34, 0.5) !important;
+}
+html[data-theme="dark"] #betaGlassBadge [data-glass-host][data-glass-ready] {
+  background: rgba(47, 163, 145, 0.35) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
