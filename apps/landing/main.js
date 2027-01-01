@@ -810,6 +810,25 @@
       if (clocks) clocks.remove();
     }
 
+    /* 把页脚的像素小马 canvas 替换为静态猫咪 logo。
+       保留 class="site-footer-horse" 与原 inline style，让参考站既有的
+       布局/尺寸/hover 行为继续生效。 */
+    function patchHorse(ref) {
+      const canvas = ref.querySelector("canvas.site-footer-horse");
+      if (!canvas) return;
+      // 已替换过的不再处理
+      if (canvas.dataset.steplensHorseReplaced === "1") return;
+      const img = document.createElement("img");
+      img.className = "site-footer-horse";
+      img.src = "/assets/steplens-cat-mark.png";
+      img.alt = "StepLens 猫咪 logo";
+      img.setAttribute("aria-hidden", "true");
+      // 保留原 canvas 的 inline style（位置、尺寸）
+      img.style.cssText = canvas.style.cssText;
+      img.style.objectFit = "contain";
+      canvas.replaceWith(img);
+    }
+
     function patch() {
       const ref = document.querySelector('footer:not(.footer)');
       if (!ref) return;
@@ -819,6 +838,7 @@
       patchSocials(ref);
       patchNav(ref);
       patchCities(ref);
+      patchHorse(ref);
     }
 
     patch();
