@@ -2,9 +2,23 @@
    Reference blue/white tokens are kept; these components remain independent. */
 /* React owns its 100dvh scrolling frame. StepLens stays a body-level sibling;
    the reference's final frame hands over to native window scrolling. */
-html.steplens-reference-end,
-html.steplens-reference-end body { height: auto; min-height: 100%; }
-html.steplens-reference-end #root { height: 100dvh; }
+/* 修复：不再依赖 steplens-reference-end 这个脆弱的「滚动接力」状态机。
+   让 html/body 始终高度自动、window 始终可滚；参考站的滚动容器锁在自己的
+   100dvh 视口内独立 overflow 滚动，与 window 互不干扰。 */
+html,
+body {
+  height: auto !important;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto;
+}
+#root { height: 100dvh; }
+#root [data-stage="true"] {
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,

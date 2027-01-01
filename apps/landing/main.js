@@ -26,45 +26,11 @@
   };
 
   // 独立 DOM 由 index.html 的内联引导脚本挂载，vendor 组件先于本脚本完成挂载。
+  // 注意：之前的「steplens-reference-end 滚动接力」状态机已废弃——
+  // CSS 层已让 html/body 始终可滚、参考站容器在自己的 100dvh 内独立 overflow。
   const pageRoot = document.getElementById("steplens-content");
   const nav = document.querySelector(".nav");
   const referenceRoot = document.getElementById("root");
-  const referenceScroller = document.querySelector('[data-stage="true"]');
-  let referenceAtEnd = false;
-  let scrollRaf = 0;
-  const referenceOverflow = () =>
-    referenceScroller ? referenceScroller.scrollHeight - referenceScroller.clientHeight : 0;
-  function updateScrollBoundary() {
-    scrollRaf = 0;
-    if (!referenceScroller || !referenceRoot || pageRoot.hidden) return;
-    if (referenceAtEnd) {
-      if (window.scrollY < 1) {
-        referenceAtEnd = false;
-        document.documentElement.classList.remove("steplens-reference-end");
-      }
-      return;
-    }
-    if (referenceScroller.scrollTop >= referenceOverflow() - 2) {
-      referenceAtEnd = true;
-      document.documentElement.classList.add("steplens-reference-end");
-    }
-  }
-  function requestScrollBoundary() {
-    if (!scrollRaf) scrollRaf = window.requestAnimationFrame(updateScrollBoundary);
-  }
-  if (referenceScroller) referenceScroller.addEventListener("scroll", requestScrollBoundary, { passive: true });
-  window.addEventListener("scroll", requestScrollBoundary, { passive: true });
-  window.addEventListener("wheel", (event) => {
-    if (pageRoot.hidden || !referenceScroller) return;
-    if (referenceAtEnd && event.deltaY < 0 && window.scrollY <= 0) {
-      referenceAtEnd = false;
-      document.documentElement.classList.remove("steplens-reference-end");
-      referenceScroller.scrollTop = referenceOverflow();
-    } else if (!referenceAtEnd && event.deltaY > 0 && referenceScroller.scrollTop >= referenceOverflow() - 2) {
-      referenceAtEnd = true;
-      document.documentElement.classList.add("steplens-reference-end");
-    }
-  }, { passive: true, capture: true });
   const appearanceRoot = document.querySelector("#root [data-appearance]");
   if (appearanceRoot && !appearanceRoot.dataset.steplensAppearance) {
     appearanceRoot.dataset.steplensAppearance = appearanceRoot.getAttribute("data-appearance") || "light";
