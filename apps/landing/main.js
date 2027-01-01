@@ -846,6 +846,40 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 把页面右侧的「Site of the Day」竖排徽章替换为「StepLens」竖排文字。
+     原徽章是 <a> 内嵌 SVG path 画的字符，这里整体替换为普通文本 +
+     writing-mode: vertical-rl，保持竖排展示。 */
+  (function replaceSideBadge() {
+    const GITHUB_URL = "https://github.com/Be-a-Stone/steplens";
+
+    function patch() {
+      // 原徽章选择器：一个指向 awwwards.com 的链接，内部有 SVG
+      const a = document.querySelector('a[href*="awwwards.com"]');
+      if (!a) return;
+      if (a.dataset.steplensBadge === "1") return;
+      // 改链接为项目 GitHub
+      a.href = GITHUB_URL;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      a.setAttribute("aria-label", "StepLens on GitHub");
+      // 替换内部为竖排文本
+      a.innerHTML = '<span class="steplens-side-badge-text">StepLens</span>';
+      a.dataset.steplensBadge = "1";
+    }
+
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;

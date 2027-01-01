@@ -358,6 +358,20 @@ header .pill > a.home::before {
   cursor: not-allowed;
 }
 
+/* ============ 右侧竖排徽章（替换原 Site of the Day） ============ */
+.steplens-side-badge-text {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--font-site);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: currentColor;
+  user-select: none;
+}
+
+/* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
 #steplens-content,
