@@ -95,6 +95,12 @@ header .pill > a.home::before {
   object-position: top center;
   display: block;
 }
+.steplens-showcase .sc-bg-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated; /* 保持像素块硬边，不被浏览器平滑 */
+}
 /* 让截图作为背景时带蓝白基调，且不会抢标题的对比度 */
 .steplens-showcase .sc-bg-macos img {
   filter: saturate(0.85) brightness(1.05);

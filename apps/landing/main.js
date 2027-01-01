@@ -252,25 +252,138 @@
      隐藏地球 canvas 与原 copy，注入一个 Mac / Windows / Android 三端演示卡。 */
   (function replaceAbout() {
     const SCREENS = [
-      {
-        key: "macos",
-        label: "macOS",
-        sub: "Apple Silicon / Intel 通用",
-        img: "/assets/steplens-home.png",
-      },
-      {
-        key: "windows",
-        label: "Windows",
-        sub: "Windows 10 / 11 · x64",
-        img: "/assets/steplens-editor.png",
-      },
-      {
-        key: "android",
-        label: "Android",
-        sub: "Android 7.0+",
-        img: "", // 暂无截图，显示占位
-      },
+      { key: "macos", label: "macOS", device: "desktop" },
+      { key: "windows", label: "Windows", device: "desktop" },
+      { key: "android", label: "Android", device: "phone" },
     ];
+
+    /* 用蓝白像素块在 canvas 上拼出设备轮廓。
+       与首屏 Hero 的像素风保持一致：低饱和蓝 + 白色棋盘格噪点。 */
+    const PALETTE = {
+      bg: "#5b9cf0",        // 背景主蓝
+      bgDeep: "#3f86e0",    // 主蓝深一点
+      bgPale: "#8fbdf5",    // 主蓝浅一点
+      blockDark: "#1a202c", // 设备深边框
+      blockMid: "#2d3748",  // 设备中框
+      blockPale: "#4a5568", // 设备浅框
+      white: "#ffffff",
+      paleWhite: "#e8f0fb",
+    };
+
+    function rand(seed) {
+      // 简单确定性伪随机：让每次渲染的像素分布稳定
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 0x100000000;
+      };
+    }
+
+    function drawPixelDevice(canvas, device) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const ctx = canvas.getContext("2d");
+      // 像素块边长（按宽度自适应）
+      const PX = Math.max(8, Math.floor(W / 80));
+      const cols = Math.ceil(W / PX);
+      const rows = Math.ceil(H / PX);
+
+      // 1) 背景：蓝色噪点棋盘
+      const r = rand(device === "desktop" ? 42 : device === "phone" ? 7 : 13);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const v = r();
+          let color;
+          if (v < 0.55) color = PALETTE.bg;
+          else if (v < 0.72) color = PALETTE.bgDeep;
+          else if (v < 0.85) color = PALETTE.bgPale;
+          else if (v < 0.93) color = PALETTE.paleWhite;
+          else color = PALETTE.white;
+          ctx.fillStyle = color;
+          ctx.fillRect(x * PX, y * PX, PX, PX);
+        }
+      }
+
+      // 2) 在背景上叠加设备轮廓（像素块拼出的「实心」形状）
+      //    每张设备由若干矩形组成，每个矩形都以 PX 为单位对齐。
+      function fillRectPx(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x * PX, y * PX, w * PX, h * PX);
+      }
+      function frame(x, y, w, h, thick, color) {
+        // 矩形框（只画四边）
+        fillRectPx(x, y, w, thick, color);                // 上
+        fillRectPx(x, y + h - thick, w, thick, color);    // 下
+        fillRectPx(x, y, thick, h, color);                // 左
+        fillRectPx(x + w - thick, y, thick, h, color);    // 右
+      }
+
+      if (device === "desktop") {
+        // 桌面窗口：上方一条系统标题栏 + 中央一块主窗口 + 下面一条任务栏
+        const cx = Math.floor(cols * 0.18);
+        const cy = Math.floor(rows * 0.22);
+        const cw = Math.floor(cols * 0.64);
+        const ch = Math.floor(rows * 0.5);
+
+        // 外框
+        frame(cx, cy, cw, ch, 1, PALETTE.blockDark);
+        // 标题栏
+        fillRectPx(cx, cy, cw, 2, PALETTE.blockMid);
+        // 标题栏上的三个圆点（左）
+        fillRectPx(cx + 1, cy + 1, 1, 1, "#ff5f57");
+        fillRectPx(cx + 3, cy + 1, 1, 1, "#ffbd2e");
+        fillRectPx(cx + 5, cy + 1, 1, 1, "#28c840");
+        // 主窗口内部：左侧侧栏 + 右侧内容区
+        fillRectPx(cx + 1, cy + 2, Math.floor(cw * 0.22), ch - 3, PALETTE.blockPale);
+        // 侧栏里的几行条目
+        for (let i = 0; i < 5; i++) {
+          fillRectPx(cx + 2, cy + 4 + i * 3, Math.floor(cw * 0.16), 1, PALETTE.paleWhite);
+        }
+        // 内容区里的几段文字行
+        for (let i = 0; i < 4; i++) {
+          const w = Math.floor(cw * (0.5 + (i % 2) * 0.2));
+          fillRectPx(cx + Math.floor(cw * 0.26), cy + 4 + i * 3, w, 1, PALETTE.white);
+        }
+        // 中央一块「截图缩略图」方块
+        fillRectPx(
+          cx + Math.floor(cw * 0.26),
+          cy + Math.floor(ch * 0.55),
+          Math.floor(cw * 0.5),
+          Math.floor(ch * 0.3),
+          PALETTE.bgDeep
+        );
+
+        // 底部任务栏
+        const tbY = cy + ch + 1;
+        fillRectPx(cx + Math.floor(cw * 0.1), tbY, Math.floor(cw * 0.8), 1, PALETTE.blockMid);
+        // 任务栏几个图标
+        for (let i = 0; i < 5; i++) {
+          fillRectPx(cx + Math.floor(cw * 0.3) + i * 3, tbY + 1, 2, 2, PALETTE.blockDark);
+        }
+      } else if (device === "phone") {
+        // 手机：竖长圆角矩形（用直角近似），上方一条刘海，下方一条 home 条
+        const pw = Math.floor(cols * 0.28);
+        const ph = Math.floor(rows * 0.78);
+        const px = Math.floor((cols - pw) / 2);
+        const py = Math.floor(rows * 0.12);
+
+        // 机身
+        frame(px, py, pw, ph, 1, PALETTE.blockDark);
+        // 内屏
+        fillRectPx(px + 1, py + 1, pw - 2, ph - 2, PALETTE.paleWhite);
+        // 刘海
+        fillRectPx(px + Math.floor(pw * 0.3), py + 1, Math.floor(pw * 0.4), 1, PALETTE.blockDark);
+        // 屏幕里几段文字行
+        for (let i = 0; i < 4; i++) {
+          const w = Math.floor(pw * (0.5 + (i % 2) * 0.2));
+          fillRectPx(px + 3, py + 4 + i * 3, w, 1, PALETTE.blockPale);
+        }
+        // 屏幕中部一块「卡片」
+        fillRectPx(px + 2, py + Math.floor(ph * 0.4), pw - 4, Math.floor(ph * 0.22), PALETTE.bgDeep);
+        // 屏幕底部 home 条
+        fillRectPx(px + Math.floor(pw * 0.35), py + ph - 3, Math.floor(pw * 0.3), 1, PALETTE.blockDark);
+      }
+    }
 
     function buildShowcase() {
       const wrap = document.createElement("div");
@@ -280,9 +393,7 @@
           ${SCREENS.map(
             (s, i) => `
             <div class="sc-bg-layer sc-bg-${s.key}" data-idx="${i}" style="opacity:${i === 0 ? 1 : 0}">
-              ${s.img
-                ? `<img src="${s.img}" alt="" loading="eager" decoding="async" />`
-                : `<div class="sc-bg-placeholder">${s.label}</div>`}
+              <canvas class="sc-bg-canvas" width="1280" height="800"></canvas>
             </div>`
           ).join("")}
           <div class="sc-bg-scrim"></div>
@@ -312,6 +423,11 @@
       const copy = sticky.querySelector(".copy");
       if (copy) copy.style.display = "none";
       sticky.appendChild(buildShowcase());
+      // 用蓝白像素块绘制每张背景 canvas
+      const canvases = sticky.querySelectorAll(".sc-bg-canvas");
+      canvases.forEach((cv, i) => {
+        drawPixelDevice(cv, SCREENS[i].device);
+      });
       about.dataset.steplensAbout = "1";
       setupScrollDriver(about, sticky);
     }
