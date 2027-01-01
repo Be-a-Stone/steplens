@@ -984,10 +984,15 @@
     currentTheme = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = currentTheme;
     const appearanceRoot = document.querySelector("#root [data-appearance]");
-    if (appearanceRoot) {
-      const initialAppearance = appearanceRoot.dataset.steplensAppearance || "light";
-      appearanceRoot.dataset.appearance = currentTheme === "dark" ? "dark" : initialAppearance;
-    }
+    const initialAppearance = (appearanceRoot && appearanceRoot.dataset.steplensAppearance) || "light";
+    const appearance = currentTheme === "dark" ? "dark" : initialAppearance;
+    if (appearanceRoot) appearanceRoot.dataset.appearance = appearance;
+    // 参考站画布缓存调色板，仅在 <html> 的 data-theme-id 变化时重绘。
+    document.documentElement.dataset.themeId = appearance;
+    // StepLens 区块与参考站共用同一套 --palette-*，因此同步同一个 appearance。
+    document.querySelectorAll("#steplens-content, .steplens-nav, .dl-modal").forEach((el) => {
+      el.dataset.appearance = appearance;
+    });
     safeSet(THEME_KEY, currentTheme);
     updateThemeUi();
   }

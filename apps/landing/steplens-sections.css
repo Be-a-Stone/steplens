@@ -5,76 +5,41 @@
 html.steplens-reference-end,
 html.steplens-reference-end body { height: auto; min-height: 100%; }
 html.steplens-reference-end #root { height: 100dvh; }
-:root {
-  --ink: #000;
-  --ink-2: #333333;
-  --muted: #646464;
-  --brand: #0AF;
-  --brand-2: #0088e6;
-  --brand-bright: #7CF;
-  --brand-soft: rgba(0, 170, 255,0.1);
-  --blue: #0AF;
-  --blue-soft: rgba(0, 170, 255,0.12);
-  --line: #e6e8ec;
-  --line-strong: #d5dae1;
-  --font: "Geist Variable", "Geist Stand-in", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --glass: rgba(255, 255, 255,0.78);
-  --glass-strong: rgba(255, 255, 255,0.92);
-  --glass-line: rgba(255, 255, 255,0.85);
-  --glass-bg: rgba(255, 255, 255,0.5);
-  --glass-border: rgba(0, 0, 0,0.08);
+/* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
+   --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */
+#steplens-content,
+.steplens-nav,
+.dl-modal {
+  --ink: var(--palette-b100);
+  --ink-2: var(--palette-b80);
+  --muted: var(--palette-b60);
+  --line: var(--palette-b20);
+  --line-strong: var(--palette-b40);
+  --brand: var(--palette-blue);
+  --brand-2: var(--link-default);
+  --brand-bright: var(--palette-blue-light);
+  --brand-soft: var(--link-tint);
+  --blue: var(--palette-blue);
+  --blue-soft: var(--link-tint);
+  --font: var(--font-site);
   --premium-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --premium-grad: #0AF;
-  --premium-glow: rgba(0, 170, 255,0.3);
+  --premium-grad: var(--palette-blue);
+  --lg-ring: inset 0 0 0 1px var(--palette-b20);
+  --lg-shadow: 0 1px 2px color-mix(in srgb, var(--palette-b100) 10%, transparent);
   --lg-blur: 12px;
-  --lg-blur-lg: 20px;
   --lg-sat: 1.5;
-  --lg-tint: rgba(255, 255, 255,0.62);
-  --lg-tint-strong: rgba(255, 255, 255,0.85);
-  --lg-tint-hero: rgba(255, 255, 255,0.72);
-  --lg-edge: rgba(0, 0, 0,0.1);
-  --lg-hi: rgba(255, 255, 255,0.9);
-  --lg-ring: inset 0 1px 0 var(--lg-hi), inset 0 0 0 1px rgba(255, 255, 255,0.25), inset 0 -1px 0 rgba(255, 255, 255,0.15);
-  --lg-shadow: 0 1px 3px rgba(0, 0, 0,0.1), 0 14px 34px -18px rgba(0, 0, 0,0.28);
-  --lg-r: 22px;
-  --lg-pill: 999px;
-  --lg-base: #FFF;
-}
-html[data-theme="dark"] {
-  --ink: #FAFAFA;
-  --ink-2: #E4E4E4;
-  --muted: #A3A3A3;
-  --brand: #7CF;
-  --brand-2: #4ec4ff;
-  --brand-bright: #A8dcff;
-  --brand-soft: rgba(0, 170, 255,0.18);
-  --line: #2a3238;
-  --line-strong: #3a454d;
-  --glass: rgba(16, 20, 23,0.7);
-  --glass-strong: rgba(14, 18, 21,0.9);
-  --glass-line: rgba(255, 255, 255,0.16);
-  --glass-bg: rgba(0, 0, 0,0.28);
-  --glass-border: rgba(255, 255, 255,0.16);
-  --lg-tint: rgba(24, 30, 34,0.66);
-  --lg-tint-strong: rgba(20, 26, 30,0.82);
-  --lg-tint-hero: rgba(8, 14, 18,0.5);
-  --lg-edge: rgba(255, 255, 255,0.12);
-  --lg-hi: rgba(255, 255, 255,0.16);
-  --lg-ring: inset 0 1px 0 var(--lg-hi), inset 0 0 0 1px rgba(255, 255, 255,0.1), inset 0 -1px 0 rgba(255, 255, 255,0.06);
-  --lg-shadow: 0 1px 3px rgba(0, 0, 0,0.3), 0 14px 34px -18px rgba(0, 0, 0,0.55);
-  --lg-base: #000;
 }
 .steplens-page {
   position: relative;
   z-index: 2;
   display: block;
   min-height: 0;
-  background: var(--lg-base);
+  background: var(--palette-b0);
   color: var(--ink);
   font-family: var(--font);
 }
 .steplens-page[hidden] { display: none; }
-.steplens-page .page-content { position: relative; display: block; min-height: 0; background: var(--lg-base); }
+.steplens-page .page-content { position: relative; display: block; min-height: 0; background: var(--palette-b0); }
 .steplens-page .page-inner { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 0; margin: 0; }
 .steplens-page .steplens-download-hero {
   display: grid;
@@ -112,26 +77,24 @@ html[data-theme="dark"] {
   width: min(760px, calc(100% - 32px));
   padding: 10px 14px;
   transform: translateX(-50%);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--palette-b20);
   border-radius: 999px;
-  background: var(--glass);
-  box-shadow: 0 8px 30px -20px rgba(0, 0, 0,0.35);
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  background: var(--palette-b0);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-b100) 10%, transparent);
 }
 .steplens-nav .nav-start, .steplens-nav .nav-end { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .steplens-nav .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 650; }
 .steplens-nav .brand img { width: 28px; height: 28px; border-radius: 7px; }
-.steplens-nav.scrolled { background: var(--glass-strong); }
+.steplens-nav.scrolled { background: var(--palette-b0); }
 #steplens-content .stage { margin: 0 auto; }
 #steplens-content .plan-col { position: relative; }
-#steplens-content .hero-trust { background: var(--glass); border-color: var(--glass-border); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+#steplens-content .hero-trust { background: var(--palette-b0); border-color: var(--palette-b20); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
 #steplens-content .hero-trust-item { color: var(--ink-2); text-shadow: none; }
-#steplens-content .hero-trust-item + .hero-trust-item { border-left-color: var(--glass-border); }
+#steplens-content .hero-trust-item + .hero-trust-item { border-left-color: var(--palette-b20); }
 #steplens-content .hero-trust-item svg { stroke: var(--brand); filter: none; }
 #steplens-content .voice { color: var(--ink); }
 #steplens-content .plan-col, #steplens-content .extra-card { color: var(--ink); }
-#steplens-content .cta { background: var(--lg-base); }
+#steplens-content .cta { background: var(--palette-b0); }
 #steplens-content .cta .cta-sub, #steplens-content .cta h2, #steplens-content .cta .plan-desc, #steplens-content .cta .plan-note, #steplens-content .cta .plan-features li { color: var(--ink-2); text-shadow: none; }
 #steplens-content .cta .section-eyebrow, #steplens-content .live .section-eyebrow, #steplens-content .voices .section-eyebrow { color: var(--muted); text-shadow: none; }
 #steplens-content .live h2, #steplens-content .voices h2, #steplens-content .cta h2 { color: var(--ink); text-shadow: none; }
@@ -140,9 +103,9 @@ html[data-theme="dark"] {
 #steplens-content .extras-head p { color: var(--muted); text-shadow: none; }
 #steplens-content .more a { color: var(--ink); text-shadow: none; }
 #steplens-content .live .intro p, #steplens-content .voices-sub, #steplens-content .cta .cta-sub { color: var(--muted); text-shadow: none; }
-#steplens-content .footer { position: relative; inset: auto; margin-top: 48px; background: var(--ink); color: var(--lg-base); }
-#steplens-content .footer .footer-brand-link, #steplens-content .footer .footer-tagline, #steplens-content .footer .footer-copy, #steplens-content .footer .footer-meta, #steplens-content .footer .footer-gh { color: var(--lg-base); }
-#steplens-content .footer .footer-col a, #steplens-content .footer .footer-copy a, #steplens-content .footer .footer-top-link { color: var(--lg-base); }
+#steplens-content .footer { position: relative; inset: auto; margin-top: 48px; background: var(--ink); color: var(--palette-b0); }
+#steplens-content .footer .footer-brand-link, #steplens-content .footer .footer-tagline, #steplens-content .footer .footer-copy, #steplens-content .footer .footer-meta, #steplens-content .footer .footer-gh { color: var(--palette-b0); }
+#steplens-content .footer .footer-col a, #steplens-content .footer .footer-copy a, #steplens-content .footer .footer-top-link { color: var(--palette-b0); }
 #steplens-content .footer .footer-pill { background: var(--brand); color: #fff; }
 #steplens-content .footer .footer-top-link { border-color: rgba(255, 255, 255,0.24); }
 @media (max-width: 760px) {
@@ -714,7 +677,7 @@ html[data-theme="dark"] .hero-extras .lg-wrap .hero-extra-badge {
   font-size: 12.5px;
   font-weight: 550;
   color: rgba(255, 255, 255, 0.92);
-  background: var(--lg-tint-hero);
+  background: var(--palette-b0);
   border-color: rgba(255, 255, 255, 0.16);
   text-decoration: none;
 }
@@ -4541,14 +4504,6 @@ html[lang="en"] .sl-phone .mode-tab-text b {
    仅作用于首页（文档页共用 styles.css 时通过 body:not(.docs-body) 隔离）。
    ============================================================ */
 
-:root {
-  --premium-grad: linear-gradient(135deg, #4ec4ff 0%, #0088e6 58%, #0069B7 100%);
-  --premium-grad-soft: linear-gradient(135deg, rgba(51, 163, 255, 0.18), rgba(0, 136, 230, 0.06));
-  --premium-glow: rgba(102, 190, 255, 0.45);
-  --premium-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --glass-bg: rgba(8, 36, 50, 0.24);
-  --glass-border: rgba(255, 255, 255, 0.16);
-}
 
 ::selection {
   background: rgba(69, 194, 255, 0.35);
@@ -4835,8 +4790,8 @@ html[data-theme="dark"] .actions .dl.light:hover {
   margin: 24px auto 0;
   padding: 7px 10px;
   border-radius: 16px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background: var(--palette-b0);
+  border: 1px solid var(--palette-b20);
   backdrop-filter: blur(16px) saturate(1.25);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
   box-shadow: 0 14px 34px -24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
@@ -5107,14 +5062,14 @@ html[data-theme="dark"] .v-tag {
 }
 /* 特性浮签：白玻璃卡 + 折射亮环（sf-bob 动画保留） */
 body:not(.docs-body) .stage-float {
-  background: var(--lg-tint);
+  background: var(--palette-b0);
   border-color: rgba(255, 255, 255, 0.6);
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   box-shadow: var(--lg-ring), var(--lg-shadow);
 }
 html[data-theme="dark"] body:not(.docs-body) .stage-float {
-  background: var(--lg-tint);
+  background: var(--palette-b0);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: var(--lg-ring), var(--lg-shadow);
 }
