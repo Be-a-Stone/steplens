@@ -592,17 +592,27 @@
     }
 
     // Beyond work → 功能特性
+    // img 字段留空：后续有图时把 /assets/xxx.png 填上即可
     const FEATURES = [
-      { t: "自动圈选", d: "边操作边截图，自动识别你点过的控件。" },
-      { t: "多格式导出", d: "一键导出 HTML、Markdown、Word、PDF。" },
-      { t: "本地优先", d: "所有数据保存在本机，无需账号、不上云。" },
-      { t: "AI 文案", d: "可选启用 AI 自动生成步骤说明。" },
-      { t: "步骤编辑", d: "标题、说明、打码、框选、文字标注都可改。" },
-      { t: "浏览器扩展", d: "Chrome / Edge 网页录制，操作即教程。" },
+      { t: "自动圈选", d: "边操作边截图，自动识别你点过的控件。", img: "" },
+      { t: "多格式导出", d: "一键导出 HTML、Markdown、Word、PDF。", img: "" },
+      { t: "本地优先", d: "所有数据保存在本机，无需账号、不上云。", img: "" },
+      { t: "AI 文案", d: "可选启用 AI 自动生成步骤说明。", img: "" },
+      { t: "步骤编辑", d: "标题、说明、打码、框选、文字标注都可改。", img: "" },
+      { t: "浏览器扩展", d: "Chrome / Edge 网页录制，操作即教程。", img: "" },
     ];
     const featuresHtml = `
       <ul class="sl-grid sl-grid-3">
-        ${FEATURES.map((f) => `<li class="sl-cell"><b>${f.t}</b><span>${f.d}</span></li>`).join("")}
+        ${FEATURES.map(
+          (f) => `
+          <li class="sl-cell">
+            <div class="sl-thumb" data-empty="${f.img ? "0" : "1"}">
+              ${f.img ? `<img src="${f.img}" alt="${f.t}" loading="lazy" decoding="async" />` : ""}
+            </div>
+            <b>${f.t}</b>
+            <span>${f.d}</span>
+          </li>`
+        ).join("")}
       </ul>
     `;
 
