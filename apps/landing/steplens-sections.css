@@ -210,6 +210,7 @@ header .pill > a.home::before {
 }
 .sl-grid-3 { grid-template-columns: repeat(3, 1fr); }
 .sl-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.sl-grid-lg { gap: 24px; }
 @media (max-width: 720px) {
   .sl-grid-3, .sl-grid-2 { grid-template-columns: 1fr; }
 }
@@ -250,6 +251,25 @@ header .pill > a.home::before {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+/* 大卡（使用场景）：更大的内边距、更松的排版、更大的图片比例 */
+.sl-cell-lg {
+  padding: 28px;
+  gap: 10px;
+  border-radius: 16px;
+}
+.sl-cell-lg .sl-thumb {
+  aspect-ratio: 16 / 9;
+  margin-bottom: 14px;
+  border-radius: 12px;
+}
+.sl-cell-lg b {
+  font-size: 18px;
+  font-weight: 600;
+}
+.sl-cell-lg span {
+  font-size: 14px;
+  line-height: 1.65;
 }
 .sl-cell b {
   font-size: 15px;

@@ -618,14 +618,23 @@
 
     // Taste notes → 使用场景
     const SCENARIOS = [
-      { t: "新人培训", d: "把常见操作录一遍，新人打开就能跟着做。" },
-      { t: "客户支持", d: "把解决步骤发给客户，不用再反复电话指导。" },
-      { t: "产品文档", d: "把每个功能的真实操作变成可维护的文档。" },
-      { t: "流程沉淀", d: "把团队内部的工作流程标准化、可复用。" },
+      { t: "新人培训", d: "把常见操作录一遍，新人打开就能跟着做。", img: "" },
+      { t: "客户支持", d: "把解决步骤发给客户，不用再反复电话指导。", img: "" },
+      { t: "产品文档", d: "把每个功能的真实操作变成可维护的文档。", img: "" },
+      { t: "流程沉淀", d: "把团队内部的工作流程标准化、可复用。", img: "" },
     ];
     const scenariosHtml = `
-      <ul class="sl-grid sl-grid-2">
-        ${SCENARIOS.map((s) => `<li class="sl-cell"><b>${s.t}</b><span>${s.d}</span></li>`).join("")}
+      <ul class="sl-grid sl-grid-2 sl-grid-lg">
+        ${SCENARIOS.map(
+          (s) => `
+          <li class="sl-cell sl-cell-lg">
+            <div class="sl-thumb" data-empty="${s.img ? "0" : "1"}">
+              ${s.img ? `<img src="${s.img}" alt="${s.t}" loading="lazy" decoding="async" />` : ""}
+            </div>
+            <b>${s.t}</b>
+            <span>${s.d}</span>
+          </li>`
+        ).join("")}
       </ul>
     `;
 
