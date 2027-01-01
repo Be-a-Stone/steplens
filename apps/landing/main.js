@@ -741,6 +741,99 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 页脚处理：保留参考站页脚的视觉结构，仅替换文字与联系方式。
+     - 签名：Andreas Kruszakin-Liboska → StepLens
+     - 社交链接：LinkedIn / X / Instagram 移除，保留 GitHub + Email + ICP 备案号
+     - 导航：Work / About / Writing / Play → 作品 / 关于 / 随笔 / 实验
+     - 城市时间：移除 */
+  (function replaceFooter() {
+    const EMAIL = "19243004532@163.com";
+    const GITHUB_URL = "https://github.com/Be-a-Stone/steplens";
+    const ICP_TEXT = "浙ICP备2026038122号-2";
+    const ICP_URL = "https://beian.miit.gov.cn/";
+    const NAV_LABELS = {
+      Work: "作品",
+      About: "关于",
+      Writing: "随笔",
+      Play: "实验",
+    };
+
+    // SVG 复用参考站现有的图标 path，保持视觉一致
+    const GITHUB_SVG =
+      '<svg class="site-footer-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.21.7.82.58A12 12 0 0 0 12 .3Z"/></svg>';
+    const EMAIL_SVG =
+      '<svg class="site-footer-mark" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="m5.75 4.5h12.5A3.74 3.74 0 0 1 22 8.25v7.5a3.74 3.74 0 0 1-3.75 3.75H5.75A3.74 3.74 0 0 1 2 15.75v-7.5A3.74 3.74 0 0 1 5.75 4.5zm6.11 7.49L6.68 8.38a.75.75 0 0 0-1.17.75.75.75 0 0 0 .31.49l5.18 3.6a1.74 1.74 0 0 0 2 0l5.18-3.6a.75.75 0 0 0-.86-1.24l-5.18 3.61a.25.25 0 0 1-.28 0z" fill-rule="evenodd"/></svg>';
+    const ICP_SVG =
+      '<svg class="site-footer-mark" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 0 1 0 16 8 8 0 0 1 0-16Zm-1 4h2v6h-2V8Zm0 8h2v2h-2v-2Z"/></svg>';
+
+    function patchSignature(ref) {
+      const sig = ref.querySelector(".site-footer-signature");
+      if (sig && sig.textContent !== "StepLens") {
+        sig.textContent = "StepLens";
+      }
+    }
+
+    function patchSocials(ref) {
+      const socials = ref.querySelector(".site-footer-socials");
+      if (!socials || socials.dataset.steplensPatched === "1") return;
+      socials.innerHTML = `
+        <li class="site-footer-item">
+          <a class="site-footer-pill" href="${GITHUB_URL}" target="_blank" rel="noreferrer">
+            ${GITHUB_SVG}GitHub
+          </a>
+        </li>
+        <li class="site-footer-item">
+          <a class="site-footer-pill" href="mailto:${EMAIL}">
+            ${EMAIL_SVG}Email
+          </a>
+        </li>
+        <li class="site-footer-item">
+          <a class="site-footer-pill" href="${ICP_URL}" target="_blank" rel="noreferrer">
+            ${ICP_SVG}${ICP_TEXT}
+          </a>
+        </li>
+      `;
+      socials.dataset.steplensPatched = "1";
+    }
+
+    function patchNav(ref) {
+      const links = ref.querySelectorAll(".site-footer-site .site-footer-link");
+      links.forEach((a) => {
+        const text = a.textContent.trim();
+        if (NAV_LABELS[text]) a.textContent = NAV_LABELS[text];
+      });
+    }
+
+    function patchCities(ref) {
+      // 城市时间容器：直接移除
+      const clocks = ref.querySelector(".site-footer-clocks");
+      if (clocks) clocks.remove();
+    }
+
+    function patch() {
+      const ref = document.querySelector('footer:not(.footer)');
+      if (!ref) return;
+      // 恢复显示（如果之前被隐藏过）
+      if (ref.style.display === "none") ref.style.display = "";
+      patchSignature(ref);
+      patchSocials(ref);
+      patchNav(ref);
+      patchCities(ref);
+    }
+
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   if (nav) {
     let navScrolled = false;
     let navRaf = 0;
