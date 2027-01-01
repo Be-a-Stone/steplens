@@ -223,7 +223,7 @@
       Work: "作品",
       About: "关于",
       Writing: "随笔",
-      Play: "实验",
+      Play: "下载",
     };
     function scan() {
       const links = document.querySelectorAll('nav[aria-label="Main"] a, nav.links a');
@@ -745,17 +745,67 @@
      作品 → #work（Work 区）
      关于 → #about（About 区，一份录制，多端查看）
      随笔 → #writing（使用场景区）
-     实验 → .block.screen.community（功能与特性区）
-     点击时用 refScroller.scrollTo 平滑滚动到对应区域。 */
+     下载 → #small-talk（下载 StepLens 区）
+     点击时平滑滚动到对应区域。
+
+     注意：参考站运行时在 document 捕获阶段有全局 click 处理器（内部路由），
+     会劫持 <a href="#..."> 的点击并导致页面内容被卸载。
+     因此这里在 window 捕获阶段拦截（比 document 更早），stopPropagation 阻止它，
+     自己调用 scrollIntoView({behavior:"smooth"}) 来完成滚动。 */
   (function patchMainNav() {
     const TARGETS = {
       作品: "#work",
       关于: "#about",
       随笔: "#writing",
-      实验: ".block.screen.community",
+      下载: "#small-talk",
     };
 
+    let bound = false;
+    function bindGlobalClick() {
+      if (bound) return;
+      bound = true;
+      window.addEventListener(
+        "click",
+        (e) => {
+          const t = e.target;
+          if (!t || !t.closest) return;
+          const a = t.closest('nav[aria-label="Main"] a, nav.links a');
+          if (!a) return;
+          const sel = TARGETS[(a.textContent || "").trim()];
+          if (!sel) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const target = document.querySelector(sel);
+          if (!target) return;
+          smoothScrollTo(target);
+        },
+        true
+      );
+    }
+
+    /* 滚动到目标：参考站页面高度会随滚动变化（滚动驱动动画导致各区块高度增长），
+       所以一次 scrollIntoView 可能落偏；每次滚动结束后若未对齐就再滚动一次（最多几次）。 */
+    function smoothScrollTo(target) {
+      const refScroller = document.querySelector('[data-stage="true"]');
+      let tries = 0;
+      function step() {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        const onEnd = () => {
+          const top = target.getBoundingClientRect().top;
+          if (Math.abs(top) > 4 && tries < 6) {
+            tries += 1;
+            step();
+          }
+        };
+        if (refScroller) {
+          refScroller.addEventListener("scrollend", onEnd, { once: true });
+        }
+      }
+      step();
+    }
+
     function patch() {
+      bindGlobalClick();
       const links = document.querySelectorAll('nav[aria-label="Main"] a, nav.links a');
       links.forEach((a) => {
         const text = a.textContent.trim();
@@ -763,19 +813,7 @@
         if (!sel) return;
         if (a.dataset.steplensNavScroll === "1") return;
         a.dataset.steplensNavScroll = "1";
-        a.href = sel.startsWith("#") ? sel : "#";
-        a.addEventListener("click", (e) => {
-          e.preventDefault();
-          const target = document.querySelector(sel);
-          if (!target) return;
-          const refScroller = document.querySelector('[data-stage="true"]');
-          if (refScroller) {
-            const top = target.offsetTop;
-            refScroller.scrollTo({ top, behavior: "smooth" });
-          } else {
-            target.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        });
+        a.setAttribute("href", sel);
       });
     }
 
@@ -795,7 +833,7 @@
   /* 页脚处理：保留参考站页脚的视觉结构，仅替换文字与联系方式。
      - 签名：Andreas Kruszakin-Liboska → StepLens
      - 社交链接：LinkedIn / X / Instagram 移除，保留 GitHub + Email + ICP 备案号
-     - 导航：Work / About / Writing / Play → 作品 / 关于 / 随笔 / 实验
+     - 导航：Work / About / Writing / Play → 作品 / 关于 / 随笔 / 下载
      - 城市时间：移除 */
   (function replaceFooter() {
     const EMAIL = "19243004532@163.com";
@@ -806,7 +844,7 @@
       Work: "作品",
       About: "关于",
       Writing: "随笔",
-      Play: "实验",
+      Play: "下载",
     };
 
     // SVG 复用参考站现有的图标 path，保持视觉一致
