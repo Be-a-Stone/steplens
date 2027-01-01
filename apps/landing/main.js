@@ -810,23 +810,55 @@
       if (clocks) clocks.remove();
     }
 
-    /* 把页脚的像素小马 canvas 替换为静态猫咪 logo。
-       保留 class="site-footer-horse" 与原 inline style，让参考站既有的
-       布局/尺寸/hover 行为继续生效。 */
+    /* 把页脚的像素小马 canvas 替换为「两层猫咪 logo + 圆形聚光灯」。
+       底层：白色 + 淡蓝色版本（默认显示）；
+       顶层：原色版本，通过 mask-image 圆形裁剪，跟随鼠标位置。
+       保留 class="site-footer-horse" 让原布局尺寸生效。 */
     function patchHorse(ref) {
       const canvas = ref.querySelector("canvas.site-footer-horse");
       if (!canvas) return;
-      // 已替换过的不再处理
-      if (canvas.dataset.steplensHorseReplaced === "1") return;
-      const img = document.createElement("img");
-      img.className = "site-footer-horse";
-      img.src = "/assets/steplens-cat-mark.png";
-      img.alt = "StepLens 猫咪 logo";
-      img.setAttribute("aria-hidden", "true");
-      // 保留原 canvas 的 inline style（位置、尺寸）
-      img.style.cssText = canvas.style.cssText;
-      img.style.objectFit = "contain";
-      canvas.replaceWith(img);
+
+      // 用一个 wrapper 承载两层 img，保留原 canvas 的 inline style（位置、尺寸）
+      const wrap = document.createElement("div");
+      wrap.className = "site-footer-horse steplens-horse-wrap";
+      wrap.style.cssText = canvas.style.cssText;
+      wrap.style.position = canvas.style.position || "absolute";
+      wrap.setAttribute("aria-hidden", "true");
+
+      // 底层：白色 + 淡蓝色
+      const base = document.createElement("img");
+      base.className = "steplens-horse-base";
+      base.src = "/assets/steplens-cat-mark.png";
+      base.alt = "";
+      base.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
+
+      // 顶层：原色，用 mask 圆形裁剪
+      const top = document.createElement("img");
+      top.className = "steplens-horse-top";
+      top.src = "/assets/steplens-cat-mark.png";
+      top.alt = "";
+      top.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
+
+      wrap.appendChild(base);
+      wrap.appendChild(top);
+      canvas.replaceWith(wrap);
+
+      // 在 footer 上监听 mousemove，把鼠标相对 wrap 的坐标写入 CSS 自定义属性
+      const RADIUS = 150;
+      function onMove(e) {
+        const rect = wrap.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        wrap.style.setProperty("--mx", x + "px");
+        wrap.style.setProperty("--my", y + "px");
+        wrap.style.setProperty("--r", RADIUS + "px");
+        wrap.classList.add("is-hover");
+      }
+      function onLeave() {
+        wrap.classList.remove("is-hover");
+      }
+      ref.addEventListener("mousemove", onMove, { passive: true });
+      ref.addEventListener("mouseleave", onLeave, { passive: true });
     }
 
     function patch() {
