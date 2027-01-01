@@ -358,44 +358,10 @@ header .pill > a.home::before {
   cursor: not-allowed;
 }
 
-/* ============ 页脚猫咪 logo：白色 + 淡蓝色默认 + 圆形聚光灯 ============ */
-/* 两层 img 叠加：底层为白 + 淡蓝版本，顶层为原色版本。
-   顶层用 mask-image 圆形裁剪，--mx/--my 由 mousemove 实时写入。 */
+/* ============ 页脚猫咪 logo：已隐藏 ============ */
+/* 用户要求取消页脚的纯动物 logo 展示。 */
 .steplens-horse-wrap {
-  /* 保留原 canvas 的 inline style（位置、尺寸），这里只补叠层所需 */
-  position: absolute;
-  display: block;
-}
-.steplens-horse-wrap img {
-  pointer-events: none;
-}
-.steplens-horse-wrap .steplens-horse-base {
-  /* 白色 + 淡蓝色调：降饱和 + 提亮 + 微蓝偏移 */
-  filter: saturate(0.15) brightness(1.8) opacity(0.6) hue-rotate(180deg);
-  transition: filter 220ms ease, opacity 220ms ease;
-}
-.steplens-horse-wrap .steplens-horse-top {
-  position: absolute;
-  inset: 0;
-  /* 默认完全透明（不显示），hover 时显示圆形区域 */
-  opacity: 0;
-  /* 圆心由 --mx/--my 控制，半径 --r 控制 */
-  mask-image: radial-gradient(
-    circle var(--r, 150px) at var(--mx, -9999px) var(--my, -9999px),
-    black 0%,
-    black 60%,
-    transparent 100%
-  );
-  -webkit-mask-image: radial-gradient(
-    circle var(--r, 150px) at var(--mx, -9999px) var(--my, -9999px),
-    black 0%,
-    black 60%,
-    transparent 100%
-  );
-  transition: opacity 200ms ease;
-}
-.steplens-horse-wrap.is-hover .steplens-horse-top {
-  opacity: 1;
+  display: none !important;
 }
 
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
