@@ -741,6 +741,57 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* 把主导航的四个链接改为「对应区域锚点 + 平滑滚动」。
+     作品 → #work（Work 区）
+     关于 → #about（About 区，一份录制，多端查看）
+     随笔 → #writing（使用场景区）
+     实验 → .block.screen.community（功能与特性区）
+     点击时用 refScroller.scrollTo 平滑滚动到对应区域。 */
+  (function patchMainNav() {
+    const TARGETS = {
+      作品: "#work",
+      关于: "#about",
+      随笔: "#writing",
+      实验: ".block.screen.community",
+    };
+
+    function patch() {
+      const links = document.querySelectorAll('nav[aria-label="Main"] a, nav.links a');
+      links.forEach((a) => {
+        const text = a.textContent.trim();
+        const sel = TARGETS[text];
+        if (!sel) return;
+        if (a.dataset.steplensNavScroll === "1") return;
+        a.dataset.steplensNavScroll = "1";
+        a.href = sel.startsWith("#") ? sel : "#";
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          const target = document.querySelector(sel);
+          if (!target) return;
+          const refScroller = document.querySelector('[data-stage="true"]');
+          if (refScroller) {
+            const top = target.offsetTop;
+            refScroller.scrollTo({ top, behavior: "smooth" });
+          } else {
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      });
+    }
+
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   /* 页脚处理：保留参考站页脚的视觉结构，仅替换文字与联系方式。
      - 签名：Andreas Kruszakin-Liboska → StepLens
      - 社交链接：LinkedIn / X / Instagram 移除，保留 GitHub + Email + ICP 备案号
