@@ -206,7 +206,7 @@ export function buildWechatHtml(doc: Document): string {
       : "";
     const textMarks = (step.textAnnotations || [])
       .filter((t) => t.text?.trim())
-      .map((t) => `<p style="margin:0 0 8px;color:#1b7568;font-size:13px">标注：${escapeHtml(t.text.trim())}</p>`)
+      .map((t) => `<p style="margin:0 0 8px;color:#0a789b;font-size:13px">标注：${escapeHtml(t.text.trim())}</p>`)
       .join("");
     const shot = step.shot
       ? `<section style="position:relative;margin:0 0 12px;border:1px solid #e6e8ec;border-radius:10px;overflow:hidden;container-type:inline-size"><img src="shots/${escapeHtml(step.shot.file)}" alt="步骤 ${n}" style="display:block;width:100%;height:auto" />${wechatOverlay(step)}</section>`

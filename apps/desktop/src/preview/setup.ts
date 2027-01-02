@@ -18,7 +18,7 @@ const PLACEHOLDER_SHOT =
     `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
       <rect width="800" height="450" fill="#eceee9"/>
       <rect x="40" y="30" width="720" height="60" rx="6" fill="#ffffff" stroke="#d5dad2"/>
-      <rect x="640" y="42" width="96" height="36" rx="5" fill="#1b7568"/>
+      <rect x="640" y="42" width="96" height="36" rx="5" fill="#0a789b"/>
       <rect x="40" y="120" width="460" height="24" rx="4" fill="#d3dad1"/>
       <rect x="40" y="160" width="360" height="16" rx="4" fill="#e0e5de"/>
       <rect x="40" y="220" width="720" height="180" rx="6" fill="#ffffff" stroke="#d5dad2"/>

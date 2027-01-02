@@ -5,42 +5,42 @@
    ============================================================ */
 
 .workbench {
-  /* ---- VS Code 工作台浅色 token ---- */
+  /* ---- VS Code 工作台浅色 token：白 + 青蓝 ---- */
   --wb-bg-editor: #ffffff;
-  --wb-bg-sidebar: #f4f5f3;
-  --wb-bg-activity: #ebefec;
-  --wb-bg-titlebar: #e7ebe8;
-  --wb-bg-tabs: #eaeEec;
+  --wb-bg-sidebar: #f3f8fb;
+  --wb-bg-activity: #e9f2f8;
+  --wb-bg-titlebar: #e4eef5;
+  --wb-bg-tabs: #edf4f8;
   --wb-bg-tab-active: #ffffff;
-  --wb-bg-tab-inactive: #eaeeec;
-  --wb-bg-panel: #f4f5f3;
-  --wb-bg-status: #1b7568;
-  --wb-status-fg: #f2faf7;
+  --wb-bg-tab-inactive: #edf4f8;
+  --wb-bg-panel: #f5f9fc;
+  --wb-bg-status: #0a789b;
+  --wb-status-fg: #f3fbff;
   --wb-bg-input: #ffffff;
-  --wb-bg-hover: #e7f0ed;
-  --wb-bg-selected: rgba(27, 117, 104, 0.14);
-  --wb-bg-dropdown: #fbfcfb;
+  --wb-bg-hover: #e4f2f9;
+  --wb-bg-selected: rgba(10, 120, 155, 0.14);
+  --wb-bg-dropdown: #fbfdfe;
 
-  --wb-border: #d8ddda;
-  --wb-border-strong: #bfc8c3;
-  --wb-text-primary: #1e2622;
-  --wb-text-secondary: #4f5b55;
-  --wb-text-muted: #6e7a74;
-  --wb-text-disabled: #9ba7a1;
+  --wb-border: #d3e1ea;
+  --wb-border-strong: #b3c8d5;
+  --wb-text-primary: #142832;
+  --wb-text-secondary: #465d6a;
+  --wb-text-muted: #5a707d;
+  --wb-text-disabled: #97aab5;
 
-  --wb-accent: #1b7568;
-  --wb-accent-hover: #155e54;
-  --wb-accent-fill: #1b7568;
-  --wb-accent-fill-hover: #155e54;
-  --wb-accent-soft: rgba(27, 117, 104, 0.1);
-  --wb-focus: #1b7568;
-  --wb-focus-soft: rgba(27, 117, 104, 0.32);
+  --wb-accent: #0a789b;
+  --wb-accent-hover: #08617d;
+  --wb-accent-fill: #0a789b;
+  --wb-accent-fill-hover: #08617d;
+  --wb-accent-soft: rgba(10, 120, 155, 0.1);
+  --wb-focus: #0a789b;
+  --wb-focus-soft: rgba(10, 120, 155, 0.32);
 
   --wb-error: #b4342a;
   --wb-warning: #9a6218;
   --wb-success: #1c7c4a;
   --wb-info: #2f72a8;
-  --wb-shadow-overlay: 0 8px 24px rgba(16, 24, 20, 0.16);
+  --wb-shadow-overlay: 0 8px 24px rgba(9, 36, 50, 0.16);
 
   --wb-font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
     "PingFang SC", sans-serif;
@@ -76,7 +76,7 @@
   --accent-ink: #ffffff;
   --accent-soft: var(--wb-accent-soft);
   --accent-ring: var(--wb-focus-soft);
-  --accent-wash: rgba(27, 117, 104, 0.05);
+  --accent-wash: rgba(10, 120, 155, 0.05);
   --paper-0: var(--wb-bg-editor);
   --paper-1: var(--wb-bg-editor);
   --paper-2: var(--wb-bg-sidebar);
@@ -124,35 +124,35 @@
 }
 
 html[data-theme="dark"] .workbench {
-  --wb-bg-editor: #151a17;
-  --wb-bg-sidebar: #1b211d;
-  --wb-bg-activity: #111613;
-  --wb-bg-titlebar: #121815;
-  --wb-bg-tabs: #121815;
-  --wb-bg-tab-active: #151a17;
-  --wb-bg-tab-inactive: #1b211d;
-  --wb-bg-panel: #1a201c;
-  --wb-bg-status: #0e5d52;
-  --wb-status-fg: #f2faf7;
-  --wb-bg-input: #1f2722;
-  --wb-bg-hover: #252e28;
-  --wb-bg-selected: rgba(53, 169, 150, 0.2);
-  --wb-bg-dropdown: #1b211d;
+  --wb-bg-editor: #10161b;
+  --wb-bg-sidebar: #151e25;
+  --wb-bg-activity: #0c1217;
+  --wb-bg-titlebar: #0e151a;
+  --wb-bg-tabs: #0e151a;
+  --wb-bg-tab-active: #10161b;
+  --wb-bg-tab-inactive: #151e25;
+  --wb-bg-panel: #141d24;
+  --wb-bg-status: #0b5f7a;
+  --wb-status-fg: #f3fbff;
+  --wb-bg-input: #1a252e;
+  --wb-bg-hover: #1e2c36;
+  --wb-bg-selected: rgba(56, 189, 248, 0.18);
+  --wb-bg-dropdown: #17222b;
 
-  --wb-border: #2c3730;
-  --wb-border-strong: #3d4b42;
-  --wb-text-primary: #e6ece8;
-  --wb-text-secondary: #b3bfb8;
-  --wb-text-muted: #8b9890;
-  --wb-text-disabled: #5f6c64;
+  --wb-border: #2a3a45;
+  --wb-border-strong: #3c5261;
+  --wb-text-primary: #e6eff5;
+  --wb-text-secondary: #afbec8;
+  --wb-text-muted: #8698a3;
+  --wb-text-disabled: #5d6e79;
 
-  --wb-accent: #35a996;
-  --wb-accent-hover: #46b8a5;
-  --wb-accent-fill: #1b7568;
-  --wb-accent-fill-hover: #155e54;
-  --wb-accent-soft: rgba(53, 169, 150, 0.14);
-  --wb-focus: #35a996;
-  --wb-focus-soft: rgba(53, 169, 150, 0.38);
+  --wb-accent: #38bdf8;
+  --wb-accent-hover: #67d0fa;
+  --wb-accent-fill: #0b7ea3;
+  --wb-accent-fill-hover: #08617d;
+  --wb-accent-soft: rgba(56, 189, 248, 0.14);
+  --wb-focus: #38bdf8;
+  --wb-focus-soft: rgba(56, 189, 248, 0.38);
 
   --wb-error: #ee7a6c;
   --wb-warning: #dda94e;
@@ -160,6 +160,7 @@ html[data-theme="dark"] .workbench {
   --wb-info: #5b9bd5;
   --wb-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.36);
   --accent-ink: #ffffff;
+  --accent-wash: rgba(56, 189, 248, 0.06);
   --green-soft: rgba(84, 199, 151, 0.12);
   --green-border: rgba(84, 199, 151, 0.34);
   --amber-soft: rgba(221, 169, 78, 0.12);
