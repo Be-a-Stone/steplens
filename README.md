@@ -18,7 +18,7 @@
 
 StepLens 在你正常操作软件时自动记录点击、快捷键与滚动，在截图上圈出被操作的控件并生成说明，最终形成可直接分发的分步图文文档。核心使用 **Rust**，桌面端基于 **Tauri 2 + React**；默认纯本地运行，AI 文案为可选项。
 
-> 状态：**1.0.0-beta.2 · Beta 版** · 支持 Windows / macOS / Android。`0.1.0`–`0.9.0` 为测试版，`1.0.0-preview.N` 为预览版，`1.0.0-beta.N` 为 Beta 版（当前 `1.0.0-beta.2`）。
+> 状态：**1.0.0-beta.3 · Beta 版** · 支持 Windows / macOS / Android。`0.1.0`–`0.9.0` 为测试版，`1.0.0-preview.N` 为预览版，`1.0.0-beta.N` 为 Beta 版（当前 `1.0.0-beta.3`）。
 >
 > 「AI 自动生成」为 **Windows 预览**：需配置 AI Key 并确认计划后执行。
 

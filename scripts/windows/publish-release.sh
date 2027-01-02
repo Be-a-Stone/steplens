@@ -28,7 +28,7 @@ fi
 tmp_notes="$(mktemp)"
 trap 'rm -f "$tmp_notes"' EXIT
 if command -v node >/dev/null 2>&1 && [ -f "$ROOT/scripts/windows/release-notes.mjs" ]; then
-  STEPLENS_REPO="$REPO" node "$ROOT/scripts/windows/release-notes.mjs" "$VERSION" > "$tmp_notes" || true
+  STEPLENS_REPO="$REPO" STEPLENS_RELEASE_DIR="$OUT_DIR" node "$ROOT/scripts/windows/release-notes.mjs" "$VERSION" "$OUT_DIR" > "$tmp_notes" || true
 fi
 if [ ! -s "$tmp_notes" ]; then
   awk -v v="$VERSION" '

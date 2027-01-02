@@ -162,7 +162,7 @@ function previewMcpStatus() {
       2,
     ),
     tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
-    version: "1.0.0-beta.2",
+    version: "1.0.0-beta.3",
   };
 }
 
@@ -314,7 +314,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-beta.2",
+        version: "1.0.0-beta.3",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -323,10 +323,10 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-beta.2", edition: "installer" };
+      return { currentVersion: "1.0.0-beta.3", edition: "installer" };
     case "get_data_info":
       return {
-        currentVersion: "1.0.0-beta.2",
+        currentVersion: "1.0.0-beta.3",
         edition: "installer",
         buildVariant: "full",
         exePath: "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLens.exe",
@@ -371,15 +371,15 @@ function handle(cmd: string, args: any): unknown {
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-beta.2",
-        latestVersion: "1.0.0-beta.3",
+        currentVersion: "1.0.0-beta.3",
+        latestVersion: "1.0.0-beta.4",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-beta.3/StepLens_1.0.0-beta.3_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-beta.3_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.3",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-beta.4/StepLens_1.0.0-beta.4_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-beta.4_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.4",
         releaseNotes:
-          "### 新增\n- 更新内容展示：发现新版本后自动显示 Release 更新说明\n- 下载进度与自动安装\n- 设置页新增「网络配置」（直连 / 系统代理 / 手动代理 / PAC）",
+          "### 新增\n- 仿 VS Code 工作台：活动栏、多标签页、命令面板与底部面板\n- Git 管理入口与新项目 Git 初始化确认\n- 白色 + 青蓝主题与全新动物品牌 Logo\n- Windows 仅发布 NSIS 安装版",
         message: null,
       };
     case "download_update":

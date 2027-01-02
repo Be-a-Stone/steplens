@@ -21,6 +21,7 @@ if (!TOKEN || !version || !setup) {
 
 const tag = `v${version}`;
 const target = targetArg && targetArg.trim() ? targetArg.trim() : "main";
+const outDir = path.dirname(setup);
 
 const headers = {
   Authorization: `Bearer ${TOKEN}`,
@@ -30,7 +31,7 @@ const headers = {
 };
 
 async function createOrGet() {
-  const body = buildReleaseNotes(version, REPO);
+  const body = buildReleaseNotes(version, REPO, outDir);
   const r = await fetch(`${API}/repos/${REPO}/releases`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
@@ -116,7 +117,6 @@ async function upload(uploadUrl, file, name) {
     return;
   }
   const uploads = [];
-  const outDir = path.dirname(setup);
   uploads.push([setup, path.basename(setup)]);
   const manifest =
     manifestArg && manifestArg.trim() ? manifestArg.trim() : path.join(outDir, "SHA256SUMS.txt");
