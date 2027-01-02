@@ -765,20 +765,20 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
-  /* 把主导航的四个链接改为「对应区域锚点 + 转场式平滑滚动」。
+  /* 把主导航的四个链接改为「对应区域锚点 + 动感转场滑行」。
      作品 → #work（Work 区）
      关于 → #about（About 区，一份录制，多端查看）
      随笔 → #writing（使用场景区）
      下载 → #small-talk（下载 StepLens 区）
 
-     点击时的节奏参考 andreas.vision 的锚点滚动/路由转场（实测）：
-     1) 点击的导航项立即高亮（.steplens-nav-active）——给出「目的地」反馈；
-     2) 用 easeOutExpo 长尾缓动滑行（Lenis 默认曲线 1.001 - 2^(-10t)），
-        时长随距离 0.7–1.6s（参考站 1021px 的锚点滚动实拍约 1.3s）；
-     3) 滑行中每帧实时读取目标位置（参考站页面高度会随滚动变化），
-        到达后若有偏差再补一段短滑行（对应参考站 scrollend 后的二次校正）；
-     4) 到达后目标标题做一次轻微「上浮淡入」（460ms / cubic-bezier(0.23,1,0.32,1)，
-        与参考站路由转场 rise 的时长与缓动一致）。
+     点击时的动效编排（在参考站锚点滚动的基础上放大层次与力度）：
+     1) 点击项立即高亮（.steplens-nav-active：蓝字 + 下划线弹出）；
+     2) 「发射」薄纱：全屏 .sl-jump-veil 做一次 0.65s 的模糊冲击（backdrop blur 9px）；
+     3) easeOutExpo 长尾滑行（Lenis 默认曲线），时长随距离 0.56–1.25s；
+        每帧实时读取目标位置（页面高度随滚动变化），落点不准则补一段短滑行；
+     4) 到达「重击入场」：全屏闪光 + 目标区元素错峰入场（每条 +95ms）：
+        translateY(84px) + scale(0.82) + blur(18px) → 归位，840ms；
+        About 的背景层单独做 scale(1.28)→1 的压镜效果。
      用户滚轮/触摸接管时立即中止滑行。
 
      注意：参考站运行时在 document 捕获阶段有全局 click 处理器（内部路由），
@@ -794,15 +794,24 @@
 
     // Lenis 默认缓动（easeOutExpo），也是参考站锚点滑行的手感
     const easeOutExpo = (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t));
-    // 参考站路由转场上浮（rise）用的时长与缓动
-    const REVEAL_MS = 460;
+    // 各种「揭示」动画共用的缓动（参考站 rise 用的曲线）
     const REVEAL_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 
     let glideRaf = 0;
     let glideToken = 0;
+    let runningAnims = []; // 到达揭示动画（新一次跳转时取消）
 
     function prefersReduced() {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function cancelReveals() {
+      runningAnims.forEach((a) => {
+        try {
+          a.cancel();
+        } catch (_) {}
+      });
+      runningAnims = [];
     }
 
     function stopGlide() {
@@ -826,20 +835,107 @@
       if (a) a.classList.add("steplens-nav-active");
     }
 
-    /* 到达后的「揭示」：目标区标题从上浮 + 淡入（参考站 rise 的时长与缓动） */
+    /* 全屏「薄纱」浮层：点击瞬间的模糊冲击（launch）+ 到达时的落地闪光（land）。全局只建一个。 */
+    function getVeil() {
+      let v = document.querySelector(".sl-jump-veil");
+      if (!v) {
+        v = document.createElement("div");
+        v.className = "sl-jump-veil";
+        v.setAttribute("aria-hidden", "true");
+        document.body.appendChild(v);
+      }
+      return v;
+    }
+
+    function playVeil(kind) {
+      if (prefersReduced()) return;
+      const v = getVeil();
+      try {
+        v.getAnimations().forEach((a) => a.cancel());
+        if (kind === "launch") {
+          // 点击瞬间：镜头拉近的模糊冲击（约 0.65s 内回落）
+          v.animate(
+            [
+              { opacity: 0, backdropFilter: "blur(0px) saturate(1)" },
+              { opacity: 1, backdropFilter: "blur(9px) saturate(1.3)", offset: 0.34 },
+              { opacity: 0, backdropFilter: "blur(0px) saturate(1)" },
+            ],
+            { duration: 650, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+        } else {
+          // 到达瞬间：一下「落地闪光」
+          v.animate(
+            [
+              { opacity: 0 },
+              { opacity: 0.9, offset: 0.3 },
+              { opacity: 0 },
+            ],
+            { duration: 320, easing: "ease-out" }
+          );
+        }
+      } catch (_) {}
+    }
+
+    /* 收集目标区域里要做「错峰入场」的元素 */
+    function collectRevealItems(target) {
+      const sl = target.querySelector(".sl-section");
+      if (sl) {
+        const items = [];
+        Array.from(sl.children).forEach((k) => {
+          if (k.matches("ul, ol")) {
+            Array.from(k.children).forEach((li) => items.push(li));
+          } else {
+            items.push(k);
+          }
+        });
+        return items;
+      }
+      const showcase = target.querySelector(".steplens-showcase");
+      if (showcase) {
+        const items = [];
+        const bg = showcase.querySelector(".sc-bg");
+        if (bg) items.push(bg);
+        const fg = showcase.querySelector(".sc-fg");
+        if (fg) items.push(...Array.from(fg.children));
+        return items;
+      }
+      const sec = target.querySelector("section");
+      if (sec) {
+        return Array.from(sec.children).filter((k) => !k.matches(".hidden"));
+      }
+      return [target];
+    }
+
+    /* 到达后的「重击入场」：整片内容从下方冲出、缩放回弹、去模糊，元素错峰时序。 */
     function revealTarget(target) {
       if (!target || prefersReduced()) return;
-      const title = target.querySelector(".sc-title, .sl-title, h2:not(.hidden), h1");
-      if (!title) return;
-      try {
-        title.animate(
-          [
-            { opacity: 0, transform: "translateY(20px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          { duration: REVEAL_MS, easing: REVEAL_EASE }
-        );
-      } catch (_) {}
+      cancelReveals();
+      playVeil("land");
+      const items = collectRevealItems(target).filter((el) => {
+        const cs = getComputedStyle(el);
+        return cs.display !== "none" && cs.visibility !== "hidden";
+      });
+      items.forEach((el, i) => {
+        try {
+          const isBg = el.classList.contains("sc-bg");
+          const kf = isBg
+            ? [
+                { opacity: 0, transform: "scale(1.28)" },
+                { opacity: 1, transform: "scale(1)" },
+              ]
+            : [
+                { opacity: 0, transform: "translateY(84px) scale(0.82)", filter: "blur(18px)" },
+                { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0px)" },
+              ];
+          const anim = el.animate(kf, {
+            duration: isBg ? 920 : 840,
+            delay: Math.min(i * 95, 760),
+            easing: REVEAL_EASE,
+            fill: "backwards",
+          });
+          runningAnims.push(anim);
+        } catch (_) {}
+      });
     }
 
     function scrollToTarget(target) {
@@ -849,6 +945,7 @@
         return;
       }
       stopGlide();
+      cancelReveals();
       const token = glideToken;
 
       const marginTop = () => parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
@@ -865,9 +962,9 @@
         if (token !== glideToken) return;
         const startY = scroller.scrollTop;
         const dist = Math.abs(goal() - startY);
-        // 首次滑行时长随距离 0.7–1.6s；校正滑行用短时长
+        // 首次滑行时长随距离 0.56–1.25s（更干脆）；校正滑行用短时长
         const duration =
-          corrections === 0 ? Math.max(700, Math.min(1600, 700 + dist * 0.55)) : 420;
+          corrections === 0 ? Math.max(560, Math.min(1250, 520 + dist * 0.45)) : 420;
         const t0 = performance.now();
         const tick = (now) => {
           if (token !== glideToken) return;
@@ -911,6 +1008,7 @@
           const target = document.querySelector(sel);
           if (!target) return;
           setActiveNav(a);
+          playVeil("launch");
           scrollToTarget(target);
         },
         true
