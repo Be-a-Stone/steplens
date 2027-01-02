@@ -478,6 +478,10 @@ unsafe fn win_worker(
     // 让线程持有持久的 UI Automation 实例（thread_local），避免每事件重新初始化 COM。
     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     while let Ok(msg) = rx.recv() {
+        // 暂停 / 屏幕标注期间丢弃已入队但尚未处理的输入消息。
+        if RECORDING_PAUSED.load(Ordering::SeqCst) || INPUT_SUPPRESSED.load(Ordering::SeqCst) {
+            continue;
+        }
         match msg {
             HookMsg::LeftDown { pt, time, mods } => {
                 handle_left_down(&shots_dir, pt, time, mods);

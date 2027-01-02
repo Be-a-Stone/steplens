@@ -166,7 +166,8 @@ pub fn save(app: &AppHandle, state: &AppState, data_url: &str) -> Result<Annotat
         .map_err(|e| format!("读取项目截图目录失败：{e}"))?;
     std::fs::create_dir_all(&shots_dir).map_err(|e| format!("创建截图目录失败：{e}"))?;
     let file_name = format!("anno-{}.png", now_ms());
-    std::fs::write(shots_dir.join(&file_name), &bytes).map_err(|e| format!("保存标注截图失败：{e}"))?;
+    let file_path = shots_dir.join(&file_name);
+    std::fs::write(&file_path, &bytes).map_err(|e| format!("保存标注截图失败：{e}"))?;
 
     let (cx, cy) = (ctx.frame.x + ctx.frame.w / 2.0, ctx.frame.y + ctx.frame.h / 2.0);
     let raw = RawClick {
@@ -199,7 +200,7 @@ pub fn save(app: &AppHandle, state: &AppState, data_url: &str) -> Result<Annotat
         Ok(saved) => saved,
         Err(e) => {
             // 写入失败或录制已结束时清理刚落盘的标注截图，避免孤儿文件。
-            let _ = std::fs::remove_file(shots_dir.join(&file_name));
+            let _ = std::fs::remove_file(&file_path);
             return Err(e);
         }
     };
