@@ -1,7 +1,7 @@
 // 通过 GitHub REST API 创建/更新 Release 并上传资产。
 // 用于没有 gh CLI 的环境：由 publish-release.sh 提供 token（复用 git 凭据）。
 //
-//   GH_TOKEN_LOCAL=... node publish-release.mjs <version> <installer.exe> <target-commit> [portable.exe] [SHA256SUMS.txt]
+//   GH_TOKEN_LOCAL=... node publish-release.mjs <version> <installer.exe> <target-commit> [SHA256SUMS.txt]
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ const ROOT = path.resolve(here, "../..");
 const REPO = process.env.STEPLENS_REPO || "Be-a-Stone/steplens";
 const API = "https://api.github.com";
 
-const [version, setup, targetArg, portableArg, manifestArg] = process.argv.slice(2);
+const [version, setup, targetArg, manifestArg] = process.argv.slice(2);
 const TOKEN = process.env.GH_TOKEN_LOCAL;
 if (!TOKEN || !version || !setup) {
   console.error("缺少参数或 token");
@@ -118,21 +118,6 @@ async function upload(uploadUrl, file, name) {
   const uploads = [];
   const outDir = path.dirname(setup);
   uploads.push([setup, path.basename(setup)]);
-  const portable =
-    portableArg && portableArg.trim()
-      ? portableArg.trim()
-      : path.join(outDir, `StepLens_${version}_x64-portable.exe`);
-  const expectedPortableName = `StepLens_${version}_x64-portable.exe`;
-  if (fs.existsSync(portable)) {
-    if (path.basename(portable) !== expectedPortableName) {
-      console.error(`[release]    ! 便携版文件名不符合发布资产命名，跳过：${portable}`);
-      process.exitCode = 1;
-    } else {
-      uploads.push([portable, expectedPortableName]);
-    }
-  } else {
-    console.error(`[release]    ! 未找到便携版，跳过：${portable}`);
-  }
   const manifest =
     manifestArg && manifestArg.trim() ? manifestArg.trim() : path.join(outDir, "SHA256SUMS.txt");
   if (fs.existsSync(manifest)) {

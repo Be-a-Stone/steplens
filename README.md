@@ -76,11 +76,11 @@ cd apps/desktop && npm run build
 打包：
 
 ```bash
-cd apps/desktop && npm run package:win   # Windows NSIS 安装包 + 便携版
+cd apps/desktop && npm run package:win   # Windows NSIS 安装包
 cd apps/desktop && npm run package:mac   # macOS Universal DMG
 ```
 
-数据位置：Windows 安装版 `%APPDATA%\StepLens\`，便携版为 exe 同级 `StepLensData/`；macOS 为 `~/Library/Application Support/StepLens/`。可在「设置 → 数据与存储」中更改并迁移数据。
+数据位置：Windows 安装版 `%APPDATA%\StepLens\`；macOS 为 `~/Library/Application Support/StepLens/`。可在「设置 → 数据与存储」中更改并迁移数据。
 
 ## 默认快捷键
 
@@ -104,7 +104,7 @@ cd apps/desktop && npm run package:mac   # macOS Universal DMG
   { "mcpServers": { "stepslens": { "type": "http", "url": "http://127.0.0.1:18756/mcp" } } }
   ```
   提供 `sl_status`、`sl_screenshot`、`sl_launch_app`、`sl_click_element`、`sl_set_value`、`sl_type_text`、`sl_press_keys`、`sl_wait`。
-- **版本检测**：安装版检查更新、展示更新说明，下载安装包后校验文件大小与 `SHA256SUMS.txt` 再安装；便携版仅只读检查并提供 Windows 便携版下载链接。
+- **版本检测**：安装版检查更新、展示更新说明，下载安装包后校验文件大小与 `SHA256SUMS.txt` 再安装。
 - **数据与引导**：首次启动提供分步引导；设置 →「数据与存储」可查看、校验并迁移数据目录；设置 →「关于」可复制诊断信息。
 
 ## 已知限制

@@ -3,7 +3,7 @@
 // 1. 各渠道链接：把对应 channel 的 url 改成真实链接即可。
 //    - 链接留空、或仍包含 REPLACE / TODO / PLACEHOLDER 时，页面会显示“链接待补充”，不会跳转。
 //    - 支持为不同平台/版本单独设置链接：在 overrides 中填写
-//      windowsInstaller / windowsPortable / macos / android 任一项，
+//      windowsInstaller / macos / android 任一项，
 //      overrides 中的链接优先于 url。
 // 2. 当前版本号与安装文件名也在这里统一定义；发布新版本时修改 version 与 targets 文件名即可
 //    （GitHub 渠道的默认直链会按 version 自动生成）。
@@ -20,11 +20,6 @@
         zh: "Windows 安装包",
         en: "Windows installer",
         file: "StepLens_" + version + "_x64-setup.exe",
-      },
-      windowsPortable: {
-        zh: "Windows 便携版",
-        en: "Windows portable",
-        file: "StepLens_" + version + "_x64-portable.exe",
       },
       macos: {
         zh: "macOS DMG（Universal）",
@@ -82,7 +77,6 @@
         url: "",
         overrides: {
           windowsInstaller: githubReleaseBase + "StepLens_" + version + "_x64-setup.exe",
-          windowsPortable: githubReleaseBase + "StepLens_" + version + "_x64-portable.exe",
           macos: githubReleaseBase + "StepLens_" + version + "_universal.dmg",
           android: githubReleaseBase + "StepLens_" + version + "_android.apk",
         },

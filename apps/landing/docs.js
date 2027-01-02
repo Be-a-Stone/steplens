@@ -108,7 +108,7 @@
                   html: `<div class="docs-table-wrap"><table>
 <thead><tr><th>平台</th><th>形态</th><th>说明</th></tr></thead>
 <tbody>
-<tr><td>Windows 10 / 11 x64</td><td>NSIS 安装版 / 免安装便携版</td><td>安装版为完整功能，含 AI 自动生成（预览）与屏幕操控工具；便携版保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动操控与屏幕操控</td></tr>
+<tr><td>Windows 10 / 11 x64</td><td>NSIS 安装包</td><td>完整功能，含 AI 自动生成（预览）、内置插件与屏幕操控工具</td></tr>
 <tr><td>macOS 13+</td><td>通用 DMG（Apple Silicon / Intel）</td><td>录制 → 自动圈选 → 编辑 → 导出；AI 自动生成暂不支持</td></tr>
 <tr><td>Android Beta 版</td><td>APK（Android 7.0+）</td><td>无障碍屏幕录制并自动生成步骤与截图，文档浏览、编辑与快速发送；导出界面演示，真实文件导出接入中</td></tr>
 </tbody>
@@ -130,7 +130,7 @@
             {
               id: "install",
               title: "安装与平台支持",
-              lead: "StepLens 提供 Windows 安装版与便携版、macOS 通用 DMG 与 Android Beta 版 APK。按平台选择对应产物即可开始使用。",
+              lead: "StepLens 提供 Windows 安装版、macOS 通用 DMG 与 Android Beta 版 APK。按平台选择对应产物即可开始使用。",
               tags: ["下载", "系统要求"],
               sections: [
                 {
@@ -138,7 +138,6 @@
                   title: "Windows",
                   html: `<ul>
 <li><strong>安装版</strong>（<code>StepLens_&lt;版本&gt;_x64-setup.exe</code>）：双击运行按向导安装，支持自定义安装目录，可在应用内检查更新并自动安装新版本。</li>
-<li><strong>便携版</strong>（<code>StepLens_&lt;版本&gt;_x64-portable.exe</code>）：免安装，下载后直接运行；数据保存在 exe 同级的 <code>StepLensData/</code>（可用 <code>STEPLENS_DATA_DIR</code> 覆盖），与安装版 <code>%APPDATA%\\StepLens</code> 隔离。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 自动操控、屏幕操控与 MCP 服务；检查更新为只读检查，提供更新说明与便携版下载链接，需手动下载并替换 exe。</li>
 </ul>
 <p>安装包未做代码签名，首次运行可能触发 SmartScreen 提示，请选择「更多信息 → 仍要运行」。</p>`
                 },
@@ -603,8 +602,8 @@
             {
               id: "plugins",
               title: "内置插件与快速发布",
-              lead: "首页侧栏插件区可添加、移除并持久化管理本地插件；针对 CSDN、微信公众号、知乎、掘金提供快速发布准备流程，安装版与便携版均可使用。",
-              tags: ["本地插件", "快速发布", "安装版 / 便携版通用"],
+              lead: "首页侧栏插件区可添加、移除并持久化管理本地插件；针对 CSDN、微信公众号、知乎、掘金提供快速发布准备流程，在安装版中均可使用。",
+              tags: ["本地插件", "快速发布", "安装版可用"],
               sections: [
                 {
                   id: "plugin-mechanism",
@@ -612,7 +611,7 @@
                   html: `<ul>
 <li>首页侧栏「插件」区展示已添加插件，点击「添加插件」可启用或移除；配置持久化到本地存储。</li>
 <li>所有插件在本机完成内容生成与文件写出，不保存 Cookie / AppSecret、不自动登录、不自动发布，也不调用 AI 自动操控 / 屏幕操控 / MCP。</li>
-<li>安装版与便携版均可使用；便携版仍不包含 AI 自动操控功能。</li>
+<li>插件随安装版提供，所有内容生成与文件写出都在本机完成。</li>
 <li>点击插件后选择文档，可预览内容、复制到剪贴板、保存到默认目录或选择文件夹；面向发布的插件会生成发布包（正文文件 + <code>shots/</code> + <code>发布说明.txt</code>）。</li>
 </ul>`
                 },
@@ -713,7 +712,6 @@
                   html: `<ul>
 <li><strong>安装版</strong>：点击「检查更新」访问 GitHub Releases，展示当前版本、最新版本与是否有更新；发现新版本时自动解析并展示对应 Release 的更新说明（新增 / 修复 / 变更等条目）。</li>
 <li><strong>下载进度与自动安装</strong>：下载新版本安装包时实时展示已下载大小、总大小与百分比进度条；下载完成后校验文件大小与 <code>SHA256SUMS.txt</code> 中的 SHA256，校验通过后 Windows 安装版自动静默覆盖安装并重启进入新版本。</li>
-<li><strong>便携版</strong>：点击「检查更新」进行只读版本检查，展示最新版本、更新说明与 Windows 便携版资产链接；点击「下载便携版」在浏览器打开下载，手动替换 exe 即可升级，不会自动下载或安装。</li>
 </ul>`
                 },
                 {
@@ -802,7 +800,6 @@
                   html: `<ul>
 <li><strong>Windows 首次打开出现 SmartScreen 提示</strong>：安装包未做代码签名，请选择「更多信息 → 仍要运行」。</li>
 <li><strong>macOS 首次打开被阻止</strong>：产物使用本地自签名、未做 Apple 公证，需在「系统设置 → 隐私与安全性」中允许。</li>
-<li><strong>便携版为什么不能自动更新？</strong>便携版不执行应用内下载与安装，检查更新只展示更新说明与便携版下载链接；下载新版便携版后退出应用、替换当前 exe 即可，数据目录 <code>StepLensData/</code> 保留不动。</li>
 </ul>`
                 },
               ],
@@ -898,7 +895,7 @@
                   html: `<div class="docs-table-wrap"><table>
 <thead><tr><th>Platform</th><th>Build</th><th>Notes</th></tr></thead>
 <tbody>
-<tr><td>Windows 10 / 11 x64</td><td>NSIS installer / portable</td><td>Installer has the full feature set including AI auto-generate (preview) and screen-control tools; portable keeps manual recording only</td></tr>
+<tr><td>Windows 10 / 11 x64</td><td>NSIS installer</td><td>Full feature set including AI auto-generate (preview), built-in plugins and screen-control tools</td></tr>
 <tr><td>macOS 13+</td><td>Universal DMG (Apple Silicon / Intel)</td><td>Record → auto-highlight → edit → export; AI auto-generate not supported yet</td></tr>
 <tr><td>Android Beta</td><td>APK (Android 7.0+)</td><td>Accessibility screen recording with steps and screenshots, document browsing, editing and quick sharing; the export flow is a demo, real file export is coming soon</td></tr>
 </tbody>
@@ -920,7 +917,7 @@
             {
               id: "install",
               title: "Install & platforms",
-              lead: "StepLens ships a Windows installer and portable build, a universal macOS DMG and an Android preview APK.",
+              lead: "StepLens ships a Windows installer, a universal macOS DMG and an Android preview APK.",
               tags: ["Download", "Requirements"],
               sections: [
                 {
@@ -928,7 +925,6 @@
                   title: "Windows",
                   html: `<ul>
 <li><strong>Installer</strong> (<code>StepLens_&lt;version&gt;_x64-setup.exe</code>): run the wizard, custom install directory supported; in-app update checks can download and install new versions.</li>
-<li><strong>Portable</strong> (<code>StepLens_&lt;version&gt;_x64-portable.exe</code>): no installation, run directly; manual recording only (no AI auto-generate / computer control, screen-control tools or MCP service); update checks prompt to open the GitHub release page.</li>
 </ul>
 <p>The installer is not code-signed. If Windows SmartScreen appears on first launch, choose “More info → Run anyway”.</p>`
                 },
@@ -1392,8 +1388,8 @@
             {
               id: "plugins",
               title: "Built-in plugins & quick publishing",
-              lead: "Add, remove and persist local plugins from the sidebar plugin area. CSDN, WeChat Official Accounts, Zhihu and Juejin include a quick publishing preparation flow that works in both installer and portable builds.",
-              tags: ["Local plugins", "Quick publishing", "Installer / portable"],
+              lead: "Add, remove and persist local plugins from the sidebar plugin area. CSDN, WeChat Official Accounts, Zhihu and Juejin include a quick publishing preparation flow available in the Windows installer build.",
+              tags: ["Local plugins", "Quick publishing", "Available in installer"],
               sections: [
                 {
                   id: "plugin-mechanism",
@@ -1401,7 +1397,7 @@
                   html: `<ul>
 <li>The sidebar Plugins area lists enabled plugins; use Add plugin to enable or remove them. The selection persists in local storage.</li>
 <li>All plugins generate content and write files locally. They never store cookies / AppSecret, never log in automatically, never publish automatically, and never call AI auto-generate / screen-control / MCP features.</li>
-<li>Available in both installer and portable builds; the portable build still excludes AI auto-generate.</li>
+<li>Plugins are included with the Windows installer build; all content generation and file writing happen locally.</li>
 <li>Pick a document to preview content, copy to clipboard, save to the default folder or choose a folder. Publishing plugins also write a publish package (content file + <code>shots/</code> + <code>发布说明.txt</code>).</li>
 </ul>`
                 },
@@ -1502,7 +1498,6 @@
                   html: `<ul>
 <li><strong>Installed build</strong>: Check for updates queries GitHub Releases, showing current and latest versions and whether an update exists, plus the parsed release notes of that version.</li>
 <li><strong>Download progress &amp; auto-install</strong>: downloading shows real-time received size, total size and percentage; on completion the Windows installed build silently installs over the current version and restarts into it.</li>
-<li><strong>Portable build</strong>: Check for updates explains the limitation and asks whether to open the latest GitHub Release page.</li>
 </ul>`
                 },
                 {
@@ -1591,7 +1586,6 @@
                   html: `<ul>
 <li><strong>Windows SmartScreen on first launch</strong>: the installer is not code-signed; choose “More info → Run anyway”.</li>
 <li><strong>macOS blocks the first launch</strong>: the build is locally self-signed and not notarized; allow it in System Settings → Privacy &amp; Security.</li>
-<li><strong>Why can't the portable build auto-update?</strong> Update checks only prompt and open the GitHub Release page; download the new version manually.</li>
 </ul>`
                 },
               ],
