@@ -443,6 +443,25 @@ nav.links a.steplens-nav-active::after {
   will-change: opacity, backdrop-filter;
 }
 
+/* 导航点击转场：滑行途中，目标区域内容预先处于「入场首帧」的隐藏状态
+   （与 revealTarget 里 WAAPI 动画的首帧完全一致），到达后再移除本类并播揭示。
+   这样不会出现「先看到正常内容、到达后再刷新一遍」。 */
+#work.sl-jump-pending > section > :not(.hidden),
+.sl-jump-pending .sl-section > :not(ul):not(ol),
+.sl-jump-pending .sl-section > ul > li,
+.sl-jump-pending .sl-section > ol > li,
+.sl-jump-pending .sc-fg > * {
+  opacity: 0;
+  transform: translateY(84px) scale(0.82);
+  filter: blur(18px);
+  transition: none !important;
+}
+.sl-jump-pending .sc-bg {
+  opacity: 0;
+  transform: scale(1.28);
+  transition: none !important;
+}
+
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
 /* 背景与主题色直接沿用参考站调色板：容器同步 data-appearance，
    --palette-* / --link-* 随浅色与深色自动切换，不再使用自定义派生底色。 */

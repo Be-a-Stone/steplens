@@ -800,9 +800,25 @@
     let glideRaf = 0;
     let glideToken = 0;
     let runningAnims = []; // 到达揭示动画（新一次跳转时取消）
+    let pendingTarget = null; // 滑行期间被隐藏、等待入场揭示的目标区
 
     function prefersReduced() {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    /* 滑行期间把目标区隐藏到「入场动画首帧」状态（sl-jump-pending 类，见 CSS），
+       到达后再移除并播揭示动画 —— 避免滑行途中先看到正常内容再刷新。 */
+    function clearPending() {
+      if (pendingTarget) {
+        pendingTarget.classList.remove("sl-jump-pending");
+        pendingTarget = null;
+      }
+    }
+
+    function markPending(target) {
+      clearPending();
+      target.classList.add("sl-jump-pending");
+      pendingTarget = target;
     }
 
     function cancelReveals() {
@@ -823,7 +839,10 @@
     }
 
     function onUserScrollIntent() {
-      if (glideRaf) stopGlide();
+      if (glideRaf) {
+        stopGlide();
+        clearPending();
+      }
     }
 
     function setActiveNav(a) {
@@ -909,6 +928,9 @@
     /* 到达后的「重击入场」：整片内容从下方冲出、缩放回弹、去模糊，元素错峰时序。 */
     function revealTarget(target) {
       if (!target || prefersReduced()) return;
+      // 先移除隐藏类（滑行期间内容处于入场首帧），同一任务内紧接着启动动画，
+      // 动画的 backwards 填充会继续保持首帧直到各自的 delay 过去，不会闪烁。
+      clearPending();
       cancelReveals();
       playVeil("land");
       const items = collectRevealItems(target).filter((el) => {
@@ -956,6 +978,9 @@
         revealTarget(target);
         return;
       }
+
+      // 滑行开始前先把目标区隐藏到「入场首帧」，到达后再揭示
+      markPending(target);
 
       let corrections = 0;
       const run = () => {
