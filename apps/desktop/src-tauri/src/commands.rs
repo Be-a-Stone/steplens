@@ -142,6 +142,7 @@ pub fn list_projects(state: State<AppState>) -> R<Vec<ProjectSummary>> {
 pub fn create_project(state: State<AppState>, title: String) -> R<Document> {
     let title = if title.trim().is_empty() { "未命名文档".to_string() } else { title.trim().to_string() };
     let doc = Document::new(title);
+    let _guard = state.doc_lock.lock().unwrap();
     state.store.create(doc).map_err(err)
 }
 
@@ -160,6 +161,7 @@ pub fn save_project(state: State<AppState>, doc: Document) -> R<()> {
 
 #[tauri::command]
 pub fn delete_project(state: State<AppState>, id: String) -> R<()> {
+    let _guard = state.doc_lock.lock().unwrap();
     state.store.delete(&id).map_err(err)
 }
 

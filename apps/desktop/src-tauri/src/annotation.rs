@@ -188,14 +188,21 @@ pub fn save(app: &AppHandle, state: &AppState, data_url: &str) -> Result<Annotat
         pre_action: false,
     };
     // 通过录制会话的串行工作线程追加手动步骤，与录制事件共享同一份内存文档。
-    let saved = crate::capture::submit_manual_step(
+    let saved = match crate::capture::submit_manual_step(
         app,
         &project_id,
         raw,
         "屏幕标注".into(),
         "录制中对当前屏幕的标注说明。".into(),
         true,
-    )?;
+    ) {
+        Ok(saved) => saved,
+        Err(e) => {
+            // 写入失败或录制已结束时清理刚落盘的标注截图，避免孤儿文件。
+            let _ = std::fs::remove_file(shots_dir.join(&file_name));
+            return Err(e);
+        }
+    };
     let _ = app.emit(
         "sl://annotation-status",
         serde_json::json!({
