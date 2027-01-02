@@ -18,7 +18,7 @@
 
 StepLens 在你正常操作软件时自动记录点击、快捷键与滚动，在截图上圈出被操作的控件并生成说明，最终形成可直接分发的分步图文文档。核心使用 **Rust**，桌面端基于 **Tauri 2 + React**；默认纯本地运行，AI 文案为可选项。
 
-> 状态：**1.0.0-beta.3 · Beta 版** · 支持 Windows / macOS / Android。`0.1.0`–`0.9.0` 为测试版，`1.0.0-preview.N` 为预览版，`1.0.0-beta.N` 为 Beta 版（当前 `1.0.0-beta.3`）。
+> 状态：**1.0.0-beta.4 · Beta 版** · 支持 Windows / macOS / Android。`0.1.0`–`0.9.0` 为测试版，`1.0.0-preview.N` 为预览版，`1.0.0-beta.N` 为 Beta 版（当前 `1.0.0-beta.4`）。
 >
 > 「AI 自动生成」为 **Windows 预览**：需配置 AI Key 并确认计划后执行。
 
@@ -80,7 +80,7 @@ cd apps/desktop && npm run package:win   # Windows NSIS 安装包
 cd apps/desktop && npm run package:mac   # macOS Universal DMG
 ```
 
-数据位置：Windows 安装版 `%APPDATA%\StepLens\`；macOS 为 `~/Library/Application Support/StepLens/`。可在「设置 → 数据与存储」中更改并迁移数据。
+数据位置：Windows 安装版默认为程序安装目录下的 `StepLensData\`（与 `StepLens.exe` 同级子目录，旧版 `%APPDATA%\StepLens\` 数据会在首次启动时自动迁移）；macOS 为 `~/Library/Application Support/StepLens/`。可在「设置 → 数据与存储」中更改并迁移数据。
 
 ## 默认快捷键
 
@@ -98,7 +98,7 @@ cd apps/desktop && npm run package:mac   # macOS Universal DMG
 ## 进阶能力
 
 - **智能窗口截图（Windows）**：按操作点/前台窗口解析目标窗口，单窗口操作只截该窗口并记录窗口标题与应用名；窗口切换时自动插入切换步骤；同样用于 AI 自动执行与 MCP 截图。
-- **屏幕操控工具（Windows 安装版）**：设置 →「屏幕操控」可检测并快速安装 `agent-desktop` 与 `wincli` 到 `%APPDATA%\StepLens\tools\`，写入 `tools.json` 并配置环境变量与 PATH。
+- **屏幕操控工具（Windows 安装版）**：设置 →「屏幕操控」可检测并快速安装 `agent-desktop` 与 `wincli` 到数据目录下的 `tools\`（默认位于安装目录 `StepLensData\tools\`），写入 `tools.json` 并配置环境变量与 PATH。
 - **MCP 服务（Windows 安装版）**：设置 →「屏幕操控」可启动本机 HTTP MCP 服务 `http://127.0.0.1:18756/mcp`（仅监听回环地址）：
   ```json
   { "mcpServers": { "stepslens": { "type": "http", "url": "http://127.0.0.1:18756/mcp" } } }

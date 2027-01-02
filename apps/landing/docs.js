@@ -163,7 +163,7 @@
 <thead><tr><th>平台</th><th>配置与数据位置</th></tr></thead>
 <tbody>
 <tr><td>macOS</td><td><code>~/Library/Application Support/StepLens/</code></td></tr>
-<tr><td>Windows</td><td><code>%APPDATA%\\StepLens\\</code></td></tr>
+<tr><td>Windows</td><td><code>&lt;安装目录&gt;\\StepLensData\\</code></td></tr>
 </tbody>
 </table></div>
 <p>每个文档本身是一个独立文件夹（<code>document.json</code> + <code>shots/</code>），可放在任意位置并整目录迁移。</p>`
@@ -490,7 +490,7 @@
 <tr><td>3</td><td>内置 Windows UI Automation</td><td>前两者不可用时的兜底</td></tr>
 </tbody>
 </table></div>
-<p>设置 →「屏幕操控」提供两项环境检测（路径 / 版本或失败原因 / 缺失提示，可重新检测），并提供「快速安装并自动配置」入口。安装后自动写入 <code>%APPDATA%\\StepLens\\tools.json</code>、用户环境变量（<code>STEPLENS_COMPUTER_USE_BIN</code> / <code>STEPLENS_WINDOWS_CLI_BIN</code>）与用户 PATH。</p>`
+<p>设置 →「屏幕操控」提供两项环境检测（路径 / 版本或失败原因 / 缺失提示，可重新检测），并提供「快速安装并自动配置」入口。安装后自动写入 <code>&lt;安装目录&gt;\\StepLensData\\tools.json</code>、用户环境变量（<code>STEPLENS_COMPUTER_USE_BIN</code> / <code>STEPLENS_WINDOWS_CLI_BIN</code>）与用户 PATH。</p>`
                 },
                 {
                   id: "ai-auto-limits",
@@ -547,7 +547,7 @@
     └── &lt;id&gt;/
         ├── document.json      # StepLens 文档数据
         └── shots/             # 文档截图</code></pre>
-<p>将 <code>steplens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>%APPDATA%\\StepLens\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可看到该教程。</p>`
+<p>将 <code>steplens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>&lt;安装目录&gt;\\StepLensData\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可看到该教程。</p>`
                 },
               ],
             },
@@ -585,7 +585,7 @@
 <li><b>开始录制</b><br>打开要演示的网页，点击工具栏中的 StepLens 扩展图标，填写教程标题后点击「开始录制」。</li>
 <li><b>正常操作网页</b><br>点击、输入、滚动或跳转到新页面都会被自动记录并截图；完成后回到弹窗点击「停止录制」。</li>
 <li><b>编辑与导出</b><br>在弹窗中修改标题、步骤标题与说明，点击「导出教程包 (.zip)」（也可单独导出 HTML / Markdown）。</li>
-<li><b>在 StepLens 中继续编辑（可选）</b><br>解压教程包，把 <code>StepLens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>%APPDATA%\\StepLens\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可在文档列表看到该教程，继续打码或导出 Word / PDF。</li>
+<li><b>在 StepLens 中继续编辑（可选）</b><br>解压教程包，把 <code>StepLens-project/&lt;id&gt;</code> 文件夹复制到 StepLens 项目目录（Windows <code>&lt;安装目录&gt;\\StepLensData\\projects\\</code>，macOS <code>~/Library/Application Support/StepLens/projects/</code>），重新打开 StepLens 即可在文档列表看到该教程，继续打码或导出 Word / PDF。</li>
 </ol>`
                 },
                 {
@@ -950,7 +950,7 @@
 <thead><tr><th>Platform</th><th>Settings &amp; app data</th></tr></thead>
 <tbody>
 <tr><td>macOS</td><td><code>~/Library/Application Support/StepLens/</code></td></tr>
-<tr><td>Windows</td><td><code>%APPDATA%\\StepLens\\</code></td></tr>
+<tr><td>Windows</td><td><code>&lt;install dir&gt;\\StepLensData\\</code></td></tr>
 </tbody>
 </table></div>
 <p>Each document is its own folder (<code>document.json</code> + <code>shots/</code>) that can live anywhere and be moved as a whole.</p>`
@@ -1276,7 +1276,7 @@
 <tr><td>3</td><td>Built-in Windows UI Automation</td><td>Fallback when the above are unavailable</td></tr>
 </tbody>
 </table></div>
-<p>Settings → Screen control provides environment checks (path / version or failure reason, re-checkable) and a “Quick install &amp; configure” action. Successful installs write <code>%APPDATA%\\StepLens\\tools.json</code>, user environment variables (<code>STEPLENS_COMPUTER_USE_BIN</code> / <code>STEPLENS_WINDOWS_CLI_BIN</code>) and update the user PATH.</p>`
+<p>Settings → Screen control provides environment checks (path / version or failure reason, re-checkable) and a “Quick install &amp; configure” action. Successful installs write <code>&lt;install dir&gt;\\StepLensData\\tools.json</code>, user environment variables (<code>STEPLENS_COMPUTER_USE_BIN</code> / <code>STEPLENS_WINDOWS_CLI_BIN</code>) and update the user PATH.</p>`
                 },
                 {
                   id: "ai-auto-limits",
@@ -1333,7 +1333,7 @@
     └── &lt;id&gt;/
         ├── document.json      # StepLens document data
         └── shots/             # document screenshots</code></pre>
-<p>Copy <code>steplens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>%APPDATA%\\StepLens\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to see the tutorial.</p>`
+<p>Copy <code>steplens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>&lt;install dir&gt;\\StepLensData\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to see the tutorial.</p>`
                 },
               ],
             },
@@ -1371,7 +1371,7 @@
 <li><b>Start recording</b><br>Open the page to demonstrate, click the StepLens extension icon, enter a title and press “开始录制” (Start recording).</li>
 <li><b>Use the page normally</b><br>Clicks, typing, scrolling and navigation are captured with screenshots. Return to the popup and press “停止录制” (Stop recording).</li>
 <li><b>Edit & export</b><br>Adjust titles and descriptions, then export the tutorial package (.zip) or HTML / Markdown individually.</li>
-<li><b>Continue in StepLens (optional)</b><br>Unzip, copy <code>StepLens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>%APPDATA%\\StepLens\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to edit, redact or export Word / PDF.</li>
+<li><b>Continue in StepLens (optional)</b><br>Unzip, copy <code>StepLens-project/&lt;id&gt;</code> into the StepLens projects folder (Windows <code>&lt;install dir&gt;\\StepLensData\\projects\\</code>, macOS <code>~/Library/Application Support/StepLens/projects/</code>) and reopen StepLens to edit, redact or export Word / PDF.</li>
 </ol>`
                 },
                 {

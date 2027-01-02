@@ -168,7 +168,7 @@ function previewMcpStatus() {
       2,
     ),
     tools: ["sl_status", "sl_screenshot", "sl_launch_app", "sl_click_element", "sl_set_value", "sl_type_text", "sl_press_keys", "sl_wait"],
-    version: "1.0.0-beta.3",
+    version: "1.0.0-beta.4",
   };
 }
 
@@ -337,7 +337,7 @@ function handle(cmd: string, args: any): unknown {
         available: true,
         name: "内置浏览器控制脚本",
         path: "内置（随 StepLens 应用提供）",
-        version: "1.0.0-beta.3",
+        version: "1.0.0-beta.4",
         message: "内置浏览器控制脚本已就绪，无需额外安装",
         hint: null,
       };
@@ -346,10 +346,10 @@ function handle(cmd: string, args: any): unknown {
     case "ack_update":
       return null;
     case "get_app_version":
-      return { currentVersion: "1.0.0-beta.3", edition: "installer" };
+      return { currentVersion: "1.0.0-beta.4", edition: "installer" };
     case "get_data_info":
       return {
-        currentVersion: "1.0.0-beta.3",
+        currentVersion: "1.0.0-beta.4",
         edition: "installer",
         buildVariant: "full",
         exePath: "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLens.exe",
@@ -394,15 +394,15 @@ function handle(cmd: string, args: any): unknown {
     case "check_update":
       return {
         edition: "installer",
-        currentVersion: "1.0.0-beta.3",
-        latestVersion: "1.0.0-beta.4",
+        currentVersion: "1.0.0-beta.4",
+        latestVersion: "1.0.0-beta.5",
         hasUpdate: true,
         downloadUrl:
-          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-beta.4/StepLens_1.0.0-beta.4_x64-setup.exe",
-        downloadName: "StepLens_1.0.0-beta.4_x64-setup.exe",
-        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.4",
+          "https://github.com/Be-a-Stone/steplens/releases/download/v1.0.0-beta.5/StepLens_1.0.0-beta.5_x64-setup.exe",
+        downloadName: "StepLens_1.0.0-beta.5_x64-setup.exe",
+        releaseUrl: "https://github.com/Be-a-Stone/steplens/releases/tag/v1.0.0-beta.5",
         releaseNotes:
-          "### 新增\n- 仿 VS Code 工作台：活动栏、多标签页、命令面板与底部面板\n- Git 管理入口与新项目 Git 初始化确认\n- 白色 + 青蓝主题与全新动物品牌 Logo\n- Windows 仅发布 NSIS 安装版",
+          "### 新增\n- 首次使用引导第 2 步改为主题选择（浅色 / 深色，立即生效）\n- 内置浏览器右侧面板与全局 / 应用内两类快捷键设置\n- 介绍说明文字改为悬浮延迟问号提示图标\n- Windows 安装版默认数据目录改为安装目录下 StepLensData/\n\n### 修复\n- 录制事件管线单写者串行化，修复并发丢步与 Windows 钩子阻塞",
         message: null,
       };
     case "download_update":
