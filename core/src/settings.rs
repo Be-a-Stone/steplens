@@ -238,6 +238,107 @@ impl HotkeySettings {
     }
 }
 
+/// 应用内快捷键配置：仅在 StepLens 主窗口聚焦时生效，由前端按设置匹配键盘事件。
+/// 与系统级「全局快捷键」分开配置与校验；空字符串表示停用该操作。
+/// 旧版 settings.json 缺失该字段时按默认值补齐。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppHotkeySettings {
+    /// 打开命令面板。
+    pub command_palette: String,
+    /// 快速打开文档 / 设置分类 / 插件。
+    pub quick_open: String,
+    /// 新建文档。
+    pub new_doc: String,
+    /// 关闭当前标签页。
+    pub close_tab: String,
+    /// 切换主侧栏。
+    pub toggle_sidebar: String,
+    /// 切换底部面板。
+    pub toggle_panel: String,
+    /// 打开 / 关闭右侧内置浏览器面板。
+    pub toggle_browser: String,
+    /// 开始 / 停止录制当前文档。
+    pub toggle_recording: String,
+    /// 打开欢迎页。
+    pub open_welcome: String,
+    /// 打开源代码管理视图。
+    pub open_git: String,
+    /// 打开插件视图。
+    pub open_plugins: String,
+    /// 打开设置。
+    pub open_settings: String,
+    /// 切换浅色 / 深色主题。
+    pub toggle_theme: String,
+}
+
+impl Default for AppHotkeySettings {
+    fn default() -> Self {
+        AppHotkeySettings {
+            command_palette: "Ctrl+Shift+P".into(),
+            quick_open: "Ctrl+P".into(),
+            new_doc: "Ctrl+N".into(),
+            close_tab: "Ctrl+W".into(),
+            toggle_sidebar: "Ctrl+B".into(),
+            toggle_panel: "Ctrl+J".into(),
+            toggle_browser: "Ctrl+Shift+B".into(),
+            toggle_recording: "Ctrl+Alt+R".into(),
+            open_welcome: "Ctrl+Alt+W".into(),
+            open_git: "Ctrl+Shift+G".into(),
+            open_plugins: "Ctrl+Shift+X".into(),
+            open_settings: "Ctrl+,".into(),
+            toggle_theme: "Ctrl+Alt+T".into(),
+        }
+    }
+}
+
+impl AppHotkeySettings {
+    /// macOS 默认应用内快捷键：沿用 VS Code 习惯，使用 Command。
+    pub fn macos_defaults() -> Self {
+        AppHotkeySettings {
+            command_palette: "Command+Shift+P".into(),
+            quick_open: "Command+P".into(),
+            new_doc: "Command+N".into(),
+            close_tab: "Command+W".into(),
+            toggle_sidebar: "Command+B".into(),
+            toggle_panel: "Command+J".into(),
+            toggle_browser: "Command+Shift+B".into(),
+            toggle_recording: "Command+Option+R".into(),
+            open_welcome: "Command+Option+W".into(),
+            open_git: "Command+Shift+G".into(),
+            open_plugins: "Command+Shift+X".into(),
+            open_settings: "Command+,".into(),
+            toggle_theme: "Command+Option+T".into(),
+        }
+    }
+
+    /// 兼容旧版 macOS 配置：将仍为 Windows 默认值的字段迁移为 macOS 默认值。
+    pub fn migrate_legacy_macos_defaults(&mut self) {
+        let legacy = AppHotkeySettings::default();
+        let mac = AppHotkeySettings::macos_defaults();
+        let pairs: [(&mut String, &str, &str); 13] = [
+            (&mut self.command_palette, &legacy.command_palette, &mac.command_palette),
+            (&mut self.quick_open, &legacy.quick_open, &mac.quick_open),
+            (&mut self.new_doc, &legacy.new_doc, &mac.new_doc),
+            (&mut self.close_tab, &legacy.close_tab, &mac.close_tab),
+            (&mut self.toggle_sidebar, &legacy.toggle_sidebar, &mac.toggle_sidebar),
+            (&mut self.toggle_panel, &legacy.toggle_panel, &mac.toggle_panel),
+            (&mut self.toggle_browser, &legacy.toggle_browser, &mac.toggle_browser),
+            (&mut self.toggle_recording, &legacy.toggle_recording, &mac.toggle_recording),
+            (&mut self.open_welcome, &legacy.open_welcome, &mac.open_welcome),
+            (&mut self.open_git, &legacy.open_git, &mac.open_git),
+            (&mut self.open_plugins, &legacy.open_plugins, &mac.open_plugins),
+            (&mut self.open_settings, &legacy.open_settings, &mac.open_settings),
+            (&mut self.toggle_theme, &legacy.toggle_theme, &mac.toggle_theme),
+        ];
+        for (field, old, new) in pairs {
+            if field.eq_ignore_ascii_case(old) {
+                *field = new.to_string();
+            }
+        }
+    }
+}
+
 /// 代理模式：不使用代理（直连）/ 使用系统代理 / 手动代理 / 自动配置脚本（PAC）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -335,6 +436,8 @@ pub struct Settings {
     pub annotation_shape: AnnotationShape,
     pub ai: AiSettings,
     pub hotkeys: HotkeySettings,
+    /// 应用内快捷键（仅主窗口聚焦时生效）。
+    pub app_hotkeys: AppHotkeySettings,
     /// 主题；旧 settings.json 缺失该字段时按默认（浅色）补齐，不影响其它配置。
     pub theme: Theme,
     /// 默认导出目录；空串表示由平台解析为系统「下载」文件夹。
@@ -361,6 +464,7 @@ impl Default for Settings {
             annotation_shape: AnnotationShape::Circle,
             ai: AiSettings::default(),
             hotkeys: HotkeySettings::default(),
+            app_hotkeys: AppHotkeySettings::default(),
             theme: Theme::Light,
             export_dir: String::new(),
             export_format: ExportFormat::Html,
@@ -607,6 +711,60 @@ mod tests {
         assert!(json.contains("\"onboardingCompleted\":true"));
         let back: Settings = serde_json::from_str(&json).unwrap();
         assert!(back.onboarding_completed);
+    }
+
+    #[test]
+    fn app_hotkeys_backfill_defaults_and_roundtrip() {
+        let legacy: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        let d = AppHotkeySettings::default();
+        assert_eq!(legacy.app_hotkeys.command_palette, "Ctrl+Shift+P");
+        assert_eq!(legacy.app_hotkeys.toggle_browser, "Ctrl+Shift+B");
+        assert_eq!(legacy.app_hotkeys.open_settings, "Ctrl+,");
+        // 默认值互不冲突。
+        let vals = [
+            &d.command_palette,
+            &d.quick_open,
+            &d.new_doc,
+            &d.close_tab,
+            &d.toggle_sidebar,
+            &d.toggle_panel,
+            &d.toggle_browser,
+            &d.toggle_recording,
+            &d.open_welcome,
+            &d.open_git,
+            &d.open_plugins,
+            &d.open_settings,
+            &d.toggle_theme,
+        ];
+        let mut set = std::collections::HashSet::new();
+        for v in vals {
+            assert!(set.insert(v.to_lowercase()), "应用内默认快捷键冲突：{v}");
+        }
+        // 序列化字段名为 camelCase，并可往返。
+        let mut custom = Settings::default();
+        custom.app_hotkeys.toggle_browser = "Ctrl+Shift+E".into();
+        let json = serde_json::to_string(&custom).unwrap();
+        assert!(json.contains("\"appHotkeys\""));
+        assert!(json.contains("\"toggleBrowser\":\"Ctrl+Shift+E\""));
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.app_hotkeys.toggle_browser, "Ctrl+Shift+E");
+        assert_eq!(back.app_hotkeys.command_palette, "Ctrl+Shift+P");
+    }
+
+    #[test]
+    fn macos_app_hotkeys_defaults_and_legacy_migration() {
+        let mac = AppHotkeySettings::macos_defaults();
+        assert_eq!(mac.command_palette, "Command+Shift+P");
+        assert_eq!(mac.open_settings, "Command+,");
+        assert_eq!(mac.toggle_browser, "Command+Shift+B");
+        let mut legacy = AppHotkeySettings::default();
+        legacy.quick_open = "Alt+Shift+O".into();
+        legacy.migrate_legacy_macos_defaults();
+        assert_eq!(legacy.quick_open, "Alt+Shift+O");
+        assert_eq!(legacy.command_palette, "Command+Shift+P");
+        let snapshot = serde_json::to_string(&legacy).unwrap();
+        legacy.migrate_legacy_macos_defaults();
+        assert_eq!(serde_json::to_string(&legacy).unwrap(), snapshot);
     }
 
     #[test]

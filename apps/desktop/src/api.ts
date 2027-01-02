@@ -163,6 +163,30 @@ export type HotkeySettings = {
   annotate: string;
 };
 
+/// 应用内快捷键：仅在 StepLens 主窗口聚焦时生效；空字符串表示停用。
+export type AppHotkeySettings = {
+  commandPalette: string;
+  quickOpen: string;
+  newDoc: string;
+  closeTab: string;
+  toggleSidebar: string;
+  togglePanel: string;
+  toggleBrowser: string;
+  toggleRecording: string;
+  openWelcome: string;
+  openGit: string;
+  openPlugins: string;
+  openSettings: string;
+  toggleTheme: string;
+};
+
+export type BrowserStatus = {
+  open: boolean;
+  url: string;
+  title: string;
+  loading: boolean;
+};
+
 export type Theme = "system" | "light" | "dark";
 
 export type ExportFormat = "html" | "markdown" | "both" | "docx" | "pdf";
@@ -350,6 +374,7 @@ export type Settings = {
   annotationShape: AnnotationShape;
   ai: AiSettings;
   hotkeys: HotkeySettings;
+  appHotkeys: AppHotkeySettings;
   theme: Theme;
   exportDir: string;
   exportFormat: ExportFormat;
@@ -388,6 +413,16 @@ export const api = {
   savePlugins: (plugins: string[]) => invoke<void>("save_plugins", { plugins }),
   setHotkeysSuspended: (suspended: boolean) =>
     invoke<void>("set_hotkeys_suspended", { suspended }),
+  browserStatus: () => invoke<BrowserStatus>("browser_status"),
+  browserNavigate: (url: string) => invoke<BrowserStatus>("browser_navigate", { url }),
+  browserBack: () => invoke<void>("browser_back"),
+  browserForward: () => invoke<void>("browser_forward"),
+  browserReload: () => invoke<void>("browser_reload"),
+  browserSetBounds: (x: number, y: number, width: number, height: number) =>
+    invoke<void>("browser_set_bounds", { x, y, width, height }),
+  browserShow: () => invoke<void>("browser_show"),
+  browserHide: () => invoke<void>("browser_hide"),
+  browserClose: () => invoke<BrowserStatus>("browser_close"),
   checkScreenControlEnv: () => invoke<ScreenControlEnv>("check_screen_control_env"),
   checkBrowserControl: (browser: BrowserSolution) =>
     invoke<EnvCheck>("check_browser_control", { browser }),

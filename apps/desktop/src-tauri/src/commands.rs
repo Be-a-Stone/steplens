@@ -673,12 +673,14 @@ pub fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
-/// 保存设置：同步圈选形状、重新注册全局快捷键、持久化到 settings.json。
+/// 保存设置：同步圈选形状、校验并重新注册全局快捷键（同时校验应用内快捷键）、持久化到 settings.json。
 /// 快捷键无效或注册失败时回滚到旧快捷键并返回错误，不写入设置。
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
     // 先校验网络配置，无效时不改动快捷键也不写盘。
     crate::network::validate_settings(&settings.network)?;
+    // 校验全局与应用内两类快捷键的格式、组内冲突与跨组冲突。
+    crate::validate_hotkeys(&settings.hotkeys, &settings.app_hotkeys)?;
     let previous = state.settings.lock().unwrap().hotkeys.clone();
     if let Err(e) = crate::apply_hotkeys(&app, &settings.hotkeys) {
         let _ = crate::apply_hotkeys(&app, &previous);

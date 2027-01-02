@@ -130,7 +130,7 @@ function keyToken(code: string): string | null {
 }
 
 /// 兼容 e.code 缺失的输入事件（例如部分合成键盘输入）：从 e.key 推导键名。
-function tokenFromEvent(e: KeyboardEvent): string | null {
+export function tokenFromEvent(e: KeyboardEvent): string | null {
   if (e.code) {
     const t = keyToken(e.code);
     if (t) return t;
@@ -168,7 +168,7 @@ function isModifierKey(e: KeyboardEvent): boolean {
   return ["Control", "Shift", "Alt", "Meta", "OS"].includes(e.key);
 }
 
-function activeModifiers(e: KeyboardEvent): string[] {
+export function activeModifiers(e: KeyboardEvent): string[] {
   const mods: string[] = [];
   if (e.ctrlKey) mods.push(IS_MAC ? "Control" : "Ctrl");
   if (e.shiftKey) mods.push("Shift");
@@ -222,6 +222,19 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
         cancel();
         return;
       }
+      if (
+        (e.code === "Backspace" || e.code === "Delete" || e.key === "Backspace" || e.key === "Delete") &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !e.metaKey
+      ) {
+        // 清除并停用该快捷键。
+        onChangeRef.current("");
+        setListening(false);
+        setHint(null);
+        return;
+      }
       const mods = activeModifiers(e);
       const token = tokenFromEvent(e);
       if (!token) return;
@@ -270,7 +283,7 @@ export default function HotkeyRecorder({ value, onChange, ariaLabel }: Props) {
   }, [listening, cancel, handleKey]);
 
   let content: string;
-  if (listening) content = hint ?? "请按下快捷键组合…（Esc 取消）";
+  if (listening) content = hint ?? "请按下快捷键组合…（Esc 取消，Backspace 清除）";
   else if (value) content = prettyHotkey(value);
   else content = "未设置（点击录制）";
 

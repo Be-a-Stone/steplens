@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   api,
+  type AppHotkeySettings,
   type GitStatus,
   type PermissionReport,
   type ProjectSummary,
@@ -12,12 +13,15 @@ import type { PluginDef } from "../plugins";
 import { relTime } from "../format";
 import Icon, { type IconName } from "../components/Icon";
 import Logo from "../components/Logo";
+import { prettyHotkey } from "../components/HotkeyRecorder";
+import { defaultAppHotkeys, eventMatchesAppHotkey } from "../appHotkeys";
 import {
   SETTINGS_CATEGORIES,
   categoryMeta,
   type SettingsCategory,
 } from "../components/settingsCategories";
 import GitView from "./GitView";
+import BrowserPanel from "./BrowserPanel";
 
 export type WorkbenchTabKind = "welcome" | "settings" | "doc";
 
@@ -47,11 +51,13 @@ type Props = {
   recordingId: string | null;
   plugins: PluginDef[];
   appSettings: Settings | null;
+  appHotkeys: AppHotkeySettings;
   appVersion: string;
   theme: string;
   primaryView: PrimaryView;
   sidebarOpen: boolean;
   panelOpen: boolean;
+  browserOpen: boolean;
   panelTab: PanelTab;
   outputLog: OutputLogLine[];
   settingsCategory: SettingsCategory;
@@ -72,6 +78,9 @@ type Props = {
   onSetPrimaryView: (view: PrimaryView) => void;
   onToggleSidebar: () => void;
   onTogglePanel: () => void;
+  onToggleBrowser: () => void;
+  onToggleRecording: () => void;
+  onToast: (text: string) => void;
   onSetPanelTab: (tab: PanelTab) => void;
   onStartRecording: (id: string) => void | Promise<void>;
   onStopRecording: () => void | Promise<void>;
@@ -104,6 +113,15 @@ function MenuGlyph({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
       <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function GlobeGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3z" />
     </svg>
   );
 }
@@ -162,6 +180,9 @@ function formatElapsed(ms: number): string {
 
 function WorkbenchTitleBar({
   theme,
+  appHotkeys,
+  browserOpen,
+  panelOpen,
   onOpenPalette,
   onOpenWelcome,
   onNewDoc,
@@ -169,9 +190,13 @@ function WorkbenchTitleBar({
   onOpenOnboarding,
   onToggleSidebar,
   onTogglePanel,
+  onToggleBrowser,
   onToggleTheme,
 }: {
   theme: string;
+  appHotkeys: AppHotkeySettings;
+  browserOpen: boolean;
+  panelOpen: boolean;
   onOpenPalette: (mode: PaletteMode) => void;
   onOpenWelcome: () => void;
   onNewDoc: () => void;
@@ -179,6 +204,7 @@ function WorkbenchTitleBar({
   onOpenOnboarding: () => void;
   onToggleSidebar: () => void;
   onTogglePanel: () => void;
+  onToggleBrowser: () => void;
   onToggleTheme: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -240,16 +266,20 @@ function WorkbenchTitleBar({
           {menuOpen && (
             <div className="wb-menu" role="menu">
               <button role="menuitem" onClick={menuAction(onNewDoc)}>
-                新建文档 <span>Ctrl+N</span>
+                新建文档 <span>{prettyHotkey(appHotkeys.newDoc) || "未设置"}</span>
               </button>
               <button role="menuitem" onClick={menuAction(onOpenWelcome)}>
-                欢迎页
+                欢迎页 <span>{prettyHotkey(appHotkeys.openWelcome)}</span>
               </button>
               <button role="menuitem" onClick={menuAction(onOpenSettings)}>
-                设置
+                设置 <span>{prettyHotkey(appHotkeys.openSettings)}</span>
+              </button>
+              <button role="menuitem" onClick={menuAction(onToggleBrowser)}>
+                {browserOpen ? "关闭内置浏览器" : "打开内置浏览器"}{" "}
+                <span>{prettyHotkey(appHotkeys.toggleBrowser)}</span>
               </button>
               <button role="menuitem" onClick={menuAction(() => onOpenPalette("commands"))}>
-                命令面板 <span>Ctrl+Shift+P</span>
+                命令面板 <span>{prettyHotkey(appHotkeys.commandPalette)}</span>
               </button>
               <div className="wb-menu-sep" />
               <button role="menuitem" onClick={menuAction(onOpenOnboarding)}>
@@ -269,12 +299,12 @@ function WorkbenchTitleBar({
       <button
         type="button"
         className="wb-command-center"
-        title="搜索文档或运行命令 (Ctrl+Shift+P)"
+        title={`搜索文档或运行命令 (${prettyHotkey(appHotkeys.commandPalette)})`}
         onClick={() => onOpenPalette("commands")}
       >
         <SearchGlyph size={13} />
         <span className="wb-command-center-text">搜索文档或运行命令…</span>
-        <kbd>Ctrl+Shift+P</kbd>
+        <kbd>{prettyHotkey(appHotkeys.commandPalette)}</kbd>
       </button>
 
       <span
@@ -286,8 +316,20 @@ function WorkbenchTitleBar({
       <div className="wb-title-actions">
         <button
           type="button"
+          className={`wb-icon-btn ${browserOpen ? "active" : ""}`}
+          title={`${browserOpen ? "关闭" : "打开"}内置浏览器 (${
+            prettyHotkey(appHotkeys.toggleBrowser) || "未设置"
+          })`}
+          aria-label="切换内置浏览器面板"
+          aria-pressed={browserOpen}
+          onClick={onToggleBrowser}
+        >
+          <GlobeGlyph />
+        </button>
+        <button
+          type="button"
           className="wb-icon-btn"
-          title="切换主侧栏 (Ctrl+B)"
+          title={`切换主侧栏 (${prettyHotkey(appHotkeys.toggleSidebar) || "未设置"})`}
           aria-label="切换主侧栏"
           onClick={onToggleSidebar}
         >
@@ -295,8 +337,8 @@ function WorkbenchTitleBar({
         </button>
         <button
           type="button"
-          className="wb-icon-btn"
-          title="切换底部面板 (Ctrl+J)"
+          className={`wb-icon-btn ${panelOpen ? "active" : ""}`}
+          title={`切换底部面板 (${prettyHotkey(appHotkeys.togglePanel) || "未设置"})`}
           aria-label="切换底部面板"
           onClick={onTogglePanel}
         >
@@ -688,9 +730,12 @@ function WorkbenchStatusBar({
   pluginsCount,
   appVersion,
   activeDocId,
+  browserOpen,
+  browserShortcut,
   onOpenRecord,
   onOpenPlugins,
   onOpenSettings,
+  onToggleBrowser,
 }: {
   activeTab: WorkbenchTab | undefined;
   recordingId: string | null;
@@ -698,9 +743,12 @@ function WorkbenchStatusBar({
   pluginsCount: number;
   appVersion: string;
   activeDocId: string | null;
+  browserOpen: boolean;
+  browserShortcut: string;
   onOpenRecord: () => void;
   onOpenPlugins: () => void;
   onOpenSettings: (category?: SettingsCategory) => void;
+  onToggleBrowser: () => void;
 }) {
   const [elapsedMs, setElapsedMs] = useState(0);
   useEffect(() => {
@@ -737,6 +785,15 @@ function WorkbenchStatusBar({
         <span className="wb-status-text">{activeTab?.title ?? "欢迎"}</span>
       </div>
       <div className="wb-status-right">
+        <button
+          type="button"
+          className={`wb-status-btn ${browserOpen ? "active" : ""}`}
+          title={`${browserOpen ? "关闭" : "打开"}内置浏览器${browserShortcut ? ` (${browserShortcut})` : ""}`}
+          aria-pressed={browserOpen}
+          onClick={onToggleBrowser}
+        >
+          <Icon name="monitor" size={11} /> 内置浏览器
+        </button>
         <button
           type="button"
           className="wb-status-btn"
@@ -897,11 +954,13 @@ export default function Workbench({
   recordingId,
   plugins,
   appSettings,
+  appHotkeys,
   appVersion,
   theme,
   primaryView,
   sidebarOpen,
   panelOpen,
+  browserOpen,
   panelTab,
   outputLog,
   settingsCategory,
@@ -922,11 +981,16 @@ export default function Workbench({
   onSetPrimaryView,
   onToggleSidebar,
   onTogglePanel,
+  onToggleBrowser,
+  onToggleRecording,
+  onToast,
   onSetPanelTab,
   onStartRecording,
   onStopRecording,
   onLog,
 }: Props) {
+  const hk = appHotkeys ?? defaultAppHotkeys();
+  const [browserWidth, setBrowserWidth] = useState(440);
   const [palette, setPalette] = useState<{
     open: boolean;
     mode: PaletteMode;
@@ -974,24 +1038,18 @@ export default function Workbench({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      const key = e.key.toLowerCase();
-      if (mod && e.shiftKey && key === "p") {
+      if (palette.open) return;
+      // 命令面板 / 快速打开在输入框聚焦时也允许触发。
+      if (eventMatchesAppHotkey(e, hk.commandPalette) || e.key === "F1") {
         e.preventDefault();
         openPalette("commands");
         return;
       }
-      if (e.key === "F1") {
-        e.preventDefault();
-        openPalette("commands");
-        return;
-      }
-      if (mod && !e.shiftKey && key === "p") {
+      if (eventMatchesAppHotkey(e, hk.quickOpen)) {
         e.preventDefault();
         openPalette("quick");
         return;
       }
-      if (palette.open) return;
       const el = e.target as HTMLElement | null;
       const editable =
         !!el &&
@@ -1000,23 +1058,61 @@ export default function Workbench({
           el.tagName === "SELECT" ||
           el.isContentEditable);
       if (editable) return;
-      if (mod && key === "b") {
-        e.preventDefault();
-        onToggleSidebar();
-      } else if (mod && key === "j") {
-        e.preventDefault();
-        onTogglePanel();
-      } else if (mod && key === "w" && activeTab) {
-        e.preventDefault();
-        onCloseTab(activeTab.id);
-      } else if (mod && key === "n") {
+      if (eventMatchesAppHotkey(e, hk.newDoc)) {
         e.preventDefault();
         void onNewDoc();
+      } else if (eventMatchesAppHotkey(e, hk.closeTab) && activeTab) {
+        e.preventDefault();
+        onCloseTab(activeTab.id);
+      } else if (eventMatchesAppHotkey(e, hk.toggleSidebar)) {
+        e.preventDefault();
+        onToggleSidebar();
+      } else if (eventMatchesAppHotkey(e, hk.togglePanel)) {
+        e.preventDefault();
+        onTogglePanel();
+      } else if (eventMatchesAppHotkey(e, hk.toggleBrowser)) {
+        e.preventDefault();
+        onToggleBrowser();
+      } else if (eventMatchesAppHotkey(e, hk.toggleRecording)) {
+        e.preventDefault();
+        onToggleRecording();
+      } else if (eventMatchesAppHotkey(e, hk.openWelcome)) {
+        e.preventDefault();
+        onOpenWelcome();
+      } else if (eventMatchesAppHotkey(e, hk.openGit)) {
+        e.preventDefault();
+        onSetPrimaryView("git");
+        if (!sidebarOpen) onToggleSidebar();
+      } else if (eventMatchesAppHotkey(e, hk.openPlugins)) {
+        e.preventDefault();
+        onSetPrimaryView("plugins");
+        if (!sidebarOpen) onToggleSidebar();
+      } else if (eventMatchesAppHotkey(e, hk.openSettings)) {
+        e.preventDefault();
+        onOpenSettings();
+      } else if (eventMatchesAppHotkey(e, hk.toggleTheme)) {
+        e.preventDefault();
+        onToggleTheme();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [palette.open, activeTab, onCloseTab, onNewDoc, onTogglePanel, onToggleSidebar]);
+  }, [
+    hk,
+    palette.open,
+    activeTab,
+    sidebarOpen,
+    onCloseTab,
+    onNewDoc,
+    onOpenSettings,
+    onOpenWelcome,
+    onSetPrimaryView,
+    onToggleBrowser,
+    onTogglePanel,
+    onToggleRecording,
+    onToggleSidebar,
+    onToggleTheme,
+  ]);
 
   const commandItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [
@@ -1025,7 +1121,7 @@ export default function Workbench({
         label: "新建文档",
         group: "文件",
         icon: "plus",
-        shortcut: "Ctrl+N",
+        shortcut: prettyHotkey(hk.newDoc) || undefined,
         run: () => onNewDoc(),
       },
       {
@@ -1033,6 +1129,7 @@ export default function Workbench({
         label: "打开欢迎页",
         group: "导航",
         icon: "star",
+        shortcut: prettyHotkey(hk.openWelcome) || undefined,
         run: onOpenWelcome,
       },
       {
@@ -1040,6 +1137,7 @@ export default function Workbench({
         label: "打开设置",
         group: "导航",
         icon: "settings",
+        shortcut: prettyHotkey(hk.openSettings) || undefined,
         run: () => onOpenSettings(),
       },
       {
@@ -1047,13 +1145,23 @@ export default function Workbench({
         label: "打开源代码管理",
         group: "Git",
         icon: "git",
+        shortcut: prettyHotkey(hk.openGit) || undefined,
         run: () => onSetPrimaryView("git"),
+      },
+      {
+        id: "toggle-browser",
+        label: browserOpen ? "关闭内置浏览器" : "打开内置浏览器",
+        group: "视图",
+        icon: "monitor",
+        shortcut: prettyHotkey(hk.toggleBrowser) || undefined,
+        run: onToggleBrowser,
       },
       {
         id: "plugin-picker",
         label: "打开插件中心",
         group: "插件",
         icon: "app",
+        shortcut: prettyHotkey(hk.openPlugins) || undefined,
         run: onOpenPluginPicker,
       },
     ];
@@ -1081,6 +1189,7 @@ export default function Workbench({
         label: "切换浅色 / 深色主题",
         group: "外观",
         icon: theme === "dark" ? "star" : "settings",
+        shortcut: prettyHotkey(hk.toggleTheme) || undefined,
         run: onToggleTheme,
       },
       {
@@ -1088,7 +1197,7 @@ export default function Workbench({
         label: sidebarOpen ? "隐藏主侧栏" : "显示主侧栏",
         group: "视图",
         icon: "folder",
-        shortcut: "Ctrl+B",
+        shortcut: prettyHotkey(hk.toggleSidebar) || undefined,
         run: onToggleSidebar,
       },
       {
@@ -1096,8 +1205,16 @@ export default function Workbench({
         label: panelOpen ? "隐藏底部面板" : "显示底部面板",
         group: "视图",
         icon: "monitor",
-        shortcut: "Ctrl+J",
+        shortcut: prettyHotkey(hk.togglePanel) || undefined,
         run: onTogglePanel,
+      },
+      {
+        id: "open-plugins-view",
+        label: "显示插件视图",
+        group: "视图",
+        icon: "app",
+        shortcut: prettyHotkey(hk.openPlugins) || undefined,
+        run: () => onSetPrimaryView("plugins"),
       },
     );
     if (activeTab) {
@@ -1106,7 +1223,7 @@ export default function Workbench({
         label: `关闭标签：${activeTab.title}`,
         group: "视图",
         icon: "close",
-        shortcut: "Ctrl+W",
+        shortcut: prettyHotkey(hk.closeTab) || undefined,
         run: () => onCloseTab(activeTab.id),
       });
     }
@@ -1121,6 +1238,8 @@ export default function Workbench({
   }, [
     activeDocId,
     activeTab,
+    browserOpen,
+    hk,
     onCloseTab,
     onNewDoc,
     onOpenOnboarding,
@@ -1130,6 +1249,7 @@ export default function Workbench({
     onSetPrimaryView,
     onStartRecording,
     onStopRecording,
+    onToggleBrowser,
     onTogglePanel,
     onToggleSidebar,
     onToggleTheme,
@@ -1214,6 +1334,9 @@ export default function Workbench({
     <div className="workbench">
       <WorkbenchTitleBar
         theme={theme}
+        appHotkeys={hk}
+        browserOpen={browserOpen}
+        panelOpen={panelOpen}
         onOpenPalette={openPalette}
         onOpenWelcome={onOpenWelcome}
         onNewDoc={() => void onNewDoc()}
@@ -1221,6 +1344,7 @@ export default function Workbench({
         onOpenOnboarding={onOpenOnboarding}
         onToggleSidebar={onToggleSidebar}
         onTogglePanel={onTogglePanel}
+        onToggleBrowser={onToggleBrowser}
         onToggleTheme={onToggleTheme}
       />
 
@@ -1466,6 +1590,19 @@ export default function Workbench({
             </section>
           )}
         </div>
+
+        {browserOpen && (
+          <BrowserPanel
+            toast={(t) => {
+              onToast(t);
+              onLog?.(t, "warn");
+            }}
+            onClose={onToggleBrowser}
+            width={browserWidth}
+            onWidthChange={setBrowserWidth}
+            shortcut={prettyHotkey(hk.toggleBrowser)}
+          />
+        )}
       </div>
 
       <WorkbenchStatusBar
@@ -1475,6 +1612,9 @@ export default function Workbench({
         pluginsCount={plugins.length}
         appVersion={appVersion}
         activeDocId={activeDocId}
+        browserOpen={browserOpen}
+        browserShortcut={prettyHotkey(hk.toggleBrowser)}
+        onToggleBrowser={onToggleBrowser}
         onOpenRecord={() => {
           onSetPrimaryView("record");
           if (!sidebarOpen) onToggleSidebar();

@@ -5,6 +5,11 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type AppVersionInfo, type BrowserSolution, type DataDirChangeResult, type DataDirValidation, type DataInfo, type EnvCheck, type ExportFormat, type InstallProgress, type InstallResult, type McpStatus, type ScreenControlEnv, type Settings, type Theme, type UpdateCheck, type UpdateProgress } from "../api";
 import { applyTheme } from "../theme";
 import HotkeyRecorder, { findHotkeyConflict, isMacPlatform, modifierHintText } from "./HotkeyRecorder";
+import {
+  APP_HOTKEY_ROWS,
+  findAppHotkeyConflict,
+  findCrossHotkeyConflict,
+} from "../appHotkeys";
 import Icon from "./Icon";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
 import { AI_AUTOMATION_ENABLED } from "../edition";
@@ -634,11 +639,20 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
   const setAi = (patch: Partial<Settings["ai"]>) => setS({ ...s, ai: { ...s.ai, ...patch } });
   const setHk = (patch: Partial<Settings["hotkeys"]>) =>
     setS({ ...s, hotkeys: { ...s.hotkeys, ...patch } });
+  const setAppHk = (patch: Partial<Settings["appHotkeys"]>) =>
+    setS({ ...s, appHotkeys: { ...s.appHotkeys, ...patch } });
   const setOverlay = (patch: Partial<Settings["overlay"]>) =>
     setS({ ...s, overlay: { ...s.overlay, ...patch } });
   const setNetwork = (patch: Partial<Settings["network"]>) =>
     setS({ ...s, network: { ...s.network, ...patch } });
   const hotkeyConflict = findHotkeyConflict(
+    HOTKEY_ROWS.map((row) => ({ label: row.label, value: s.hotkeys[row.key] })),
+  );
+  const appHotkeyConflict = findAppHotkeyConflict(
+    APP_HOTKEY_ROWS.map((row) => ({ label: row.label, value: s.appHotkeys[row.key] })),
+  );
+  const crossHotkeyConflict = findCrossHotkeyConflict(
+    APP_HOTKEY_ROWS.map((row) => ({ label: row.label, value: s.appHotkeys[row.key] })),
     HOTKEY_ROWS.map((row) => ({ label: row.label, value: s.hotkeys[row.key] })),
   );
 
@@ -681,7 +695,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
         return;
       }
     }
-    const conflict = hotkeyConflict;
+    const conflict = hotkeyConflict ?? appHotkeyConflict ?? crossHotkeyConflict;
     if (conflict) {
       toast(conflict);
       return;
@@ -1581,8 +1595,9 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             ))}
           </div>
           {hotkeyConflict && <p className="env-error">{hotkeyConflict}</p>}
+          {crossHotkeyConflict && <p className="env-error">{crossHotkeyConflict}</p>}
           <p className="settings-hint">
-            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消）；需包含{" "}
+            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消，Backspace 清除并停用）；需包含{" "}
             {modifierHintText()} 中的至少一个修饰键或为功能键。
             {isMacPlatform()
               ? "快捷键显示采用 macOS 习惯（⌘ Command、⌥ Option、⌃ Control、⇧ Shift），保存后立即生效。"
@@ -1597,6 +1612,51 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             )}
             <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
             <p><b>屏幕标注</b>：仅在录制中可用；按下后截取当前屏幕并进入标注编辑，保存后作为当前文档的新步骤（屏幕标注）。未录制时按下会给出提示。</p>
+          </div>
+          <p className="settings-hint">
+            全局快捷键由系统级热键服务注册，应用未聚焦或主窗口隐藏时同样生效；应用内快捷键请在「设置 → 应用内快捷键」中单独配置。
+          </p>
+        </section>
+      );
+      break;
+
+    case "appHotkeys":
+      section = (
+        <section className="settings-sec">
+          <div className="settings-sec-head">
+            <Icon name="guide" size={15} />
+            <h4>应用内快捷键</h4>
+          </div>
+          <div className="settings-grid app-hotkey-grid">
+            {APP_HOTKEY_ROWS.map((row) => (
+              <Fragment key={row.key}>
+                <label title={row.desc}>
+                  {row.label}
+                  <small>{row.desc}</small>
+                </label>
+                <HotkeyRecorder
+                  value={s.appHotkeys[row.key]}
+                  onChange={(value) =>
+                    setAppHk({ [row.key]: value } as Partial<Settings["appHotkeys"]>)
+                  }
+                  ariaLabel={`录制${row.label}的应用内快捷键`}
+                />
+              </Fragment>
+            ))}
+          </div>
+          {appHotkeyConflict && <p className="env-error">{appHotkeyConflict}</p>}
+          {crossHotkeyConflict && <p className="env-error">{crossHotkeyConflict}</p>}
+          <p className="settings-hint">
+            应用内快捷键仅在 StepLens 主窗口聚焦时生效，不会注册为系统级热键。点击快捷键框进入监听，直接按下新的组合键（Esc
+            取消，Backspace 清除并停用）；需包含 {modifierHintText()}{" "}
+            中的至少一个修饰键或为功能键。保存后立即生效，并与全局快捷键一起做冲突校验（两类之间也不能重复）。
+          </p>
+          <div className="hotkey-behavior">
+            {APP_HOTKEY_ROWS.map((row) => (
+              <p key={row.key}>
+                <b>{row.label}</b>：{row.desc}
+              </p>
+            ))}
           </div>
         </section>
       );

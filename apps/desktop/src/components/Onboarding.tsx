@@ -224,44 +224,65 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
   };
 
   return (
-    <div className="onboarding-page">
-      <div className="onboarding-shell">
-        <header className="onboarding-head">
-          <div className="onboarding-brand">
-            <Logo size={30} />
-            <div>
-              <b>StepLens</b>
-              <small>首次使用引导</small>
-            </div>
+    <div className="vs-walkthrough">
+      <aside className="vs-wt-side" aria-label="引导步骤">
+        <div className="vs-wt-brand">
+          <Logo size={26} />
+          <div>
+            <b>StepLens</b>
+            <small>首次使用引导</small>
           </div>
-          <button type="button" className="btn small ghost" onClick={() => void skip()} disabled={saving}>
-            跳过引导
-          </button>
-        </header>
-
-        <div className="onboarding-progress" aria-label="引导进度">
-          {STEPS.map((s, i) => (
-            <span
-              key={s.key}
-              className={`onboarding-pip ${i === step ? "on" : i < step ? "done" : ""}`}
-            >
-              {i + 1}
-            </span>
-          ))}
-          <span className="onboarding-progress-label">
-            {STEPS.map((s) => s.label).join(" · ")}
-          </span>
-          <span className="onboarding-count">
+        </div>
+        <div className="vs-wt-side-title">
+          开始使用
+          <span>
             {step + 1} / {STEPS.length}
           </span>
         </div>
+        <ol className="vs-wt-steps">
+          {STEPS.map((s, i) => (
+            <li key={s.key}>
+              <button
+                type="button"
+                className={`vs-wt-step ${i === step ? "active" : ""} ${i < step ? "done" : ""}`}
+                aria-current={i === step ? "step" : undefined}
+                onClick={() => setStep(i)}
+              >
+                <span className="vs-wt-step-badge">
+                  {i < step ? <Icon name="check" size={12} /> : i + 1}
+                </span>
+                <span className="vs-wt-step-text">
+                  <b>{s.label}</b>
+                  <small>{s.desc}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="vs-wt-side-foot">
+          <p>完成后可在「设置 → 关于 → 重新查看引导」再次打开。</p>
+          <button
+            type="button"
+            className="vs-btn ghost"
+            onClick={() => void skip()}
+            disabled={saving}
+          >
+            跳过引导
+          </button>
+        </div>
+      </aside>
 
-        <div className="onboarding-card">
-          <span className="onboarding-icon">
-            <Icon name={meta.icon} size={24} />
-          </span>
-          <h1>{meta.title}</h1>
-          <p className="onboarding-desc">{meta.desc}</p>
+      <main className="vs-wt-main">
+        <div className="vs-wt-scroll">
+          <div className="vs-wt-content">
+            <div className="vs-wt-eyebrow">
+              <span className="vs-wt-eyebrow-icon">
+                <Icon name={meta.icon} size={14} />
+              </span>
+              步骤 {step + 1} / {STEPS.length}
+            </div>
+            <h1>{meta.title}</h1>
+            <p className="vs-wt-desc">{meta.desc}</p>
 
           {meta.key === "welcome" && (
             <div className="onboarding-body">
@@ -489,31 +510,47 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
               </ul>
             </div>
           )}
+          </div>
         </div>
 
-        <footer className="onboarding-foot">
-          <button
-            type="button"
-            className="btn ghost with-icon"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            disabled={step === 0 || saving}
-          >
-            <Icon name="arrowLeft" size={15} />
-            上一步
-          </button>
-          <span className="onboarding-foot-hint">
-            {last ? "完成后进入主界面，可随时在设置中重新查看" : "可点击右上角跳过引导"}
+        <footer className="vs-wt-foot">
+          <div className="vs-wt-dots" aria-label="引导进度">
+            {STEPS.map((s, i) => (
+              <button
+                key={s.key}
+                type="button"
+                className={`vs-wt-dot ${i === step ? "on" : i < step ? "done" : ""}`}
+                title={s.label}
+                aria-label={`第 ${i + 1} 步：${s.label}`}
+                onClick={() => setStep(i)}
+              />
+            ))}
+          </div>
+          <span className="vs-wt-foot-hint">
+            {last ? "完成后进入主界面，可随时在设置中重新查看" : "可随时在左侧切换步骤或跳过引导"}
           </span>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={nextStep}
-            disabled={saving}
-          >
-            {saving ? "保存中…" : last ? "完成并进入 StepLens" : "下一步"}
-          </button>
+          <div className="vs-wt-foot-actions">
+            <button
+              type="button"
+              className="vs-btn"
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              disabled={step === 0 || saving}
+            >
+              <Icon name="arrowLeft" size={14} />
+              上一步
+            </button>
+            <button
+              type="button"
+              className="vs-btn primary"
+              onClick={nextStep}
+              disabled={saving}
+            >
+              {saving ? "保存中…" : last ? "完成并进入 StepLens" : "下一步"}
+              {!last && <Icon name="arrowRight" size={14} />}
+            </button>
+          </div>
         </footer>
-      </div>
+      </main>
     </div>
   );
 }

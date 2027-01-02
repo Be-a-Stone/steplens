@@ -9,6 +9,7 @@
  */
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { Document, GitChange, GitStatus, Rect, Settings, Step } from "../api";
+import { defaultAppHotkeys } from "../appHotkeys";
 
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
 
@@ -121,6 +122,9 @@ const defaultSettings: Settings = {
         toggleWindow: "Ctrl+Shift+F11",
         annotate: "Ctrl+Shift+F6",
       },
+  appHotkeys: defaultAppHotkeys(
+    /Mac/i.test(typeof navigator !== "undefined" ? navigator.platform || "" : ""),
+  ),
   theme: "light",
   exportDir: "~/Downloads",
   exportFormat: "html",
@@ -147,6 +151,7 @@ const defaultSettings: Settings = {
 
 let settings: Settings = structuredClone(defaultSettings);
 let mcpRunning = false;
+let mockBrowser = { open: false, url: "", title: "", loading: false };
 let previewDataDir = "C:\\Users\\Admin\\AppData\\Roaming\\StepLens";
 let previewConfiguredDataDir: string | null = null;
 function previewMcpStatus() {
@@ -280,6 +285,23 @@ function handle(cmd: string, args: any): unknown {
     case "save_plugins":
       localStorage.setItem("steplens.plugins.enabled", JSON.stringify(args?.plugins ?? []));
       return null;
+    case "browser_status":
+      return { ...mockBrowser };
+    case "browser_navigate": {
+      const raw = String(args?.url ?? "").trim();
+      mockBrowser = { open: true, url: raw, title: raw, loading: false };
+      return { ...mockBrowser };
+    }
+    case "browser_back":
+    case "browser_forward":
+    case "browser_reload":
+    case "browser_set_bounds":
+    case "browser_show":
+    case "browser_hide":
+      return null;
+    case "browser_close":
+      mockBrowser = { open: false, url: "", title: "", loading: false };
+      return { ...mockBrowser };
     case "check_screen_control_env":
       return {
         computerUse: {

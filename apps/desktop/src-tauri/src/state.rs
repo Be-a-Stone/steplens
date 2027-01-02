@@ -67,7 +67,10 @@ fn load_settings(path: &Path) -> Settings {
     {
         Some(mut s) => {
             #[cfg(target_os = "macos")]
-            s.hotkeys.migrate_legacy_macos_defaults();
+            {
+                s.hotkeys.migrate_legacy_macos_defaults();
+                s.app_hotkeys.migrate_legacy_macos_defaults();
+            }
             #[cfg(not(target_os = "macos"))]
             let _ = &mut s;
             s
@@ -76,10 +79,11 @@ fn load_settings(path: &Path) -> Settings {
             let mut s = Settings::default();
             #[cfg(not(target_os = "macos"))]
             let _ = &mut s;
-            // macOS 新安装默认使用 Command+Shift+F* 快捷键。
+            // macOS 新安装默认使用 Command 快捷键。
             #[cfg(target_os = "macos")]
             {
                 s.hotkeys = HotkeySettings::macos_defaults();
+                s.app_hotkeys = steplens_core::settings::AppHotkeySettings::macos_defaults();
             }
             #[cfg(not(target_os = "macos"))]
             let _ = HotkeySettings::default();

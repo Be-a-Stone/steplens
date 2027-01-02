@@ -2,6 +2,7 @@ mod ai;
 mod annotation;
 #[cfg(not(feature = "portable"))]
 mod automation;
+mod browser;
 mod capture;
 mod clipboard;
 mod commands;
@@ -30,6 +31,15 @@ macro_rules! app_invoke_handler {
             commands::get_settings,
             commands::save_settings,
             commands::set_hotkeys_suspended,
+            browser::browser_status,
+            browser::browser_navigate,
+            browser::browser_back,
+            browser::browser_forward,
+            browser::browser_reload,
+            browser::browser_set_bounds,
+            browser::browser_show,
+            browser::browser_hide,
+            browser::browser_close,
             commands::check_screen_control_env,
             commands::check_browser_control,
             commands::install_screen_tool,
@@ -95,6 +105,15 @@ macro_rules! app_invoke_handler {
             commands::get_settings,
             commands::save_settings,
             commands::set_hotkeys_suspended,
+            browser::browser_status,
+            browser::browser_navigate,
+            browser::browser_back,
+            browser::browser_forward,
+            browser::browser_reload,
+            browser::browser_set_bounds,
+            browser::browser_show,
+            browser::browser_hide,
+            browser::browser_close,
             commands::copy_text,
             commands::open_annotation,
             commands::get_annotation_context,
@@ -144,7 +163,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-use steplens_core::settings::HotkeySettings;
+use steplens_core::settings::{AppHotkeySettings, HotkeySettings};
 use state::AppState;
 
 /// 便携版数据根目录：`STEPLENS_DATA_DIR` 可覆盖，默认位于可执行文件同级的 `StepLensData/`。
@@ -525,13 +544,140 @@ struct HotkeyBinding {
     shortcut: tauri_plugin_global_shortcut::Shortcut,
 }
 
-/// 校验并解析快捷键配置（纯逻辑，便于单元测试与保存前校验）。
-fn collect_hotkey_bindings(
-    hotkeys: &HotkeySettings,
-    include_ai: bool,
-) -> Result<Vec<HotkeyBinding>, String> {
-    use tauri_plugin_global_shortcut::{Code, Shortcut};
+/// 解析后的快捷键：修饰键位掩码 + 规范化键名 + 原始文本，用于格式校验与冲突检测。
+#[derive(Debug, Clone)]
+struct Accelerator {
+    mods: u8,
+    key: String,
+    raw: String,
+}
 
+impl Accelerator {
+    fn id(&self) -> String {
+        format!("{}|{}", self.mods, self.key)
+    }
+
+    fn is_function_key(&self) -> bool {
+        self.key.len() >= 2
+            && self.key.starts_with('F')
+            && self.key[1..]
+                .parse::<u8>()
+                .map(|n| (1..=24).contains(&n))
+                .unwrap_or(false)
+    }
+}
+
+enum AcceleratorError {
+    Invalid,
+    MissingModifier,
+}
+
+/// 解析快捷键字符串（Ctrl/Alt/Shift/Super + 单个键名），用于全局与应用内两类快捷键的校验。
+fn parse_accelerator(raw: &str) -> Result<Accelerator, AcceleratorError> {
+    let mut mods = 0u8;
+    let mut keys: Vec<String> = Vec::new();
+    for token in raw.split('+').map(str::trim) {
+        if token.is_empty() {
+            continue;
+        }
+        let upper = token.to_ascii_uppercase();
+        match upper.as_str() {
+            "CTRL" | "CONTROL" => mods |= 1,
+            "ALT" | "OPTION" => mods |= 2,
+            "SHIFT" => mods |= 4,
+            "SUPER" | "COMMAND" | "CMD" | "WIN" | "META" => mods |= 8,
+            _ => keys.push(upper),
+        }
+    }
+    if keys.len() != 1 {
+        return Err(AcceleratorError::Invalid);
+    }
+    let key = keys.remove(0);
+    let single_alnum = key.len() == 1
+        && key
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false);
+    let valid_key = single_alnum
+        || (key.len() >= 2
+            && key.starts_with('F')
+            && key[1..]
+                .parse::<u8>()
+                .map(|n| (1..=24).contains(&n))
+                .unwrap_or(false))
+        || matches!(
+            key.as_str(),
+            "`" | "-" | "=" | "[" | "]" | "\\" | ";" | "'" | "," | "." | "/"
+                | "BACKQUOTE" | "BACKSLASH" | "BRACKETLEFT" | "BRACKETRIGHT" | "COMMA" | "EQUAL"
+                | "MINUS" | "PERIOD" | "QUOTE" | "SEMICOLON" | "SLASH"
+                | "SPACE" | "TAB" | "ENTER" | "BACKSPACE" | "DELETE" | "INSERT" | "HOME" | "END"
+                | "PAGEUP" | "PAGEDOWN" | "UP" | "DOWN" | "LEFT" | "RIGHT" | "ARROWUP"
+                | "ARROWDOWN" | "ARROWLEFT" | "ARROWRIGHT" | "CAPSLOCK" | "NUMLOCK"
+                | "SCROLLLOCK" | "PRINTSCREEN" | "PAUSE" | "PAUSEBREAK"
+                | "NUM0" | "NUM1" | "NUM2" | "NUM3" | "NUM4" | "NUM5" | "NUM6" | "NUM7" | "NUM8"
+                | "NUM9" | "NUMADD" | "NUMSUBTRACT" | "NUMMULTIPLY" | "NUMDIVIDE"
+                | "NUMDECIMAL" | "NUMEQUAL" | "NUMENTER"
+        );
+    if !valid_key {
+        return Err(AcceleratorError::Invalid);
+    }
+    let accel = Accelerator {
+        mods,
+        key,
+        raw: raw.to_string(),
+    };
+    if mods == 0 && !accel.is_function_key() {
+        return Err(AcceleratorError::MissingModifier);
+    }
+    Ok(accel)
+}
+
+fn hotkey_modifier_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⌘ (Command) / ⌥ (Option) / ⌃ (Control) / ⇧ (Shift)"
+    } else {
+        "Ctrl / Alt / Shift / Win"
+    }
+}
+
+/// 校验一组快捷键：可解析、需带修饰键（或功能键）、组内不得重复。
+fn validate_hotkey_pairs(
+    pairs: &[(&str, &str, &str)],
+) -> Result<Vec<(String, String, Accelerator)>, String> {
+    let mut parsed: Vec<(String, String, Accelerator)> = Vec::new();
+    for (action, label, raw) in pairs {
+        let accel = raw.trim();
+        if accel.is_empty() {
+            continue;
+        }
+        let parsed_accel = match parse_accelerator(accel) {
+            Ok(a) => a,
+            Err(AcceleratorError::Invalid) => {
+                return Err(format!("无法识别「{label}」的快捷键「{accel}」，请重新录制"));
+            }
+            Err(AcceleratorError::MissingModifier) => {
+                return Err(format!(
+                    "「{label}」的快捷键「{accel}」需包含 {} 修饰键",
+                    hotkey_modifier_hint()
+                ));
+            }
+        };
+        if let Some((_, prev_label, _)) = parsed.iter().find(|(_, _, p)| p.id() == parsed_accel.id())
+        {
+            return Err(format!(
+                "快捷键冲突：「{prev_label}」与「{label}」不能使用相同的组合（{accel}）"
+            ));
+        }
+        parsed.push((action.to_string(), label.to_string(), parsed_accel));
+    }
+    Ok(parsed)
+}
+
+fn global_hotkey_pairs<'a>(
+    hotkeys: &'a HotkeySettings,
+    include_ai: bool,
+) -> Vec<(&'static str, &'static str, &'a str)> {
     let mut pairs = vec![
         ("start", "开始录制", hotkeys.start.as_str()),
         ("stop", "结束录制", hotkeys.stop.as_str()),
@@ -544,6 +690,66 @@ fn collect_hotkey_bindings(
         ("toggle_window", "显示/隐藏主窗口", hotkeys.toggle_window.as_str()),
         ("annotate", "屏幕标注", hotkeys.annotate.as_str()),
     ]);
+    pairs
+}
+
+fn app_hotkey_pairs<'a>(
+    hotkeys: &'a AppHotkeySettings,
+) -> Vec<(&'static str, &'static str, &'a str)> {
+    vec![
+        ("commandPalette", "命令面板", hotkeys.command_palette.as_str()),
+        ("quickOpen", "快速打开", hotkeys.quick_open.as_str()),
+        ("newDoc", "新建文档", hotkeys.new_doc.as_str()),
+        ("closeTab", "关闭当前标签", hotkeys.close_tab.as_str()),
+        ("toggleSidebar", "切换主侧栏", hotkeys.toggle_sidebar.as_str()),
+        ("togglePanel", "切换底部面板", hotkeys.toggle_panel.as_str()),
+        ("toggleBrowser", "切换内置浏览器", hotkeys.toggle_browser.as_str()),
+        ("toggleRecording", "开始/停止录制", hotkeys.toggle_recording.as_str()),
+        ("openWelcome", "打开欢迎页", hotkeys.open_welcome.as_str()),
+        ("openGit", "源代码管理", hotkeys.open_git.as_str()),
+        ("openPlugins", "插件", hotkeys.open_plugins.as_str()),
+        ("openSettings", "打开设置", hotkeys.open_settings.as_str()),
+        ("toggleTheme", "切换主题", hotkeys.toggle_theme.as_str()),
+    ]
+}
+
+fn include_ai_shortcut() -> bool {
+    #[cfg(feature = "portable")]
+    {
+        false
+    }
+    #[cfg(not(feature = "portable"))]
+    {
+        true
+    }
+}
+
+/// 校验全局与应用内两类快捷键：格式、修饰键、组内冲突与跨组冲突。
+pub(crate) fn validate_hotkeys(
+    global: &HotkeySettings,
+    app: &AppHotkeySettings,
+) -> Result<(), String> {
+    let globals = validate_hotkey_pairs(&global_hotkey_pairs(global, include_ai_shortcut()))?;
+    let apps = validate_hotkey_pairs(&app_hotkey_pairs(app))?;
+    for (_, app_label, app_accel) in &apps {
+        if let Some((_, global_label, _)) = globals.iter().find(|(_, _, g)| g.id() == app_accel.id()) {
+            return Err(format!(
+                "快捷键冲突：「全局快捷键 · {global_label}」与「应用内快捷键 · {app_label}」不能使用相同的组合（{}）",
+                app_accel.raw
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// 校验并解析快捷键配置（纯逻辑，便于单元测试与保存前校验）。
+fn collect_hotkey_bindings(
+    hotkeys: &HotkeySettings,
+    include_ai: bool,
+) -> Result<Vec<HotkeyBinding>, String> {
+    use tauri_plugin_global_shortcut::{Code, Shortcut};
+
+    let pairs = global_hotkey_pairs(hotkeys, include_ai);
     let mut parsed: Vec<HotkeyBinding> = Vec::new();
     for (action, label, raw) in pairs {
         let accel = raw.trim();
@@ -563,10 +769,7 @@ fn collect_hotkey_bindings(
                 | Code::F23 | Code::F24
         );
         if !has_modifier && !is_function_key {
-            #[cfg(target_os = "macos")]
-            let hint = "⌘ (Command) / ⌥ (Option) / ⌃ (Control) / ⇧ (Shift)";
-            #[cfg(not(target_os = "macos"))]
-            let hint = "Ctrl / Alt / Shift / Win";
+            let hint = hotkey_modifier_hint();
             return Err(format!("「{label}」的快捷键「{accel}」需包含 {hint} 修饰键"));
         }
         if let Some(prev) = parsed.iter().find(|b| b.shortcut.id() == shortcut.id()) {
@@ -757,6 +960,37 @@ mod tests {
         assert!(super::collect_hotkey_bindings(&hk, true).is_err());
         // 便携版不注册 new_ai，不应因该字段与其它快捷键相同而阻止保存。
         assert!(super::collect_hotkey_bindings(&hk, false).is_ok());
+    }
+
+    #[test]
+    fn validate_hotkeys_covers_format_conflict_and_cross_conflict() {
+        use steplens_core::settings::{AppHotkeySettings, HotkeySettings};
+        let global = HotkeySettings::default();
+        let app = AppHotkeySettings::default();
+        assert!(super::validate_hotkeys(&global, &app).is_ok());
+
+        // 无法识别的键名。
+        let mut bad = AppHotkeySettings::default();
+        bad.toggle_browser = "Ctrl+Shift+NotAKey".into();
+        assert!(super::validate_hotkeys(&global, &bad).is_err());
+        // 应用内快捷键同样要求修饰键或功能键。
+        bad.toggle_browser = "K".into();
+        let err = super::validate_hotkeys(&global, &bad).unwrap_err();
+        assert!(err.contains("修饰键"), "err={err}");
+        // 功能键允许。
+        bad.toggle_browser = "F8".into();
+        assert!(super::validate_hotkeys(&global, &bad).is_ok());
+        // 组内冲突。
+        bad.toggle_browser = "Ctrl+P".into();
+        let err = super::validate_hotkeys(&global, &bad).unwrap_err();
+        assert!(err.contains("冲突"), "err={err}");
+        // 跨组冲突：应用内快捷键与全局快捷键相同。
+        bad.toggle_browser = "Ctrl+Shift+F9".into();
+        let err = super::validate_hotkeys(&global, &bad).unwrap_err();
+        assert!(err.contains("全局快捷键") && err.contains("应用内快捷键"), "err={err}");
+        // 空字符串表示停用该快捷键。
+        bad.toggle_browser = String::new();
+        assert!(super::validate_hotkeys(&global, &bad).is_ok());
     }
 
     #[test]
