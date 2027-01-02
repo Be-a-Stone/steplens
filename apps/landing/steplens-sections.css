@@ -181,6 +181,16 @@ header .pill > a.home::before {
 }
 
 /* ============ 底部三区（community/writing/small-talk）通用样式 ============ */
+/* 参考站给 .screen 设了固定高度（height: var(--screen)，即 max(640px, 100svh)），
+   这是为原本的滚动驱动 sticky 区块准备的。我们用 .sl-section 内容替换了
+   community / writing 两个区块，内容高度往往超过一个视口（尤其窄屏单列时），
+   会溢出容器盖到下一个区块上（「使用场景」与下方「下载 StepLens」重叠）。
+   这里改为随内容自适应高度，消除溢出重叠。 */
+.block.screen.community,
+#writing.block.screen.writing {
+  height: auto !important;
+  min-height: 0 !important;
+}
 .sl-section {
   padding: 64px 32px;
   max-width: 1100px;
