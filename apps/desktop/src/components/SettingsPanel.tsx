@@ -14,6 +14,8 @@ type Props = {
   onClose: () => void;
   toast: (t: string) => void;
   onOpenOnboarding?: () => void;
+  /// 外部主题切换等场景下递增，用于重新读取设置。
+  reloadKey?: number;
 };
 
 const THEME_OPTIONS: [Theme, string][] = [
@@ -193,7 +195,7 @@ function EnvCard({
 }
 
 /// 设置详情：只显示当前分类；同一组件内维护整份 Settings，切换分类保留未保存输入。
-export default function SettingsPanel({ category, onClose, toast, onOpenOnboarding }: Props) {
+export default function SettingsPanel({ category, onClose, toast, onOpenOnboarding, reloadKey = 0 }: Props) {
   const [s, setS] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -237,7 +239,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   const checkEnv = useCallback(() => {
     setEnvBusy(true);

@@ -5,6 +5,7 @@ import App from "./App";
 import Overlay from "./components/Overlay";
 import Annotator from "./components/Annotator";
 import "./styles.css";
+import "./workbench/workbench.css";
 
 async function boot() {
   // 非 Tauri 环境（普通浏览器）才加载预览兼容层；真实 Tauri 运行时跳过。

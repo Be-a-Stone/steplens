@@ -1,0 +1,1424 @@
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  type PermissionReport,
+  type ProjectSummary,
+  type Settings,
+} from "../api";
+import type { PluginDef } from "../plugins";
+import { relTime } from "../format";
+import Icon, { type IconName } from "../components/Icon";
+import Logo from "../components/Logo";
+import {
+  SETTINGS_CATEGORIES,
+  categoryMeta,
+  type SettingsCategory,
+} from "../components/settingsCategories";
+
+export type WorkbenchTabKind = "welcome" | "settings" | "doc";
+
+export type WorkbenchTab = {
+  id: string;
+  kind: WorkbenchTabKind;
+  title: string;
+  docId?: string;
+};
+
+export type PrimaryView = "workspace" | "record" | "plugins" | "settings";
+export type PanelTab = "problems" | "output" | "plan";
+
+export type OutputLogLine = {
+  id: number;
+  time: string;
+  text: string;
+  level?: "info" | "warn" | "success";
+};
+
+type Props = {
+  tabs: WorkbenchTab[];
+  activeTab: WorkbenchTab | undefined;
+  activeDocId: string | null;
+  projects: ProjectSummary[];
+  perms: PermissionReport | null;
+  recordingId: string | null;
+  plugins: PluginDef[];
+  appSettings: Settings | null;
+  appVersion: string;
+  theme: string;
+  primaryView: PrimaryView;
+  sidebarOpen: boolean;
+  panelOpen: boolean;
+  panelTab: PanelTab;
+  outputLog: OutputLogLine[];
+  settingsCategory: SettingsCategory;
+  children: ReactNode;
+  overlays?: ReactNode;
+  onSelectTab: (id: string) => void;
+  onCloseTab: (id: string) => void;
+  onOpenWelcome: () => void;
+  onOpenProject: (id: string) => void;
+  onDeleteProject: (id: string) => void;
+  onNewDoc: (title?: string) => void | Promise<void>;
+  onOpenSettings: (category?: SettingsCategory) => void;
+  onSelectSettingsCategory: (category: SettingsCategory) => void;
+  onOpenOnboarding: () => void;
+  onOpenPlugin: (plugin: PluginDef) => void;
+  onOpenPluginPicker: () => void;
+  onToggleTheme: () => void;
+  onSetPrimaryView: (view: PrimaryView) => void;
+  onToggleSidebar: () => void;
+  onTogglePanel: () => void;
+  onSetPanelTab: (tab: PanelTab) => void;
+  onStartRecording: (id: string) => void | Promise<void>;
+  onStopRecording: () => void | Promise<void>;
+};
+
+type PaletteMode = "commands" | "quick";
+
+type PaletteItem = {
+  id: string;
+  label: string;
+  group: string;
+  icon: IconName;
+  shortcut?: string;
+  keywords?: string;
+  disabled?: boolean;
+  run: () => void | Promise<void>;
+};
+
+function SearchGlyph({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.2-3.2" />
+    </svg>
+  );
+}
+
+function MenuGlyph({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function SidebarGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
+function PanelGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M3 15h18" />
+    </svg>
+  );
+}
+
+function SunGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+    </svg>
+  );
+}
+
+function tabIcon(kind: WorkbenchTabKind): IconName {
+  if (kind === "settings") return "settings";
+  if (kind === "doc") return "doc";
+  return "star";
+}
+
+function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  if (m >= 60) {
+    const h = Math.floor(m / 60);
+    return `${h}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function WorkbenchTitleBar({
+  theme,
+  onOpenPalette,
+  onOpenWelcome,
+  onNewDoc,
+  onOpenSettings,
+  onOpenOnboarding,
+  onToggleSidebar,
+  onTogglePanel,
+  onToggleTheme,
+}: {
+  theme: string;
+  onOpenPalette: (mode: PaletteMode) => void;
+  onOpenWelcome: () => void;
+  onNewDoc: () => void;
+  onOpenSettings: () => void;
+  onOpenOnboarding: () => void;
+  onToggleSidebar: () => void;
+  onTogglePanel: () => void;
+  onToggleTheme: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const isWindowsOS =
+    typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menuOpen]);
+
+  const windowApi = () => {
+    try {
+      return getCurrentWindow();
+    } catch {
+      return null;
+    }
+  };
+  const minimizeWindow = () => {
+    windowApi()?.minimize().catch(() => {});
+  };
+  const toggleMaximizeWindow = () => {
+    windowApi()?.toggleMaximize().catch(() => {});
+  };
+  const closeWindow = () => {
+    windowApi()?.close().catch(() => {});
+  };
+
+  const menuAction = (fn: () => void) => () => {
+    setMenuOpen(false);
+    fn();
+  };
+
+  return (
+    <header className={`wb-titlebar ${isWindowsOS ? "win" : "mac"}`}>
+      <div className="wb-title-left">
+        <span className="wb-brand" data-tauri-drag-region>
+          <Logo size={16} />
+          <span>StepLens</span>
+        </span>
+        <div className="wb-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="wb-icon-btn"
+            title="工作台菜单"
+            aria-label="工作台菜单"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <MenuGlyph />
+          </button>
+          {menuOpen && (
+            <div className="wb-menu" role="menu">
+              <button role="menuitem" onClick={menuAction(onNewDoc)}>
+                新建文档 <span>Ctrl+N</span>
+              </button>
+              <button role="menuitem" onClick={menuAction(onOpenWelcome)}>
+                欢迎页
+              </button>
+              <button role="menuitem" onClick={menuAction(onOpenSettings)}>
+                设置
+              </button>
+              <button role="menuitem" onClick={menuAction(() => onOpenPalette("commands"))}>
+                命令面板 <span>Ctrl+Shift+P</span>
+              </button>
+              <div className="wb-menu-sep" />
+              <button role="menuitem" onClick={menuAction(onOpenOnboarding)}>
+                首次使用引导
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <span
+        className="wb-title-drag"
+        data-tauri-drag-region
+        onDoubleClick={toggleMaximizeWindow}
+      />
+
+      <button
+        type="button"
+        className="wb-command-center"
+        title="搜索文档或运行命令 (Ctrl+Shift+P)"
+        onClick={() => onOpenPalette("commands")}
+      >
+        <SearchGlyph size={13} />
+        <span className="wb-command-center-text">搜索文档或运行命令…</span>
+        <kbd>Ctrl+Shift+P</kbd>
+      </button>
+
+      <span
+        className="wb-title-drag"
+        data-tauri-drag-region
+        onDoubleClick={toggleMaximizeWindow}
+      />
+
+      <div className="wb-title-actions">
+        <button
+          type="button"
+          className="wb-icon-btn"
+          title="切换主侧栏 (Ctrl+B)"
+          aria-label="切换主侧栏"
+          onClick={onToggleSidebar}
+        >
+          <SidebarGlyph />
+        </button>
+        <button
+          type="button"
+          className="wb-icon-btn"
+          title="切换底部面板 (Ctrl+J)"
+          aria-label="切换底部面板"
+          onClick={onTogglePanel}
+        >
+          <PanelGlyph />
+        </button>
+        <button
+          type="button"
+          className="wb-icon-btn"
+          title="切换浅色 / 深色主题"
+          aria-label="切换浅色 / 深色主题"
+          onClick={onToggleTheme}
+        >
+          {theme === "dark" ? <SunGlyph /> : <MoonGlyph />}
+        </button>
+      </div>
+
+      {isWindowsOS && (
+        <div className="wb-window-controls">
+          <button
+            type="button"
+            className="wb-win-btn"
+            title="最小化"
+            aria-label="最小化窗口"
+            onClick={minimizeWindow}
+          >
+            <Icon name="minus" size={15} />
+          </button>
+          <button
+            type="button"
+            className="wb-win-btn"
+            title="最大化 / 还原"
+            aria-label="最大化或还原窗口"
+            onClick={toggleMaximizeWindow}
+          >
+            <Icon name="square" size={13} />
+          </button>
+          <button
+            type="button"
+            className="wb-win-btn close"
+            title="关闭"
+            aria-label="关闭窗口"
+            onClick={closeWindow}
+          >
+            <Icon name="close" size={15} />
+          </button>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function WorkbenchSidebar({
+  view,
+  projects,
+  activeDocId,
+  plugins,
+  perms,
+  recordingId,
+  appSettings,
+  settingsCategory,
+  onOpenProject,
+  onDeleteProject,
+  onNewDoc,
+  onStartRecording,
+  onStopRecording,
+  onOpenPlugin,
+  onOpenPluginPicker,
+  onSelectSettingsCategory,
+  onOpenWelcome,
+}: {
+  view: PrimaryView;
+  projects: ProjectSummary[];
+  activeDocId: string | null;
+  plugins: PluginDef[];
+  perms: PermissionReport | null;
+  recordingId: string | null;
+  appSettings: Settings | null;
+  settingsCategory: SettingsCategory;
+  onOpenProject: (id: string) => void;
+  onDeleteProject: (id: string) => void;
+  onNewDoc: (title?: string) => void | Promise<void>;
+  onStartRecording: (id: string) => void | Promise<void>;
+  onStopRecording: () => void | Promise<void>;
+  onOpenPlugin: (plugin: PluginDef) => void;
+  onOpenPluginPicker: () => void;
+  onSelectSettingsCategory: (category: SettingsCategory) => void;
+  onOpenWelcome: () => void;
+}) {
+  const activeDoc = projects.find((p) => p.id === activeDocId) ?? null;
+  const permsOk = !!(perms && perms.available && perms.ax && perms.screen);
+  const recordingDoc = projects.find((p) => p.id === recordingId) ?? null;
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  if (view === "workspace") {
+    return (
+      <aside className="wb-sidebar" aria-label="工作区">
+        <div className="wb-sidebar-head">
+          <span className="wb-sidebar-title">工作区</span>
+          <button
+            type="button"
+            className="wb-sidebar-action"
+            title="新建文档"
+            aria-label="新建文档"
+            onClick={() => void onNewDoc()}
+          >
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
+        <div className="wb-sidebar-scroll">
+          <div className="wb-sidebar-section-head">
+            <span>文档</span>
+            <span className="wb-sidebar-count">{projects.length}</span>
+          </div>
+          <div className="wb-tree" role="tree" aria-label="文档">
+            {projects.length === 0 ? (
+              <div className="wb-sidebar-empty">
+                <Icon name="doc" size={20} />
+                <span>还没有文档</span>
+                <button className="wb-link-btn" onClick={() => void onNewDoc()}>
+                  新建第一份文档
+                </button>
+              </div>
+            ) : (
+              projects.map((p) => {
+                const selected = activeDocId === p.id;
+                const confirming = confirmDeleteId === p.id;
+                return (
+                  <div key={p.id} className="wb-tree-row">
+                    <button
+                      type="button"
+                      role="treeitem"
+                      aria-selected={selected}
+                      className={`wb-tree-item ${selected ? "selected" : ""}`}
+                      onClick={() => onOpenProject(p.id)}
+                      title={`${p.title} · ${p.stepCount} 步`}
+                    >
+                      <Icon name="doc" size={14} />
+                      <span className="wb-tree-main">
+                        <span className="wb-tree-title">{p.title}</span>
+                        <span className="wb-tree-meta">
+                          {p.stepCount} 步
+                          {p.appName ? ` · ${p.appName}` : ""} · {relTime(p.updatedAt)}
+                        </span>
+                      </span>
+                    </button>
+                    {confirming ? (
+                      <span className="wb-tree-confirm">
+                        <button
+                          type="button"
+                          className="wb-tree-del confirm"
+                          title="确认删除"
+                          aria-label={`确认删除文档：${p.title}`}
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            onDeleteProject(p.id);
+                          }}
+                        >
+                          <Icon name="check" size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="wb-tree-del"
+                          title="取消删除"
+                          aria-label="取消删除"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          <Icon name="close" size={12} />
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="wb-tree-del"
+                        title="删除文档"
+                        aria-label={`删除文档：${p.title}`}
+                        onClick={() => setConfirmDeleteId(p.id)}
+                      >
+                        <Icon name="trash" size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <div className="wb-sidebar-section-head wb-sidebar-section-gap">
+            <span>快捷入口</span>
+          </div>
+          <div className="wb-sidebar-links">
+            <button className="wb-link-row" onClick={onOpenWelcome}>
+              <Icon name="star" size={14} /> 欢迎页
+            </button>
+            <button className="wb-link-row" onClick={onOpenPluginPicker}>
+              <Icon name="app" size={14} /> 插件中心
+            </button>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  if (view === "record") {
+    return (
+      <aside className="wb-sidebar" aria-label="录制">
+        <div className="wb-sidebar-head">
+          <span className="wb-sidebar-title">录制</span>
+        </div>
+        <div className="wb-sidebar-scroll">
+          <div className={`wb-side-card ${recordingId ? "recording" : ""}`}>
+            <div className="wb-side-card-title">
+              {recordingId ? (
+                <>
+                  <span className="wb-rec-dot" /> 正在录制
+                </>
+              ) : (
+                <>
+                  <Icon name="play" size={13} /> 录制状态
+                </>
+              )}
+            </div>
+            {recordingId ? (
+              <>
+                <p className="wb-side-card-text">
+                  {recordingDoc ? `正在录制「${recordingDoc.title}」` : "录制进行中"}
+                </p>
+                <button className="wb-btn danger block" onClick={() => void onStopRecording()}>
+                  <Icon name="stop" size={13} /> 停止录制
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="wb-side-card-text">
+                  {activeDoc
+                    ? `当前文档：${activeDoc.title}`
+                    : "请先打开一个文档，再开始录制。"}
+                </p>
+                <button
+                  className="wb-btn primary block"
+                  disabled={!activeDocId}
+                  onClick={() => activeDocId && void onStartRecording(activeDocId)}
+                >
+                  <Icon name="play" size={13} /> 开始录制
+                </button>
+              </>
+            )}
+          </div>
+          <div className="wb-sidebar-section-head wb-sidebar-section-gap">
+            <span>系统状态</span>
+          </div>
+          <div className={`wb-status-card ${permsOk ? "ok" : perms?.available ? "warn" : "muted"}`}>
+            <Icon name="shield" size={14} />
+            <div>
+              <b>{permsOk ? "录制权限正常" : perms?.available ? "需要系统授权" : "权限状态未知"}</b>
+              <small>
+                {perms?.platform === "windows"
+                  ? "Windows 可直接录制，无需额外系统授权。"
+                  : perms?.available
+                    ? "请在设置 → 关于中重新检查授权。"
+                    : "当前构建未提供完整录制组件。"}
+              </small>
+            </div>
+          </div>
+          {appSettings && (
+            <>
+              <div className="wb-sidebar-section-head wb-sidebar-section-gap">
+                <span>快捷键</span>
+              </div>
+              <div className="wb-kbd-list">
+                <div>
+                  <span>开始录制</span>
+                  <kbd>{appSettings.hotkeys.start}</kbd>
+                </div>
+                <div>
+                  <span>结束录制</span>
+                  <kbd>{appSettings.hotkeys.stop}</kbd>
+                </div>
+                <div>
+                  <span>新建文档</span>
+                  <kbd>{appSettings.hotkeys.newDoc}</kbd>
+                </div>
+                <div>
+                  <span>屏幕标注</span>
+                  <kbd>{appSettings.hotkeys.annotate}</kbd>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+    );
+  }
+
+  if (view === "plugins") {
+    return (
+      <aside className="wb-sidebar" aria-label="插件">
+        <div className="wb-sidebar-head">
+          <span className="wb-sidebar-title">插件</span>
+          <button
+            type="button"
+            className="wb-sidebar-action"
+            title="打开插件中心"
+            aria-label="打开插件中心"
+            onClick={onOpenPluginPicker}
+          >
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
+        <div className="wb-sidebar-scroll">
+          <div className="wb-sidebar-section-head">
+            <span>已启用</span>
+            <span className="wb-sidebar-count">{plugins.length}</span>
+          </div>
+          <div className="wb-plugin-list">
+            {plugins.length === 0 ? (
+              <div className="wb-sidebar-empty">
+                <Icon name="app" size={20} />
+                <span>还没有启用插件</span>
+                <button className="wb-link-btn" onClick={onOpenPluginPicker}>
+                  打开插件中心
+                </button>
+              </div>
+            ) : (
+              plugins.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="wb-plugin-item"
+                  onClick={() => onOpenPlugin(p)}
+                  title={p.desc}
+                >
+                  <span className="wb-plugin-icon">
+                    <Icon name={p.icon} size={15} />
+                  </span>
+                  <span className="wb-plugin-main">
+                    <b>{p.name}</b>
+                    <small>{p.desc}</small>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+          <div className="wb-sidebar-section-head wb-sidebar-section-gap">
+            <span>插件中心</span>
+          </div>
+          <button className="wb-link-row" onClick={onOpenPluginPicker}>
+            <Icon name="app" size={14} /> 浏览并安装内置插件
+          </button>
+        </div>
+      </aside>
+    );
+  }
+
+  const activeMeta = categoryMeta(settingsCategory);
+  return (
+    <aside className="wb-sidebar" aria-label="设置分类">
+      <div className="wb-sidebar-head">
+        <span className="wb-sidebar-title">设置</span>
+      </div>
+      <div className="wb-sidebar-scroll">
+        <div className="wb-settings-cats" role="tablist" aria-label="设置分类">
+          {SETTINGS_CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={settingsCategory === c.id}
+              className={`wb-settings-cat ${settingsCategory === c.id ? "active" : ""}`}
+              onClick={() => onSelectSettingsCategory(c.id)}
+              title={c.desc}
+            >
+              <Icon name={c.icon} size={15} />
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="wb-settings-hint">
+          <b>{activeMeta.label}</b>
+          <span>{activeMeta.desc}</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function WorkbenchStatusBar({
+  activeTab,
+  recordingId,
+  perms,
+  pluginsCount,
+  appVersion,
+  activeDocId,
+  onOpenRecord,
+  onOpenPlugins,
+  onOpenSettings,
+}: {
+  activeTab: WorkbenchTab | undefined;
+  recordingId: string | null;
+  perms: PermissionReport | null;
+  pluginsCount: number;
+  appVersion: string;
+  activeDocId: string | null;
+  onOpenRecord: () => void;
+  onOpenPlugins: () => void;
+  onOpenSettings: (category?: SettingsCategory) => void;
+}) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+  useEffect(() => {
+    if (!recordingId) {
+      setElapsedMs(0);
+      return;
+    }
+    const started = Date.now();
+    setElapsedMs(0);
+    const timer = window.setInterval(() => setElapsedMs(Date.now() - started), 1000);
+    return () => window.clearInterval(timer);
+  }, [recordingId]);
+
+  const permsOk = !!(perms && perms.available && perms.ax && perms.screen);
+  return (
+    <footer className={`wb-statusbar ${recordingId ? "recording" : ""}`}>
+      <div className="wb-status-left">
+        <button
+          type="button"
+          className="wb-status-btn"
+          title="打开录制视图"
+          onClick={onOpenRecord}
+        >
+          {recordingId ? (
+            <>
+              <span className="wb-rec-dot light" /> 正在录制 {formatElapsed(elapsedMs)}
+            </>
+          ) : (
+            <>
+              <Icon name="play" size={11} /> 未录制
+            </>
+          )}
+        </button>
+        <span className="wb-status-text">{activeTab?.title ?? "欢迎"}</span>
+      </div>
+      <div className="wb-status-right">
+        <button
+          type="button"
+          className="wb-status-btn"
+          title="权限与系统状态"
+          onClick={() => onOpenSettings("about")}
+        >
+          <Icon name="shield" size={11} />{" "}
+          {permsOk ? "权限正常" : perms?.available ? "待授权" : "检查权限"}
+        </button>
+        <button
+          type="button"
+          className="wb-status-btn"
+          title="查看插件"
+          onClick={onOpenPlugins}
+        >
+          <Icon name="app" size={11} /> {pluginsCount} 个插件
+        </button>
+        <span className="wb-status-text">{activeDocId ? "文档已打开" : "本地优先"}</span>
+        <span className="wb-status-text">v{appVersion || "…"}</span>
+      </div>
+    </footer>
+  );
+}
+
+function CommandPalette({
+  mode,
+  initialQuery,
+  onClose,
+  items,
+}: {
+  mode: PaletteMode;
+  initialQuery: string;
+  onClose: () => void;
+  items: PaletteItem[];
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const [index, setIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const base = !q
+      ? items
+      : items.filter((it) => {
+          const hay = `${it.label} ${it.group} ${it.keywords ?? ""}`.toLowerCase();
+          return tokens.every((t) => hay.includes(t));
+        });
+    return base.slice(0, 60);
+  }, [items, query]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [query]);
+
+  const safeIndex = Math.min(index, Math.max(0, filtered.length - 1));
+
+  const runItem = (item: PaletteItem | undefined) => {
+    if (!item || item.disabled) return;
+    onClose();
+    void Promise.resolve(item.run());
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setIndex((i) => Math.min(i + 1, Math.max(0, filtered.length - 1)));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setIndex((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runItem(filtered[safeIndex]);
+    }
+  };
+
+  return (
+    <div className="wb-palette-backdrop" role="presentation" onMouseDown={onClose}>
+      <div
+        className="wb-palette"
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === "commands" ? "命令面板" : "快速打开"}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="wb-palette-input-wrap">
+          {mode === "commands" ? (
+            <span className="wb-palette-prefix" aria-hidden="true">
+              &gt;
+            </span>
+          ) : (
+            <SearchGlyph size={14} />
+          )}
+          <input
+            ref={inputRef}
+            className="wb-palette-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={
+              mode === "commands"
+                ? "输入命令名称…"
+                : "按名称搜索文档、设置分类或插件…"
+            }
+            spellCheck={false}
+            aria-label={mode === "commands" ? "命令搜索" : "快速打开搜索"}
+          />
+          <kbd className="wb-palette-esc">Esc</kbd>
+        </div>
+        <div className="wb-palette-results" role="listbox">
+          {filtered.length === 0 ? (
+            <div className="wb-palette-empty">没有匹配的命令或项目</div>
+          ) : (
+            filtered.map((item, i) => (
+              <Fragment key={item.id}>
+                {(i === 0 || filtered[i - 1].group !== item.group) && (
+                  <div className="wb-palette-group">{item.group}</div>
+                )}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={i === safeIndex}
+                  className={`wb-palette-item ${i === safeIndex ? "selected" : ""} ${
+                    item.disabled ? "disabled" : ""
+                  }`}
+                  onMouseEnter={() => setIndex(i)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => runItem(item)}
+                  disabled={item.disabled}
+                >
+                  <Icon name={item.icon} size={14} />
+                  <span className="wb-palette-label">{item.label}</span>
+                  {item.shortcut && <kbd>{item.shortcut}</kbd>}
+                </button>
+              </Fragment>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Workbench({
+  tabs,
+  activeTab,
+  activeDocId,
+  projects,
+  perms,
+  recordingId,
+  plugins,
+  appSettings,
+  appVersion,
+  theme,
+  primaryView,
+  sidebarOpen,
+  panelOpen,
+  panelTab,
+  outputLog,
+  settingsCategory,
+  children,
+  overlays,
+  onSelectTab,
+  onCloseTab,
+  onOpenWelcome,
+  onOpenProject,
+  onDeleteProject,
+  onNewDoc,
+  onOpenSettings,
+  onSelectSettingsCategory,
+  onOpenOnboarding,
+  onOpenPlugin,
+  onOpenPluginPicker,
+  onToggleTheme,
+  onSetPrimaryView,
+  onToggleSidebar,
+  onTogglePanel,
+  onSetPanelTab,
+  onStartRecording,
+  onStopRecording,
+}: Props) {
+  const [palette, setPalette] = useState<{
+    open: boolean;
+    mode: PaletteMode;
+    initialQuery: string;
+  }>({ open: false, mode: "commands", initialQuery: "" });
+
+  const openPalette = (mode: PaletteMode, initialQuery = "") => {
+    setPalette({ open: true, mode, initialQuery });
+  };
+  const closePalette = () => setPalette((p) => ({ ...p, open: false }));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && e.shiftKey && key === "p") {
+        e.preventDefault();
+        openPalette("commands");
+        return;
+      }
+      if (e.key === "F1") {
+        e.preventDefault();
+        openPalette("commands");
+        return;
+      }
+      if (mod && !e.shiftKey && key === "p") {
+        e.preventDefault();
+        openPalette("quick");
+        return;
+      }
+      if (palette.open) return;
+      const el = e.target as HTMLElement | null;
+      const editable =
+        !!el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable);
+      if (editable) return;
+      if (mod && key === "b") {
+        e.preventDefault();
+        onToggleSidebar();
+      } else if (mod && key === "j") {
+        e.preventDefault();
+        onTogglePanel();
+      } else if (mod && key === "w" && activeTab) {
+        e.preventDefault();
+        onCloseTab(activeTab.id);
+      } else if (mod && key === "n") {
+        e.preventDefault();
+        void onNewDoc();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [palette.open, activeTab, onCloseTab, onNewDoc, onTogglePanel, onToggleSidebar]);
+
+  const commandItems = useMemo<PaletteItem[]>(() => {
+    const items: PaletteItem[] = [
+      {
+        id: "new-doc",
+        label: "新建文档",
+        group: "文件",
+        icon: "plus",
+        shortcut: "Ctrl+N",
+        run: () => onNewDoc(),
+      },
+      {
+        id: "welcome",
+        label: "打开欢迎页",
+        group: "导航",
+        icon: "star",
+        run: onOpenWelcome,
+      },
+      {
+        id: "settings",
+        label: "打开设置",
+        group: "导航",
+        icon: "settings",
+        run: () => onOpenSettings(),
+      },
+      {
+        id: "plugin-picker",
+        label: "打开插件中心",
+        group: "插件",
+        icon: "app",
+        run: onOpenPluginPicker,
+      },
+    ];
+    if (recordingId) {
+      items.push({
+        id: "stop-recording",
+        label: "停止录制",
+        group: "录制",
+        icon: "stop",
+        run: () => onStopRecording(),
+      });
+    } else {
+      items.push({
+        id: "start-recording",
+        label: activeDocId ? "开始录制" : "开始录制（需先打开文档）",
+        group: "录制",
+        icon: "play",
+        disabled: !activeDocId,
+        run: () => (activeDocId ? onStartRecording(activeDocId) : undefined),
+      });
+    }
+    items.push(
+      {
+        id: "toggle-theme",
+        label: "切换浅色 / 深色主题",
+        group: "外观",
+        icon: theme === "dark" ? "star" : "settings",
+        run: onToggleTheme,
+      },
+      {
+        id: "toggle-sidebar",
+        label: sidebarOpen ? "隐藏主侧栏" : "显示主侧栏",
+        group: "视图",
+        icon: "folder",
+        shortcut: "Ctrl+B",
+        run: onToggleSidebar,
+      },
+      {
+        id: "toggle-panel",
+        label: panelOpen ? "隐藏底部面板" : "显示底部面板",
+        group: "视图",
+        icon: "monitor",
+        shortcut: "Ctrl+J",
+        run: onTogglePanel,
+      },
+    );
+    if (activeTab) {
+      items.push({
+        id: "close-tab",
+        label: `关闭标签：${activeTab.title}`,
+        group: "视图",
+        icon: "close",
+        shortcut: "Ctrl+W",
+        run: () => onCloseTab(activeTab.id),
+      });
+    }
+    items.push({
+      id: "onboarding",
+      label: "打开首次使用引导",
+      group: "帮助",
+      icon: "guide",
+      run: onOpenOnboarding,
+    });
+    return items;
+  }, [
+    activeDocId,
+    activeTab,
+    onCloseTab,
+    onNewDoc,
+    onOpenOnboarding,
+    onOpenPluginPicker,
+    onOpenSettings,
+    onOpenWelcome,
+    onStartRecording,
+    onStopRecording,
+    onTogglePanel,
+    onToggleSidebar,
+    onToggleTheme,
+    panelOpen,
+    recordingId,
+    sidebarOpen,
+    theme,
+  ]);
+
+  const quickItems = useMemo<PaletteItem[]>(() => {
+    const items: PaletteItem[] = [];
+    projects.forEach((p) => {
+      items.push({
+        id: `doc:${p.id}`,
+        label: `打开文档：${p.title}`,
+        group: "文档",
+        icon: "doc",
+        keywords: `${p.appName ?? ""} ${p.stepCount} 步`,
+        run: () => onOpenProject(p.id),
+      });
+    });
+    SETTINGS_CATEGORIES.forEach((c) => {
+      items.push({
+        id: `setting:${c.id}`,
+        label: `打开设置：${c.label}`,
+        group: "设置",
+        icon: c.icon,
+        keywords: c.desc,
+        run: () => onOpenSettings(c.id),
+      });
+    });
+    plugins.forEach((p) => {
+      items.push({
+        id: `plugin:${p.id}`,
+        label: `运行插件：${p.name}`,
+        group: "插件",
+        icon: p.icon,
+        keywords: p.desc,
+        run: () => onOpenPlugin(p),
+      });
+    });
+    items.push({
+      id: "welcome",
+      label: "打开欢迎页",
+      group: "导航",
+      icon: "star",
+      run: onOpenWelcome,
+    });
+    return items;
+  }, [onOpenPlugin, onOpenProject, onOpenSettings, onOpenWelcome, plugins, projects]);
+
+  const showSidebar = sidebarOpen && activeTab?.kind !== "doc";
+  const activeActivity: PrimaryView = primaryView;
+
+  const issueItems = useMemo(() => {
+    const list: { level: "warn" | "error" | "info"; text: string }[] = [];
+    if (perms && !perms.available) {
+      list.push({ level: "warn", text: "当前构建缺少捕获组件，录制功能不可用。" });
+    } else if (perms && perms.available && !(perms.ax && perms.screen)) {
+      list.push({ level: "warn", text: "系统授权尚未完成，请到设置 → 关于中重新检查。" });
+    }
+    if (!appSettings) list.push({ level: "info", text: "正在读取应用设置…" });
+    return list;
+  }, [appSettings, perms]);
+
+  const panelTabs: { id: PanelTab; label: string; badge?: number }[] = [
+    { id: "problems", label: "问题", badge: issueItems.length || undefined },
+    { id: "output", label: "输出" },
+    { id: "plan", label: "AI 计划" },
+  ];
+
+  const crumbs = activeTab?.kind === "settings"
+    ? ["StepLens", "设置", categoryMeta(settingsCategory).label]
+    : activeTab?.kind === "doc"
+      ? ["StepLens", "文档", activeTab.title]
+      : ["StepLens", "欢迎"];
+
+  return (
+    <div className="workbench">
+      <WorkbenchTitleBar
+        theme={theme}
+        onOpenPalette={openPalette}
+        onOpenWelcome={onOpenWelcome}
+        onNewDoc={() => void onNewDoc()}
+        onOpenSettings={() => onOpenSettings()}
+        onOpenOnboarding={onOpenOnboarding}
+        onToggleSidebar={onToggleSidebar}
+        onTogglePanel={onTogglePanel}
+        onToggleTheme={onToggleTheme}
+      />
+
+      <div className="wb-body">
+        <nav className="wb-activity" aria-label="活动栏">
+          <div className="wb-activity-top">
+            <button
+              type="button"
+              className={`wb-activity-item ${activeActivity === "workspace" ? "active" : ""}`}
+              title="工作区 / 文档"
+              aria-label="工作区 / 文档"
+              aria-pressed={activeActivity === "workspace"}
+              onClick={() => onSetPrimaryView("workspace")}
+            >
+              <Icon name="folder" size={20} />
+            </button>
+            <button
+              type="button"
+              className={`wb-activity-item ${activeActivity === "record" ? "active" : ""} ${
+                recordingId ? "recording" : ""
+              }`}
+              title={recordingId ? "正在录制" : "录制"}
+              aria-label={recordingId ? "正在录制" : "录制"}
+              aria-pressed={activeActivity === "record"}
+              onClick={() => onSetPrimaryView("record")}
+            >
+              <Icon name={recordingId ? "stop" : "play"} size={20} />
+              {recordingId && <span className="wb-activity-rec-dot" />}
+            </button>
+            <button
+              type="button"
+              className={`wb-activity-item ${activeActivity === "plugins" ? "active" : ""}`}
+              title="插件"
+              aria-label="插件"
+              aria-pressed={activeActivity === "plugins"}
+              onClick={() => onSetPrimaryView("plugins")}
+            >
+              <Icon name="app" size={20} />
+            </button>
+          </div>
+          <div className="wb-activity-bottom">
+            <button
+              type="button"
+              className="wb-activity-item"
+              title="首次使用引导"
+              aria-label="首次使用引导"
+              onClick={onOpenOnboarding}
+            >
+              <Icon name="guide" size={20} />
+            </button>
+            <button
+              type="button"
+              className={`wb-activity-item ${activeActivity === "settings" ? "active" : ""}`}
+              title="设置"
+              aria-label="设置"
+              aria-pressed={activeActivity === "settings"}
+              onClick={() => onOpenSettings()}
+            >
+              <Icon name="settings" size={20} />
+            </button>
+          </div>
+        </nav>
+
+        {showSidebar && (
+          <WorkbenchSidebar
+            view={activeActivity}
+            projects={projects}
+            activeDocId={activeDocId}
+            plugins={plugins}
+            perms={perms}
+            recordingId={recordingId}
+            appSettings={appSettings}
+            settingsCategory={settingsCategory}
+            onOpenProject={onOpenProject}
+            onDeleteProject={onDeleteProject}
+            onNewDoc={onNewDoc}
+            onStartRecording={onStartRecording}
+            onStopRecording={onStopRecording}
+            onOpenPlugin={onOpenPlugin}
+            onOpenPluginPicker={onOpenPluginPicker}
+            onSelectSettingsCategory={onSelectSettingsCategory}
+            onOpenWelcome={onOpenWelcome}
+          />
+        )}
+
+        <div className="wb-main">
+          <div className="wb-tabs" role="tablist" aria-label="编辑器标签">
+            {tabs.map((tab) => {
+              const active = tab.id === activeTab?.id;
+              return (
+                <div
+                  key={tab.id}
+                  role="tab"
+                  tabIndex={active ? 0 : -1}
+                  aria-selected={active}
+                  className={`wb-tab ${active ? "active" : ""} wb-tab--${tab.kind}`}
+                  title={tab.title}
+                  onClick={() => onSelectTab(tab.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectTab(tab.id);
+                    }
+                  }}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) onCloseTab(tab.id);
+                  }}
+                >
+                  <Icon name={tabIcon(tab.kind)} size={13} />
+                  <span className="wb-tab-title">{tab.title}</span>
+                  <button
+                    type="button"
+                    className="wb-tab-close"
+                    title="关闭标签"
+                    aria-label={`关闭标签：${tab.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCloseTab(tab.id);
+                    }}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </div>
+              );
+            })}
+            <div className="wb-tabs-space" />
+            <button
+              type="button"
+              className="wb-tabs-action"
+              title="打开欢迎页"
+              aria-label="打开欢迎页"
+              onClick={onOpenWelcome}
+            >
+              <Icon name="star" size={14} />
+            </button>
+          </div>
+
+          <div className="wb-breadcrumbs" aria-label="面包屑">
+            {crumbs.map((c, i) => (
+              <Fragment key={`${c}-${i}`}>
+                {i > 0 && <span className="wb-breadcrumb-sep">›</span>}
+                <span className={i === crumbs.length - 1 ? "wb-breadcrumb-current" : ""}>{c}</span>
+              </Fragment>
+            ))}
+          </div>
+
+          <section className="wb-editor-body" aria-label="编辑区">
+            {children}
+          </section>
+
+          {panelOpen && (
+            <section className="wb-panel" aria-label="底部面板">
+              <div className="wb-panel-head">
+                <div className="wb-panel-tabs" role="tablist" aria-label="面板标签">
+                  {panelTabs.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={panelTab === t.id}
+                      className={`wb-panel-tab ${panelTab === t.id ? "active" : ""}`}
+                      onClick={() => onSetPanelTab(t.id)}
+                    >
+                      {t.label}
+                      {!!t.badge && <span className="wb-panel-badge">{t.badge}</span>}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="wb-icon-btn"
+                  title="收起面板 (Ctrl+J)"
+                  aria-label="收起面板"
+                  onClick={onTogglePanel}
+                >
+                  <Icon name="close" size={13} />
+                </button>
+              </div>
+              <div className="wb-panel-body">
+                {panelTab === "problems" && (
+                  <div className="wb-panel-list">
+                    {issueItems.length === 0 ? (
+                      <div className="wb-panel-empty ok">
+                        <Icon name="check" size={14} /> 未发现问题
+                      </div>
+                    ) : (
+                      issueItems.map((it, i) => (
+                        <div key={i} className={`wb-problem ${it.level}`}>
+                          <Icon name={it.level === "info" ? "info" : "warning"} size={14} />
+                          <span>{it.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+                {panelTab === "output" && (
+                  <div className="wb-output" role="log" aria-label="输出">
+                    {outputLog.length === 0 ? (
+                      <div className="wb-panel-empty">暂无输出。新建文档、录制、切换主题等操作会记录在此。</div>
+                    ) : (
+                      outputLog.map((line) => (
+                        <div key={line.id} className={`wb-output-line ${line.level ?? "info"}`}>
+                          <span className="wb-output-time">{line.time}</span>
+                          <span>{line.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+                {panelTab === "plan" && (
+                  <div className="wb-panel-empty">
+                    AI 自动生成计划将在此展示。请在欢迎页切换到「AI 自动生成」并提交需求。
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      <WorkbenchStatusBar
+        activeTab={activeTab}
+        recordingId={recordingId}
+        perms={perms}
+        pluginsCount={plugins.length}
+        appVersion={appVersion}
+        activeDocId={activeDocId}
+        onOpenRecord={() => {
+          onSetPrimaryView("record");
+          if (!sidebarOpen) onToggleSidebar();
+        }}
+        onOpenPlugins={() => {
+          onSetPrimaryView("plugins");
+          if (!sidebarOpen) onToggleSidebar();
+        }}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {palette.open && (
+        <CommandPalette
+          mode={palette.mode}
+          initialQuery={palette.initialQuery}
+          onClose={closePalette}
+          items={palette.mode === "commands" ? commandItems : quickItems}
+        />
+      )}
+
+      {overlays}
+    </div>
+  );
+}
