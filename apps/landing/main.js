@@ -496,6 +496,8 @@
     function buildShowcase() {
       const wrap = document.createElement("div");
       wrap.className = "steplens-showcase";
+      // 初始隐藏；滚动驱动（setupScrollDriver）按进入视口的进度逐步淡入
+      wrap.style.opacity = "0";
       wrap.innerHTML = `
         <div class="sc-bg" aria-hidden="true">
           ${SCREENS.map(
@@ -546,6 +548,7 @@
       const layers = Array.from(sticky.querySelectorAll(".sc-bg-layer"));
       const dots = Array.from(sticky.querySelectorAll(".sc-dot"));
       if (!layers.length) return;
+      const showcase = sticky.querySelector(".steplens-showcase");
 
       function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -564,6 +567,20 @@
         dots.forEach((d, i) => d.classList.toggle("on", i === active));
       }
 
+      /* 滚动驱动的「渐隐显现」：
+         - about 区顶部到达视口底部时（scrollTop = aboutTop - vh）开始淡入；
+         - about 区顶部滚到视口顶部时（scrollTop = aboutTop）完全显现；
+         - 用 smoothstep 让首尾平滑；向上滚动自然反向淡出。
+         作用于整个 .steplens-showcase（背景 + 标题文案一起）。 */
+      function applyEnterFade() {
+        if (!showcase) return;
+        const vh = refScroller.clientHeight || window.innerHeight || 1;
+        const aboutTop = about.offsetTop;
+        const t = clamp((refScroller.scrollTop - (aboutTop - vh)) / vh, 0, 1);
+        const eased = t * t * (3 - 2 * t);
+        showcase.style.opacity = String(eased);
+      }
+
       function measure() {
         const refTop = refScroller.scrollTop;
         const aboutTop = about.offsetTop;
@@ -572,6 +589,7 @@
         const range = Math.max(1, (scroller?.scrollHeight || 1) - (sticky?.clientHeight || 0));
         const p = clamp((refTop - aboutTop) / range, 0, 1);
         apply(p);
+        applyEnterFade();
       }
 
       let ticking = false;

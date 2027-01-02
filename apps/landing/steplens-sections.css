@@ -74,6 +74,8 @@ header .pill > a.home::before {
   inset: 0;
   z-index: 2;
   pointer-events: auto;
+  /* opacity 由 main.js 的滚动驱动逻辑逐帧设置（进入视口时渐进淡入） */
+  will-change: opacity;
 }
 
 /* 背景层：三张图叠加，靠 opacity 切换 */
