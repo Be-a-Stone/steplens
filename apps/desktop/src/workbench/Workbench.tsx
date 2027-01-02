@@ -22,6 +22,7 @@ import {
 } from "../components/settingsCategories";
 import GitView from "./GitView";
 import BrowserPanel from "./BrowserPanel";
+import InfoTip from "../components/InfoTip";
 
 export type WorkbenchTabKind = "welcome" | "settings" | "doc";
 
@@ -716,7 +717,7 @@ function WorkbenchSidebar({
         </div>
         <div className="wb-settings-hint">
           <b>{activeMeta.label}</b>
-          <span>{activeMeta.desc}</span>
+          <InfoTip content={activeMeta.desc} label={`${activeMeta.label}说明`} />
         </div>
       </div>
     </aside>

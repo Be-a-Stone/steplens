@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type BrowserStatus } from "../api";
 import Icon from "../components/Icon";
 import Logo from "../components/Logo";
+import InfoTip from "../components/InfoTip";
 
 type Props = {
   toast: (t: string) => void;
@@ -473,7 +474,29 @@ export default function BrowserPanel({ toast, onClose, width, onWidthChange, sho
               </span>
               <div>
                 <b>内置浏览器</b>
-                <small>嵌入在工作台右侧面板中，不离开 StepLens 即可查阅资料与网页</small>
+                <InfoTip
+                  label="内置浏览器使用说明"
+                  content={
+                    <>
+                      <p>嵌入在工作台右侧面板中，不离开 StepLens 即可查阅资料与网页。</p>
+                      <p>
+                        <b>打开 / 关闭面板</b>：标题栏右侧地球按钮、状态栏「内置浏览器」、命令面板（命令「打开 / 关闭内置浏览器」）
+                        {shortcut ? (
+                          <>
+                            ，或快捷键 <kbd>{shortcut}</kbd>
+                          </>
+                        ) : null}
+                        ；面板右上角 × 关闭，再次打开会恢复上次访问的页面。
+                      </p>
+                      <p>
+                        <b>提示</b>：
+                        {IS_PREVIEW
+                          ? "当前为浏览器预览模式，网页区域以模拟页面展示；桌面端会在该区域嵌入系统 WebView 加载真实网页。"
+                          : "网页在内嵌 WebView 中加载，地址栏可输入网址或搜索词，支持后退、前进、刷新与在系统浏览器中打开。"}
+                      </p>
+                    </>
+                  }
+                />
               </div>
             </div>
             <div className="wb-browser-start-search">
@@ -496,23 +519,6 @@ export default function BrowserPanel({ toast, onClose, width, onWidthChange, sho
                   <em>{hostOf(l.url)}</em>
                 </button>
               ))}
-            </div>
-            <div className="wb-browser-tips">
-              <p>
-                <b>打开 / 关闭面板</b>：标题栏右侧地球按钮、状态栏「内置浏览器」、命令面板（命令「打开 / 关闭内置浏览器」）
-                {shortcut ? (
-                  <>
-                    ，或快捷键 <kbd>{shortcut}</kbd>
-                  </>
-                ) : null}
-                ；面板右上角 × 关闭，再次打开会恢复上次访问的页面。
-              </p>
-              <p>
-                <b>提示</b>：
-                {IS_PREVIEW
-                  ? "当前为浏览器预览模式，网页区域以模拟页面展示；桌面端会在该区域嵌入系统 WebView 加载真实网页。"
-                  : "网页在内嵌 WebView 中加载，地址栏可输入网址或搜索词，支持后退、前进、刷新与在系统浏览器中打开。"}
-              </p>
             </div>
           </div>
         ) : IS_PREVIEW ? (

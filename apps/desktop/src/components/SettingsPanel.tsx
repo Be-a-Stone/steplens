@@ -11,6 +11,7 @@ import {
   findCrossHotkeyConflict,
 } from "../appHotkeys";
 import Icon from "./Icon";
+import InfoTip from "./InfoTip";
 import { categoryMeta, type SettingsCategory } from "./settingsCategories";
 import { AI_AUTOMATION_ENABLED } from "../edition";
 
@@ -738,7 +739,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               </label>
             ))}
           </div>
-          <p className="settings-hint">保存后立即生效；跟随系统时随系统明暗自动切换。</p>
+          <InfoTip content="保存后立即生效；跟随系统时随系统明暗自动切换。" label="主题说明" />
         </section>
       );
       break;
@@ -812,10 +813,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               </div>
             </div>
           </div>
-          <p className="settings-hint">
-            悬浮球在录制期间置顶显示且不会进入录制截图、不计入步骤；短按暂停/继续按钮切换录制暂停，长按结束按钮约
-            0.7 秒结束录制。修改保存后即时生效。
-          </p>
+          <InfoTip
+            label="悬浮球说明"
+            content="悬浮球在录制期间置顶显示且不会进入录制截图、不计入步骤；短按暂停/继续按钮切换录制暂停，长按结束按钮约 0.7 秒结束录制。修改保存后即时生效。"
+          />
         </section>
       );
       break;
@@ -863,9 +864,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               ))}
             </select>
           </div>
-          <p className="settings-hint">
-            导出时默认使用该位置与格式，仍可在导出对话框改选其它文件夹或格式。
-          </p>
+          <InfoTip
+            label="导出设置说明"
+            content="导出时默认使用该位置与格式，仍可在导出对话框改选其它文件夹或格式。"
+          />
         </section>
       );
       break;
@@ -920,19 +922,14 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               打开当前数据目录
             </button>
           </div>
-          <p className="settings-hint">
-            {isMacPlatform() ? (
-              <>
-                设置、项目、截图与插件配置都会存放在该目录下；WebView 数据由系统 WebKit 管理，不随数据目录迁移。
-                安装版默认位于 ~/Library/Application Support/StepLens，可在下方选择新的目录并迁移现有数据。
-              </>
-            ) : (
-              <>
-                设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于
-                %APPDATA%\StepLens，便携版默认位于 exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。
-              </>
-            )}
-          </p>
+          <InfoTip
+            label="数据目录说明"
+            content={
+              isMacPlatform()
+                ? "设置、项目、截图与插件配置都会存放在该目录下；WebView 数据由系统 WebKit 管理，不随数据目录迁移。安装版默认位于 ~/Library/Application Support/StepLens，可在下方选择新的目录并迁移现有数据。"
+                : "设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于 %APPDATA%\\StepLens，便携版默认位于 exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。"
+            }
+          />
 
           {(dataChange || (dataInfo?.configuredDataDir && dataInfo.configuredDataDir !== dataInfo.dataDir)) && (
             <div className="storage-restart-box" role="status">
@@ -1026,11 +1023,14 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               />
               同时把现有项目、设置、插件与工具数据迁移到新目录（推荐）
             </label>
-            <p className="settings-hint storage-note">
-              {isMacPlatform()
-                ? "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 数据由系统 WebKit 管理，不随数据目录迁移。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"
-                : "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 缓存不迁移，将在新目录下重新生成。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"}
-            </p>
+            <InfoTip
+              label="数据迁移说明"
+              content={
+                isMacPlatform()
+                  ? "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 数据由系统 WebKit 管理，不随数据目录迁移。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"
+                  : "迁移会复制数据到新目录并校验，确认成功后写入配置；旧目录数据会保留，可在确认新目录正常后手动删除。WebView 缓存不迁移，将在新目录下重新生成。目标目录已包含 StepLens 数据时不能覆盖迁移，可取消勾选后直接切换读取该目录已有数据。"
+              }
+            />
             {storageError && <p className="env-error">操作失败：{storageError}</p>}
             <div className="version-actions storage-actions">
               <button
@@ -1088,7 +1088,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               方形
             </label>
           </div>
-          <p className="settings-hint">录制时自动圈出被点控件的形状，编辑器与导出同步生效。</p>
+          <InfoTip
+            label="自动圈选形状说明"
+            content="录制时自动圈出被点控件的形状，编辑器与导出同步生效。"
+          />
         </section>
       );
       break;
@@ -1166,10 +1169,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
                 <EnvCard check={browserCheck} />
               </div>
             )}
-            <p className="settings-hint">
-              网页步骤将使用所选浏览器执行；系统默认浏览器需要安装对应的 StepLens
-              浏览器控制扩展才能被自动操控。
-            </p>
+            <InfoTip
+              label="浏览器方案说明"
+              content="网页步骤将使用所选浏览器执行；系统默认浏览器需要安装对应的 StepLens 浏览器控制扩展才能被自动操控。"
+            />
           </div>
           )}
           <div className="settings-subsec">
@@ -1189,9 +1192,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               value={selected?.body ?? ""}
               onChange={(e) => setPromptBody(e.target.value)}
             />
-            <p className="settings-hint">
-              所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。
-            </p>
+            <InfoTip
+              label="提示词模板说明"
+              content={<>所选模板作为系统提示词；要求模型返回 {"{title, description}"} JSON。</>}
+            />
           </div>
         </section>
       );
@@ -1213,10 +1217,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               {envBusy ? "检测中…" : "重新检测"}
             </button>
           </div>
-          <p className="settings-hint env-intro">
-            AI 自动生成的桌面步骤按优先级执行：computer-use（agent-desktop）→ Windows CLI（wincli）→
-            内置 Windows UI Automation 兜底。
-          </p>
+          <InfoTip
+            label="桌面步骤执行顺序说明"
+            content="AI 自动生成的桌面步骤按优先级执行：computer-use（agent-desktop）→ Windows CLI（wincli）→ 内置 Windows UI Automation 兜底。"
+          />
           {envError ? (
             <div className="settings-error env-error">
               <Icon name="warning" size={18} />
@@ -1247,11 +1251,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               />
             </div>
           )}
-          <p className="settings-hint">
-            computer-use 可通过环境变量 STEPLENS_COMPUTER_USE_BIN 指定路径；Windows CLI 可通过
-            STEPLENS_WINDOWS_CLI_BIN 指定路径。快速安装会将工具安装到应用数据目录并自动写入环境变量与用户
-            PATH。环境检测结果不会写入设置文件，切换页面或点击「重新检测」即可刷新。
-          </p>
+          <InfoTip
+            label="环境变量与安装说明"
+            content="computer-use 可通过环境变量 STEPLENS_COMPUTER_USE_BIN 指定路径；Windows CLI 可通过 STEPLENS_WINDOWS_CLI_BIN 指定路径。快速安装会将工具安装到应用数据目录并自动写入环境变量与用户 PATH。环境检测结果不会写入设置文件，切换页面或点击「重新检测」即可刷新。"
+          />
 
           <div className="settings-subsec mcp-subsec">
             <div className="settings-sec-head">
@@ -1266,9 +1269,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
                 刷新状态
               </button>
             </div>
-            <p className="settings-hint env-intro">
-              开启后，本机其他 agent 可通过 MCP（HTTP）连接 StepLens，调用屏幕截图与本机软件操控工具。
-            </p>
+            <InfoTip
+              label="MCP 服务说明"
+              content="开启后，本机其他 agent 可通过 MCP（HTTP）连接 StepLens，调用屏幕截图与本机软件操控工具。"
+            />
             {mcpError && <p className="env-error">MCP 服务错误：{mcpError}</p>}
             {!mcp ? (
               <div className="settings-loading">正在读取 MCP 服务状态…</div>
@@ -1315,10 +1319,15 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
                   </button>
                 </div>
                 <pre className="mcp-config">{mcp.configJson}</pre>
-                <p className="settings-hint">
-                  连接配置可直接用于支持 HTTP MCP 的客户端（例如 Claude Code：claude mcp add --transport
-                  http stepslens {mcp.url}）。服务仅监听 127.0.0.1，停止服务后端口立即释放。
-                </p>
+                <InfoTip
+                  label="MCP 连接配置说明"
+                  content={
+                    <>
+                      连接配置可直接用于支持 HTTP MCP 的客户端（例如 Claude Code：claude mcp add --transport
+                      http stepslens {mcp.url}）。服务仅监听 127.0.0.1，停止服务后端口立即释放。
+                    </>
+                  }
+                />
               </>
             )}
           </div>
@@ -1368,10 +1377,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             </div>
           </div>
           {updateResult?.edition === "portable" && (
-            <p className="settings-hint">
-              便携版仅提供只读版本检查：不会自动下载或安装。下载新版便携版后退出应用，替换当前 exe 即可；
-              项目、设置与插件配置保存在 exe 同级的 StepLensData 目录中。
-            </p>
+            <InfoTip
+              label="便携版更新说明"
+              content="便携版仅提供只读版本检查：不会自动下载或安装。下载新版便携版后退出应用，替换当前 exe 即可；项目、设置与插件配置保存在 exe 同级的 StepLensData 目录中。"
+            />
           )}
           {updateResult?.hasUpdate && updateResult.releaseNotes && (
             <ReleaseNotes body={updateResult.releaseNotes} />
@@ -1473,11 +1482,16 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             <p className="env-hint">提示：{updateResult.message}</p>
           )}
           {updateError && <p className="env-error">{updateError}</p>}
-          <p className="settings-hint">
-            安装版点击「检查更新」会访问 GitHub Releases 比较版本并展示更新说明；下载更新包后会校验 SHA256，再启动安装程序覆盖更新并重启应用。便携版仅提供只读版本检查、更新说明与便携版下载链接，不自动安装。
-            {isMacPlatform() &&
-              " macOS 安装版（.app）会下载通用 DMG，应用退出后自动挂载并将新版本替换到当前 .app 位置后重新打开；产物为本地自签名、未做 Apple 公证，首次启动若被系统拦截，需在「系统设置 → 隐私与安全性」中允许。"}
-          </p>
+          <InfoTip
+            label="版本更新说明"
+            content={
+              <>
+                安装版点击「检查更新」会访问 GitHub Releases 比较版本并展示更新说明；下载更新包后会校验 SHA256，再启动安装程序覆盖更新并重启应用。便携版仅提供只读版本检查、更新说明与便携版下载链接，不自动安装。
+                {isMacPlatform() &&
+                  " macOS 安装版（.app）会下载通用 DMG，应用退出后自动挂载并将新版本替换到当前 .app 位置后重新打开；产物为本地自签名、未做 Apple 公证，首次启动若被系统拦截，需在「系统设置 → 隐私与安全性」中允许。"}
+              </>
+            }
+          />
         </section>
       );
       break;
@@ -1489,9 +1503,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             <Icon name="app" size={15} />
             <h4>网络配置</h4>
           </div>
-          <p className="settings-hint" style={{ marginTop: 0 }}>
-            以下代理设置将用于版本检查、更新包下载、AI 文案与屏幕操控工具下载等网络请求，保存后即时生效。
-          </p>
+          <InfoTip
+            label="网络配置说明"
+            content="以下代理设置将用于版本检查、更新包下载、AI 文案与屏幕操控工具下载等网络请求，保存后即时生效。"
+          />
           <div className="seg-inline network-mode">
             {PROXY_MODE_OPTIONS.map(([value, label]) => (
               <label key={value} className={s.network.proxyMode === value ? "on" : ""}>
@@ -1559,18 +1574,23 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               />
             </div>
           )}
-          <p className="settings-hint">
-            {s.network.proxyMode === "none" &&
-              "不使用代理，所有网络请求直接连接目标服务器。"}
-            {s.network.proxyMode === "system" &&
-              (isMacPlatform()
-                ? "读取环境变量代理设置（HTTPS_PROXY / HTTP_PROXY / ALL_PROXY）；未设置时直连。"
-                : "读取并使用系统代理设置（Windows 系统代理 / 自动配置脚本）；解析失败时请求会返回明确错误。")}
-            {s.network.proxyMode === "manual" &&
-              "手动指定 HTTP 代理地址与端口（可填写用户名/密码进行 Basic 认证）；HTTP 代理同时支持通过 CONNECT 访问 HTTPS 目标。"}
-            {s.network.proxyMode === "pac" &&
-              "填写自动配置脚本（.pac）地址，系统会按目标 URL 解析出实际代理；脚本无法获取或解析失败时请求会返回明确错误。"}
-          </p>
+          <InfoTip
+            label="代理模式说明"
+            content={
+              <>
+                {s.network.proxyMode === "none" &&
+                  "不使用代理，所有网络请求直接连接目标服务器。"}
+                {s.network.proxyMode === "system" &&
+                  (isMacPlatform()
+                    ? "读取环境变量代理设置（HTTPS_PROXY / HTTP_PROXY / ALL_PROXY）；未设置时直连。"
+                    : "读取并使用系统代理设置（Windows 系统代理 / 自动配置脚本）；解析失败时请求会返回明确错误。")}
+                {s.network.proxyMode === "manual" &&
+                  "手动指定 HTTP 代理地址与端口（可填写用户名/密码进行 Basic 认证）；HTTP 代理同时支持通过 CONNECT 访问 HTTPS 目标。"}
+                {s.network.proxyMode === "pac" &&
+                  "填写自动配置脚本（.pac）地址，系统会按目标 URL 解析出实际代理；脚本无法获取或解析失败时请求会返回明确错误。"}
+              </>
+            }
+          />
         </section>
       );
       break;
@@ -1596,26 +1616,37 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
           </div>
           {hotkeyConflict && <p className="env-error">{hotkeyConflict}</p>}
           {crossHotkeyConflict && <p className="env-error">{crossHotkeyConflict}</p>}
-          <p className="settings-hint">
-            点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消，Backspace 清除并停用）；需包含{" "}
-            {modifierHintText()} 中的至少一个修饰键或为功能键。
-            {isMacPlatform()
-              ? "快捷键显示采用 macOS 习惯（⌘ Command、⌥ Option、⌃ Control、⇧ Shift），保存后立即生效。"
-              : "各快捷键不能使用相同组合，保存后立即生效。"}
-          </p>
-          <div className="hotkey-behavior">
-            <p><b>开始录制</b>：在编辑器中对当前文档开始录制；未打开文档时提示先新建或打开文档。</p>
-            <p><b>结束录制</b>：停止当前录制并保存步骤；未在录制时忽略。</p>
-            <p><b>新建录制文档</b>：任意页面新建「未命名文档」并进入编辑器；录制进行中时提示先结束录制。</p>
-            {AI_AUTOMATION_ENABLED && (
-              <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
-            )}
-            <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
-            <p><b>屏幕标注</b>：仅在录制中可用；按下后截取当前屏幕并进入标注编辑，保存后作为当前文档的新步骤（屏幕标注）。未录制时按下会给出提示。</p>
-          </div>
-          <p className="settings-hint">
-            全局快捷键由系统级热键服务注册，应用未聚焦或主窗口隐藏时同样生效；应用内快捷键请在「设置 → 应用内快捷键」中单独配置。
-          </p>
+          <InfoTip
+            label="全局快捷键录制说明"
+            content={
+              <>
+                点击快捷键框进入监听，直接按下新的组合键即可（Esc 取消，Backspace 清除并停用）；需包含{" "}
+                {modifierHintText()} 中的至少一个修饰键或为功能键。
+                {isMacPlatform()
+                  ? "快捷键显示采用 macOS 习惯（⌘ Command、⌥ Option、⌃ Control、⇧ Shift），保存后立即生效。"
+                  : "各快捷键不能使用相同组合，保存后立即生效。"}
+              </>
+            }
+          />
+          <InfoTip
+            label="全局快捷键行为说明"
+            content={
+              <>
+                <p><b>开始录制</b>：在编辑器中对当前文档开始录制；未打开文档时提示先新建或打开文档。</p>
+                <p><b>结束录制</b>：停止当前录制并保存步骤；未在录制时忽略。</p>
+                <p><b>新建录制文档</b>：任意页面新建「未命名文档」并进入编辑器；录制进行中时提示先结束录制。</p>
+                {AI_AUTOMATION_ENABLED && (
+                  <p><b>新建 AI 文档</b>：回到主页并切换到「AI 自动生成」模式准备输入需求；录制进行中时提示先结束录制。</p>
+                )}
+                <p><b>显示/隐藏主窗口</b>：主窗口可见时隐藏；已隐藏时显示并聚焦。</p>
+                <p><b>屏幕标注</b>：仅在录制中可用；按下后截取当前屏幕并进入标注编辑，保存后作为当前文档的新步骤（屏幕标注）。未录制时按下会给出提示。</p>
+              </>
+            }
+          />
+          <InfoTip
+            label="全局快捷键生效范围说明"
+            content="全局快捷键由系统级热键服务注册，应用未聚焦或主窗口隐藏时同样生效；应用内快捷键请在「设置 → 应用内快捷键」中单独配置。"
+          />
         </section>
       );
       break;
@@ -1646,18 +1677,28 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
           </div>
           {appHotkeyConflict && <p className="env-error">{appHotkeyConflict}</p>}
           {crossHotkeyConflict && <p className="env-error">{crossHotkeyConflict}</p>}
-          <p className="settings-hint">
-            应用内快捷键仅在 StepLens 主窗口聚焦时生效，不会注册为系统级热键。点击快捷键框进入监听，直接按下新的组合键（Esc
-            取消，Backspace 清除并停用）；需包含 {modifierHintText()}{" "}
-            中的至少一个修饰键或为功能键。保存后立即生效，并与全局快捷键一起做冲突校验（两类之间也不能重复）。
-          </p>
-          <div className="hotkey-behavior">
-            {APP_HOTKEY_ROWS.map((row) => (
-              <p key={row.key}>
-                <b>{row.label}</b>：{row.desc}
-              </p>
-            ))}
-          </div>
+          <InfoTip
+            label="应用内快捷键说明"
+            content={
+              <>
+                应用内快捷键仅在 StepLens 主窗口聚焦时生效，不会注册为系统级热键。点击快捷键框进入监听，直接按下新的组合键（Esc
+                取消，Backspace 清除并停用）；需包含 {modifierHintText()}{" "}
+                中的至少一个修饰键或为功能键。保存后立即生效，并与全局快捷键一起做冲突校验（两类之间也不能重复）。
+              </>
+            }
+          />
+          <InfoTip
+            label="应用内快捷键行为说明"
+            content={
+              <>
+                {APP_HOTKEY_ROWS.map((row) => (
+                  <p key={row.key}>
+                    <b>{row.label}</b>：{row.desc}
+                  </p>
+                ))}
+              </>
+            }
+          />
         </section>
       );
       break;
@@ -1710,13 +1751,16 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
               </code>
             </div>
             {dataInfo && (
-              <p className="settings-hint about-data-hint">
-                {dataInfo.edition === "portable"
-                  ? "便携版默认数据位于 exe 同级 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；可在「设置 → 数据与存储」中更改数据目录并迁移数据。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
-                  : isMacPlatform()
-                    ? "安装版默认数据位于 ~/Library/Application Support/StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据。WebView 数据由系统 WebKit 管理，不随数据目录迁移。"
-                    : "安装版默认数据位于 %APPDATA%\\StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"}
-              </p>
+              <InfoTip
+                label="数据目录说明"
+                content={
+                  dataInfo.edition === "portable"
+                    ? "便携版默认数据位于 exe 同级 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；可在「设置 → 数据与存储」中更改数据目录并迁移数据。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
+                    : isMacPlatform()
+                      ? "安装版默认数据位于 ~/Library/Application Support/StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据。WebView 数据由系统 WebKit 管理，不随数据目录迁移。"
+                      : "安装版默认数据位于 %APPDATA%\\StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"
+                }
+              />
             )}
           </div>
           <div className="version-actions about-data-actions">
@@ -1778,8 +1822,10 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
         <div className="settings-panel">
           <header className="settings-head">
             <div>
-              <h3>{meta.label}</h3>
-              <p className="settings-sub">{meta.desc}</p>
+              <div className="settings-title-row">
+                <h3>{meta.label}</h3>
+                <InfoTip content={meta.desc} label={`${meta.label}说明`} />
+              </div>
             </div>
             <button className="btn small ghost with-icon" onClick={onClose}>
               <Icon name="arrowLeft" size={14} />

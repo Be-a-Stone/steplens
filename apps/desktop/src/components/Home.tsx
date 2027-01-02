@@ -11,6 +11,7 @@ import Composer, { type ComposerMode } from "./Composer";
 import Icon from "./Icon";
 import Logo from "./Logo";
 import { prettyHotkey } from "./HotkeyRecorder";
+import InfoTip from "./InfoTip";
 import { relTime } from "../format";
 import { buildProjectShareText } from "../share";
 import { useModalClose } from "../useModalClose";
@@ -403,7 +404,17 @@ export default function Home({
 
             <section className="vs-welcome-sec">
               <div className="vs-welcome-sec-head">
-                <h2>创建新文档</h2>
+                <div className="vs-welcome-head-left">
+                  <h2>创建新文档</h2>
+                  <InfoTip
+                    label="创建新文档说明"
+                    content={
+                      activeMode === "manual"
+                        ? "输入文档标题后点击「新建文档」（或直接新建空白文档），在编辑器中点击「开始录制」，边操作边自动圈选并生成步骤。"
+                        : "输入教程需求，确认计划后自动执行：网页步骤在应用内置浏览器中完成，本机操作由 computer-use 工具驱动并逐步截图成文；执行期间请勿操作鼠标键盘。"
+                    }
+                  />
+                </div>
                 {AI_AUTOMATION_ENABLED && (
                   <div className="vs-welcome-mode" role="tablist" aria-label="工作模式">
                     <button
@@ -431,11 +442,6 @@ export default function Home({
                   </div>
                 )}
               </div>
-              <p className="vs-welcome-sec-desc">
-                {activeMode === "manual"
-                  ? "输入文档标题后点击「新建文档」（或直接新建空白文档），在编辑器中点击「开始录制」，边操作边自动圈选并生成步骤。"
-                  : "输入教程需求，确认计划后自动执行：网页步骤在应用内置浏览器中完成，本机操作由 computer-use 工具驱动并逐步截图成文；执行期间请勿操作鼠标键盘。"}
-              </p>
               <Composer
                 mode={activeMode}
                 onCreate={(title) => onCreate(title)}

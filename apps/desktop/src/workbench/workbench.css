@@ -3754,3 +3754,115 @@ html[data-theme="dark"] .workbench .modal-back {
     flex-basis: 220px;
   }
 }
+
+/* ============ 信息提示图标（?） ============ */
+.workbench .info-tip {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+.workbench .info-tip-btn {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 50%;
+  background: var(--wb-bg-sidebar);
+  color: var(--wb-text-muted);
+  font: 600 11px/1 var(--wb-font-ui);
+  cursor: help;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.workbench .info-tip-btn:hover,
+.workbench .info-tip-btn:focus-visible {
+  border-color: var(--wb-accent);
+  background: var(--wb-bg-selected);
+  color: var(--wb-accent);
+  outline: none;
+}
+.workbench .settings-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workbench .settings-title-row h3 {
+  margin: 0;
+}
+.workbench .settings-sec > .info-tip {
+  display: flex;
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.workbench .wb-settings-hint {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.info-tip-popover {
+  position: fixed;
+  z-index: 10000;
+  padding: 9px 11px;
+  border: 1px solid #b3c8d5;
+  border-radius: 6px;
+  background: #fbfdfe;
+  color: #142832;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    "PingFang SC", sans-serif;
+  font-size: 11.5px;
+  line-height: 1.6;
+  box-shadow: 0 8px 24px rgba(9, 36, 50, 0.18);
+  pointer-events: none;
+  white-space: normal;
+  word-break: break-word;
+}
+.info-tip-popover p {
+  margin: 0 0 6px;
+}
+.info-tip-popover p:last-child {
+  margin-bottom: 0;
+}
+.info-tip-popover b {
+  color: #0a789b;
+  font-weight: 600;
+}
+html[data-theme="dark"] .info-tip-popover {
+  border-color: #3c5261;
+  background: #17222b;
+  color: #e6eff5;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+html[data-theme="dark"] .info-tip-popover b {
+  color: #38bdf8;
+}
+
+.workbench .vs-welcome-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workbench .wb-browser-start-head > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.workbench .wb-browser-start-head b {
+  display: inline;
+}
+.info-tip-popover kbd {
+  padding: 0 4px;
+  border: 1px solid #b3c8d5;
+  border-radius: 3px;
+  background: #f3f8fb;
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 10.5px;
+}
+html[data-theme="dark"] .info-tip-popover kbd {
+  border-color: #3c5261;
+  background: #151e25;
+}
