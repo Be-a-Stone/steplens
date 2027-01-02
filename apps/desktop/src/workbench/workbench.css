@@ -3866,3 +3866,128 @@ html[data-theme="dark"] .info-tip-popover kbd {
   border-color: #3c5261;
   background: #151e25;
 }
+
+/* ============ 引导页：主题选择 ============ */
+.workbench .onboarding-theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.workbench .onboarding-theme-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+  background: var(--wb-bg-sidebar);
+  color: var(--wb-text-primary);
+  font-family: var(--wb-font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+.workbench .onboarding-theme-card:hover {
+  border-color: var(--wb-accent);
+  background: var(--wb-bg-hover);
+}
+.workbench .onboarding-theme-card.on {
+  border-color: var(--wb-accent);
+  background: var(--wb-bg-selected);
+  box-shadow: inset 2px 0 0 var(--wb-accent);
+}
+.workbench .onboarding-theme-preview {
+  flex: 0 0 auto;
+  width: 88px;
+  height: 58px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.workbench .onboarding-theme-preview-side {
+  width: 24px;
+}
+.workbench .onboarding-theme-preview-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 7px;
+}
+.workbench .onboarding-theme-preview-bar {
+  height: 6px;
+  width: 60%;
+  border-radius: 2px;
+}
+.workbench .onboarding-theme-preview-line {
+  height: 4px;
+  width: 100%;
+  border-radius: 2px;
+}
+.workbench .onboarding-theme-preview-line.short {
+  width: 64%;
+}
+.workbench .onboarding-theme-preview.light {
+  background: #ffffff;
+}
+.workbench .onboarding-theme-preview.light .onboarding-theme-preview-side {
+  background: #e4eef5;
+}
+.workbench .onboarding-theme-preview.light .onboarding-theme-preview-bar {
+  background: #0a789b;
+}
+.workbench .onboarding-theme-preview.light .onboarding-theme-preview-line {
+  background: #d3e1ea;
+}
+.workbench .onboarding-theme-preview.dark {
+  background: #10161b;
+}
+.workbench .onboarding-theme-preview.dark .onboarding-theme-preview-side {
+  background: #0e151a;
+}
+.workbench .onboarding-theme-preview.dark .onboarding-theme-preview-bar {
+  background: #38bdf8;
+}
+.workbench .onboarding-theme-preview.dark .onboarding-theme-preview-line {
+  background: #2a3a45;
+}
+.workbench .onboarding-theme-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.workbench .onboarding-theme-text b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.workbench .onboarding-theme-text small {
+  color: var(--wb-text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.workbench .onboarding-theme-radio {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 50%;
+  background: var(--wb-bg-editor);
+  color: #ffffff;
+}
+.workbench .onboarding-theme-card.on .onboarding-theme-radio {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent-fill);
+}
+@media (max-width: 760px) {
+  .workbench .onboarding-theme-options {
+    grid-template-columns: 1fr;
+  }
+}

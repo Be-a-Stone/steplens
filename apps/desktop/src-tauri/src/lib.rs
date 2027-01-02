@@ -182,8 +182,27 @@ fn portable_base_dir() -> PathBuf {
     base.join("StepLensData")
 }
 
-/// 数据根目录：安装版 Windows 为 `%APPDATA%\StepLens`，macOS 为
-/// `~/Library/Application Support/StepLens`；便携版位于 exe 同级 `StepLensData/`。
+/// Windows 安装版默认数据目录：可执行文件所在安装目录下的 `StepLensData/`。
+#[cfg(target_os = "windows")]
+fn windows_installer_data_dir() -> PathBuf {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    exe_dir.join("StepLensData")
+}
+
+/// 旧版 Windows 默认数据目录（`%APPDATA%\StepLens`），仅用于升级后迁移。
+#[cfg(target_os = "windows")]
+pub(crate) fn legacy_windows_data_base() -> Option<PathBuf> {
+    std::env::var("APPDATA")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| PathBuf::from(s).join("StepLens"))
+}
+
+/// 数据根目录：Windows 安装版为 exe 所在安装目录下的 `StepLensData/`，
+/// macOS 为 `~/Library/Application Support/StepLens`；便携版位于 exe 同级 `StepLensData/`。
 pub(crate) fn data_base_dir() -> PathBuf {
     #[cfg(feature = "portable")]
     {
@@ -201,10 +220,7 @@ pub(crate) fn data_base_dir() -> PathBuf {
         }
         #[cfg(target_os = "windows")]
         {
-            std::env::var("APPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                .join("StepLens")
+            windows_installer_data_dir()
         }
         #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
         {
@@ -213,6 +229,14 @@ pub(crate) fn data_base_dir() -> PathBuf {
                 .join("steplens-data")
         }
     }
+}
+
+/// 目录中是否已有 StepLens 数据（用于判断是否需要从旧默认目录迁移）。
+#[cfg(target_os = "windows")]
+fn dir_has_stepslens_data(dir: &Path) -> bool {
+    ["projects", "settings.json", "plugins.json", "tools", "tools.json"]
+        .iter()
+        .any(|name| dir.join(name).exists())
 }
 
 const DATA_LOCATION_FILE: &str = "data-location.json";
@@ -422,9 +446,47 @@ pub fn run() {
     // 平台初始化（Windows 必须在建窗前设置 DPI 感知）。
     capture::init_process();
     let default_base = data_base_dir();
-    let configured = read_configured_data_dir(&default_base);
+    let mut configured = read_configured_data_dir(&default_base);
+    // Windows 安装版默认目录改为安装目录下的 StepLensData/：
+    // 1) 若旧默认目录 %APPDATA%\StepLens 中保存过自定义数据目录指针，继承该指针；
+    // 2) 否则在新目录尚无数据、旧目录已有数据时复制旧数据（不删除旧目录）。
+    #[cfg(target_os = "windows")]
+    if configured.is_none() {
+        if let Some(legacy) = legacy_windows_data_base() {
+            if legacy != default_base {
+                if let Some(legacy_cfg) = read_configured_data_dir(&legacy) {
+                    // 指针迁移成功后移除旧指针，避免用户在设置中“恢复默认”后
+                    // 下次启动又被旧目录指针带回自定义目录。
+                    if write_data_location(&default_base, Some(Path::new(&legacy_cfg))).is_ok() {
+                        let _ = std::fs::remove_file(legacy.join(DATA_LOCATION_FILE));
+                    }
+                    configured = Some(legacy_cfg);
+                } else if !dir_has_stepslens_data(&default_base)
+                    && dir_has_stepslens_data(&legacy)
+                {
+                    match data_storage::copy_legacy_default_data(&legacy, &default_base) {
+                        Ok(copied) => {
+                            eprintln!(
+                                "已将旧数据目录 {} 的数据迁移到 {}（{} 项）",
+                                legacy.display(),
+                                default_base.display(),
+                                copied.len()
+                            );
+                        }
+                        Err(e) => eprintln!("迁移旧数据目录失败：{e}"),
+                    }
+                }
+            }
+        }
+    }
     let active_base = resolve_active_base(&default_base, configured.as_deref());
     let _ = ACTIVE_DATA_BASE.set(active_base.clone());
+    // 确保默认/活跃数据目录与 WebView 数据目录可写存在（Windows 安装目录下首次启动）。
+    let _ = std::fs::create_dir_all(&active_base);
+    #[cfg(target_os = "windows")]
+    if let Some(dir) = webview_data_dir() {
+        let _ = std::fs::create_dir_all(dir);
+    }
     if !acquire_single_instance(&active_base) {
         show_already_running();
         return;

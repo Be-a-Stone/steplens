@@ -1,7 +1,7 @@
 //! 可配置数据目录：校验、切换与数据迁移。
 //!
-//! 安装版默认数据根目录为 `%APPDATA%\StepLens`（macOS 为
-//! `~/Library/Application Support/StepLens`），便携版默认为 exe 同级 `StepLensData/`。
+//! Windows 安装版默认数据根目录为可执行文件所在安装目录下的 `StepLensData/`
+//! （macOS 为 `~/Library/Application Support/StepLens`），便携版默认为 exe 同级 `StepLensData/`。
 //! 用户可在设置中选择其他数据目录；位置指针文件 `data-location.json` 始终保存
 //! 在默认根目录中，启动时据此解析实际数据目录。
 //!
@@ -210,6 +210,28 @@ fn copy_item(src_base: &Path, dst_base: &Path, name: &str) -> Result<bool, Strin
             .map_err(|e| format!("复制 {} 失败：{e}", src.display()))?;
     }
     Ok(true)
+}
+
+/// 升级兼容：把旧版 Windows 默认数据目录（`%APPDATA%\StepLens`）中可迁移的数据
+/// 复制到新的默认数据目录（安装目录下的 `StepLensData/`）。旧目录数据保留不动；
+/// 失败时回滚本次复制内容。
+#[cfg(target_os = "windows")]
+pub(crate) fn copy_legacy_default_data(legacy: &Path, target: &Path) -> Result<Vec<String>, String> {
+    fs::create_dir_all(target)
+        .map_err(|e| format!("创建默认数据目录 {} 失败：{e}", target.display()))?;
+    let mut copied = Vec::new();
+    for name in MIGRATABLE_ITEMS {
+        match copy_item(legacy, target, name) {
+            Ok(true) => copied.push(name.to_string()),
+            Ok(false) => {}
+            Err(e) => {
+                rollback_copied(target, &copied);
+                return Err(e);
+            }
+        }
+    }
+    let _ = fs::create_dir_all(target.join("webview"));
+    Ok(copied)
 }
 
 fn rollback_copied(target: &Path, copied: &[String]) {
@@ -493,6 +515,30 @@ mod tests {
             default
         );
         assert!(default.join("projects/doc-1/document.json").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn copies_legacy_windows_default_data_without_deleting_source() {
+        let root = temp_root("legacy-copy");
+        let legacy = root.join("legacy");
+        let target = root.join("install").join("StepLensData");
+        fs::create_dir_all(&legacy).unwrap();
+        seed_current(&legacy);
+
+        let copied = copy_legacy_default_data(&legacy, &target).unwrap();
+        assert!(copied.contains(&"projects".to_string()));
+        assert!(copied.contains(&"settings.json".to_string()));
+        assert!(target.join("projects/doc-1/document.json").exists());
+        assert!(target.join("settings.json").exists());
+        assert!(target.join("webview").is_dir());
+        // 旧目录数据保留。
+        assert!(legacy.join("projects/doc-1/document.json").exists());
+
+        // 二次调用不应覆盖已有目标（存在即报错并回滚）。
+        let err = copy_legacy_default_data(&legacy, &target).unwrap_err();
+        assert!(err.contains("无法覆盖"));
         let _ = fs::remove_dir_all(&root);
     }
 }

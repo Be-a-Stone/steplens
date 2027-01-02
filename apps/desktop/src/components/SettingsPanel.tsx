@@ -927,7 +927,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
             content={
               isMacPlatform()
                 ? "设置、项目、截图与插件配置都会存放在该目录下；WebView 数据由系统 WebKit 管理，不随数据目录迁移。安装版默认位于 ~/Library/Application Support/StepLens，可在下方选择新的目录并迁移现有数据。"
-                : "设置、项目、插件配置与 WebView 数据都会存放在该目录下；安装版默认位于 %APPDATA%\\StepLens，便携版默认位于 exe 同级的 StepLensData/。两版本默认目录隔离，可在下方选择新的目录并迁移现有数据。"
+                : "设置、项目、插件配置与 WebView 数据都会存放在该目录下；Windows 安装版默认位于程序安装目录下的 StepLensData/（与 StepLens.exe 同级子目录），旧版位于 %APPDATA%\\StepLens 的数据会在首次启动时自动迁移；可在下方选择新的目录并迁移现有数据。"
             }
           />
 
@@ -1758,7 +1758,7 @@ export default function SettingsPanel({ category, onClose, toast, onOpenOnboardi
                     ? "便携版默认数据位于 exe 同级 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），设置、项目、插件配置与 WebView 数据均与安装版隔离；可在「设置 → 数据与存储」中更改数据目录并迁移数据。保留手动录制、编辑导出、内置插件与可选 AI 文案，不含 AI 自动生成 / 屏幕操控 / MCP。"
                     : isMacPlatform()
                       ? "安装版默认数据位于 ~/Library/Application Support/StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据。WebView 数据由系统 WebKit 管理，不随数据目录迁移。"
-                      : "安装版默认数据位于 %APPDATA%\\StepLens，保存完整功能；可在「设置 → 数据与存储」中更改数据目录并迁移数据，与便携版的数据目录相互隔离。"
+                      : "Windows 安装版默认数据位于程序安装目录下的 StepLensData/（与 StepLens.exe 同级子目录），保存完整功能；旧版位于 %APPDATA%\\StepLens 的数据会在首次启动时自动迁移。可在「设置 → 数据与存储」中更改数据目录并迁移数据。"
                 }
               />
             )}

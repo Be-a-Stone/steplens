@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   api,
   type DataInfo,
-  type PermissionReport,
   type Settings,
 } from "../api";
+import { applyTheme } from "../theme";
 import HotkeyRecorder, { findHotkeyConflict, isMacPlatform, modifierHintText } from "./HotkeyRecorder";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
@@ -45,11 +45,11 @@ const STEPS: StepMeta[] = [
     desc: "记录操作、自动圈选控件并生成图文分步文档。",
   },
   {
-    key: "permissions",
-    label: "录制权限",
-    title: "确认录制所需权限",
-    icon: "shield",
-    desc: "检查屏幕录制、辅助功能与输入监控是否已就绪。",
+    key: "theme",
+    label: "主题选择",
+    title: "选择界面主题",
+    icon: "settings",
+    desc: "选择浅色或深色主题，点击后立即生效。",
   },
   {
     key: "hotkeys",
@@ -74,74 +74,20 @@ const STEPS: StepMeta[] = [
   },
 ];
 
-function PermRow({
-  label,
-  granted,
-  optional,
-  onFix,
-}: {
-  label: string;
-  granted: boolean;
-  optional?: boolean;
-  onFix: () => void;
-}) {
-  return (
-    <div className={`onboarding-perm-row ${granted ? "ok" : ""}`}>
-      <span className="onboarding-perm-dot">
-        {granted ? <Icon name="check" size={14} /> : <Icon name="warning" size={14} />}
-      </span>
-      <div className="onboarding-perm-main">
-        <b>{label}</b>
-        {optional && <small>可选 · 未开启不影响点击录制</small>}
-      </div>
-      {granted ? (
-        <span className="onboarding-perm-state">已开启</span>
-      ) : (
-        <button type="button" className="btn small" onClick={onFix}>
-          去开启
-        </button>
-      )}
-    </div>
-  );
-}
-
-/// 首次进入引导页：分步检查权限、快捷键、数据目录与 AI，完成后写入设置不再重复弹出。
+/// 首次进入引导页：分步选择主题、配置快捷键、了解数据目录与 AI，完成后写入设置不再重复弹出。
 export default function Onboarding({ settings, dataInfo, onDone, toast }: Props) {
   const [step, setStep] = useState(0);
-  const [report, setReport] = useState<PermissionReport | null>(null);
-  const [permsBusy, setPermsBusy] = useState(false);
+  const [theme, setTheme] = useState<Settings["theme"]>(settings.theme);
   const [hotkeys, setHotkeys] = useState<Settings["hotkeys"]>(settings.hotkeys);
   const [aiEnabled, setAiEnabled] = useState(settings.ai.enabled);
   const [saving, setSaving] = useState(false);
-  const alive = useRef(true);
 
-  const refreshPerms = useCallback(async () => {
-    try {
-      const r = await api.checkPermissions();
-      if (alive.current) setReport(r);
-    } catch {
-      if (alive.current) {
-        setReport({ ax: false, screen: false, input: false, available: false, platform: "unknown" });
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    alive.current = true;
-    refreshPerms();
-    const onFocus = () => refreshPerms();
-    document.addEventListener("visibilitychange", onFocus);
-    window.addEventListener("focus", onFocus);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") refreshPerms();
-    }, 2500);
-    return () => {
-      alive.current = false;
-      document.removeEventListener("visibilitychange", onFocus);
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(timer);
-    };
-  }, [refreshPerms]);
+  const effectiveTheme: "light" | "dark" =
+    theme === "system"
+      ? document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light"
+      : theme;
 
   const hotkeyRows = useMemo(
     () => HOTKEY_ROWS.filter((row) => AI_AUTOMATION_ENABLED || row.key !== "newAi"),
@@ -158,8 +104,8 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
   const skip = async () => {
     setSaving(true);
     try {
-      await api.saveSettings({ ...settings, onboardingCompleted: true });
-      onDone({ ...settings, onboardingCompleted: true }, false);
+      await api.saveSettings({ ...settings, theme, onboardingCompleted: true });
+      onDone({ ...settings, theme, onboardingCompleted: true }, false);
     } catch (e) {
       toast(`保存设置失败：${e}`);
     } finally {
@@ -175,6 +121,7 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
     setSaving(true);
     const next: Settings = {
       ...settings,
+      theme,
       hotkeys,
       ai: { ...settings.ai, enabled: aiEnabled },
       onboardingCompleted: true,
@@ -210,16 +157,19 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
     }
   };
 
-  const requestPerms = async () => {
-    setPermsBusy(true);
+  /// 选择主题：立即应用到界面并写入 settings.theme；失败时回滚。
+  const chooseTheme = async (next: "light" | "dark") => {
+    const prev = theme;
+    setTheme(next);
+    applyTheme(next);
     try {
-      await api.requestPermissions();
-      toast("已请求屏幕录制与输入监控授权，请在系统提示中允许");
-      await refreshPerms();
+      const latest = await api.getSettings();
+      await api.saveSettings({ ...latest, theme: next });
+      toast(next === "dark" ? "已切换为深色主题" : "已切换为浅色主题");
     } catch (e) {
-      toast(`请求授权失败：${e}`);
-    } finally {
-      setPermsBusy(false);
+      setTheme(prev);
+      applyTheme(prev);
+      toast(`保存主题失败：${e}`);
     }
   };
 
@@ -320,71 +270,60 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
             </div>
           )}
 
-          {meta.key === "permissions" && (
+          {meta.key === "theme" && (
             <div className="onboarding-body">
-              {!report ? (
-                <div className="onboarding-loading">正在检测权限状态…</div>
-              ) : report.platform === "windows" ? (
-                <>
-                  <div className="onboarding-ok-box">
-                    <Icon name="check" size={15} />
-                    Windows 无需额外系统授权，截图、输入监听与控件识别可直接使用。
-                  </div>
-                  <ul className="onboarding-list">
-                    <li>首次录制时 Windows 可能弹出安全提示或 SmartScreen 提示，请按提示允许。</li>
-                    <li>录制开始后主窗口会隐藏到系统托盘，可通过快捷键或悬浮球结束录制。</li>
-                    <li>如无法截取独占全屏 / 受保护窗口，可改用手动截图或普通窗口录制。</li>
-                  </ul>
-                </>
-              ) : !report.available ? (
-                <div className="onboarding-warn-box">
-                  <Icon name="warning" size={15} />
-                  当前构建缺少平台捕获组件，录制功能不可用；仍可浏览、编辑文档与导出。
-                </div>
-              ) : (
-                <>
-                  <div className="onboarding-perm-list">
-                    <PermRow
-                      label="屏幕录制"
-                      granted={report.screen}
-                      onFix={() => api.openPermissionPage("screen")}
-                    />
-                    <PermRow
-                      label="辅助功能"
-                      granted={report.ax}
-                      onFix={() => api.openPermissionPage("ax")}
-                    />
-                    <PermRow
-                      label="输入监控"
-                      granted={report.input}
-                      optional
-                      onFix={() => api.openPermissionPage("input")}
-                    />
-                  </div>
-                  <div className="onboarding-actions">
-                    <button
-                      type="button"
-                      className="btn small primary with-icon"
-                      onClick={() => void requestPerms()}
-                      disabled={permsBusy}
-                    >
-                      <Icon name="check" size={14} />
-                      一键请求授权
-                    </button>
-                    <button
-                      type="button"
-                      className="btn small ghost with-icon"
-                      onClick={() => void refreshPerms()}
-                    >
-                      <Icon name="refresh" size={14} />
-                      重新检测
-                    </button>
-                  </div>
-                  <p className="settings-hint">
-                    授权后回到本窗口会自动刷新状态；未开启的权限可稍后在「设置 → 关于」或首页权限面板中重新检查。
-                  </p>
-                </>
-              )}
+              <div className="onboarding-theme-options" role="radiogroup" aria-label="主题选择">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={effectiveTheme === "light"}
+                  className={`onboarding-theme-card ${effectiveTheme === "light" ? "on" : ""}`}
+                  onClick={() => void chooseTheme("light")}
+                >
+                  <span className="onboarding-theme-preview light" aria-hidden="true">
+                    <span className="onboarding-theme-preview-side" />
+                    <span className="onboarding-theme-preview-main">
+                      <span className="onboarding-theme-preview-bar" />
+                      <span className="onboarding-theme-preview-line" />
+                      <span className="onboarding-theme-preview-line short" />
+                    </span>
+                  </span>
+                  <span className="onboarding-theme-text">
+                    <b>浅色</b>
+                    <small>明亮环境使用，白色纸面与青蓝强调色</small>
+                  </span>
+                  <span className="onboarding-theme-radio">
+                    {effectiveTheme === "light" && <Icon name="check" size={12} />}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={effectiveTheme === "dark"}
+                  className={`onboarding-theme-card ${effectiveTheme === "dark" ? "on" : ""}`}
+                  onClick={() => void chooseTheme("dark")}
+                >
+                  <span className="onboarding-theme-preview dark" aria-hidden="true">
+                    <span className="onboarding-theme-preview-side" />
+                    <span className="onboarding-theme-preview-main">
+                      <span className="onboarding-theme-preview-bar" />
+                      <span className="onboarding-theme-preview-line" />
+                      <span className="onboarding-theme-preview-line short" />
+                    </span>
+                  </span>
+                  <span className="onboarding-theme-text">
+                    <b>深色</b>
+                    <small>低光环境使用，深色背景降低视觉刺激</small>
+                  </span>
+                  <span className="onboarding-theme-radio">
+                    {effectiveTheme === "dark" && <Icon name="check" size={12} />}
+                  </span>
+                </button>
+              </div>
+              <ul className="onboarding-list">
+                <li>选择后立即写入 settings.theme 并应用到整个界面，无需保存或重启。</li>
+                <li>之后仍可在「设置 → 外观 / 主题」中随时切换为浅色、深色或跟随系统。</li>
+              </ul>
             </div>
           )}
 
@@ -447,7 +386,7 @@ export default function Onboarding({ settings, dataInfo, onDone, toast }: Props)
                     ? "便携版默认保存在 exe 同级的 StepLensData/（可用 STEPLENS_DATA_DIR 覆盖），与安装版隔离。"
                     : isMacPlatform()
                       ? "安装版默认保存在 ~/Library/Application Support/StepLens。"
-                      : "安装版默认保存在 %APPDATA%\\StepLens，与便携版隔离。"}
+                      : "Windows 安装版默认保存在程序安装目录下的 StepLensData/（与 StepLens.exe 同级子目录），程序会自动创建并读写该目录；旧版位于 %APPDATA%\\StepLens 的数据会在首次启动时自动迁移。"}
                 </li>
                 <li>之后可在「设置 → 数据与存储」中更改数据目录，并选择是否迁移现有数据；旧目录数据会保留。</li>
               </ul>

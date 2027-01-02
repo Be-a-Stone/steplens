@@ -152,7 +152,8 @@ const defaultSettings: Settings = {
 let settings: Settings = structuredClone(defaultSettings);
 let mcpRunning = false;
 let mockBrowser = { open: false, url: "", title: "", loading: false };
-let previewDataDir = "C:\\Users\\Admin\\AppData\\Roaming\\StepLens";
+let previewDataDir = "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLensData";
+const PREVIEW_DEFAULT_DATA_DIR = "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLensData";
 let previewConfiguredDataDir: string | null = null;
 function previewMcpStatus() {
   const url = "http://127.0.0.1:18756/mcp";
@@ -353,7 +354,7 @@ function handle(cmd: string, args: any): unknown {
         buildVariant: "full",
         exePath: "C:\\Users\\Admin\\AppData\\Local\\Programs\\StepLens\\StepLens.exe",
         dataDir: previewDataDir,
-        defaultDataDir: "C:\\Users\\Admin\\AppData\\Roaming\\StepLens",
+        defaultDataDir: PREVIEW_DEFAULT_DATA_DIR,
         configuredDataDir: previewConfiguredDataDir,
         projectsDir: `${previewDataDir}\\projects`,
         settingsPath: `${previewDataDir}\\settings.json`,
@@ -370,7 +371,7 @@ function handle(cmd: string, args: any): unknown {
         exists: valid,
         writable: valid,
         sameAsCurrent: sameCurrent,
-        sameAsDefault: path.toLowerCase() === "c:\\users\\admin\\appdata\\roaming\\stepslens",
+        sameAsDefault: path.toLowerCase() === PREVIEW_DEFAULT_DATA_DIR.toLowerCase(),
         hasExistingData: false,
         nonEmpty: false,
         warnings: [],
