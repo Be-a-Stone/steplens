@@ -765,17 +765,25 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
-  /* 把主导航的四个链接改为「对应区域锚点 + 平滑滚动」。
+  /* 把主导航的四个链接改为「对应区域锚点 + 转场式平滑滚动」。
      作品 → #work（Work 区）
      关于 → #about（About 区，一份录制，多端查看）
      随笔 → #writing（使用场景区）
      下载 → #small-talk（下载 StepLens 区）
-     点击时平滑滚动到对应区域。
+
+     点击时的节奏参考 andreas.vision 的锚点滚动/路由转场（实测）：
+     1) 点击的导航项立即高亮（.steplens-nav-active）——给出「目的地」反馈；
+     2) 用 easeOutExpo 长尾缓动滑行（Lenis 默认曲线 1.001 - 2^(-10t)），
+        时长随距离 0.7–1.6s（参考站 1021px 的锚点滚动实拍约 1.3s）；
+     3) 滑行中每帧实时读取目标位置（参考站页面高度会随滚动变化），
+        到达后若有偏差再补一段短滑行（对应参考站 scrollend 后的二次校正）；
+     4) 到达后目标标题做一次轻微「上浮淡入」（460ms / cubic-bezier(0.23,1,0.32,1)，
+        与参考站路由转场 rise 的时长与缓动一致）。
+     用户滚轮/触摸接管时立即中止滑行。
 
      注意：参考站运行时在 document 捕获阶段有全局 click 处理器（内部路由），
      会劫持 <a href="#..."> 的点击并导致页面内容被卸载。
-     因此这里在 window 捕获阶段拦截（比 document 更早），stopPropagation 阻止它，
-     自己调用 scrollIntoView({behavior:"smooth"}) 来完成滚动。 */
+     因此这里仍在 window 捕获阶段拦截（比 document 更早），stopPropagation 阻止它。 */
   (function patchMainNav() {
     const TARGETS = {
       作品: "#work",
@@ -783,6 +791,107 @@
       随笔: "#writing",
       下载: "#small-talk",
     };
+
+    // Lenis 默认缓动（easeOutExpo），也是参考站锚点滑行的手感
+    const easeOutExpo = (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t));
+    // 参考站路由转场上浮（rise）用的时长与缓动
+    const REVEAL_MS = 460;
+    const REVEAL_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+    let glideRaf = 0;
+    let glideToken = 0;
+
+    function prefersReduced() {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function stopGlide() {
+      if (glideRaf) {
+        cancelAnimationFrame(glideRaf);
+        glideRaf = 0;
+      }
+      glideToken += 1;
+    }
+
+    function onUserScrollIntent() {
+      if (glideRaf) stopGlide();
+    }
+
+    function setActiveNav(a) {
+      document
+        .querySelectorAll(
+          'nav[aria-label="Main"] a.steplens-nav-active, nav.links a.steplens-nav-active'
+        )
+        .forEach((el) => el.classList.remove("steplens-nav-active"));
+      if (a) a.classList.add("steplens-nav-active");
+    }
+
+    /* 到达后的「揭示」：目标区标题从上浮 + 淡入（参考站 rise 的时长与缓动） */
+    function revealTarget(target) {
+      if (!target || prefersReduced()) return;
+      const title = target.querySelector(".sc-title, .sl-title, h2:not(.hidden), h1");
+      if (!title) return;
+      try {
+        title.animate(
+          [
+            { opacity: 0, transform: "translateY(20px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: REVEAL_MS, easing: REVEAL_EASE }
+        );
+      } catch (_) {}
+    }
+
+    function scrollToTarget(target) {
+      const scroller = document.querySelector('[data-stage="true"]');
+      if (!scroller) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      stopGlide();
+      const token = glideToken;
+
+      const marginTop = () => parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      const goal = () => target.getBoundingClientRect().top + scroller.scrollTop - marginTop();
+
+      if (prefersReduced()) {
+        scroller.scrollTop = goal();
+        revealTarget(target);
+        return;
+      }
+
+      let corrections = 0;
+      const run = () => {
+        if (token !== glideToken) return;
+        const startY = scroller.scrollTop;
+        const dist = Math.abs(goal() - startY);
+        // 首次滑行时长随距离 0.7–1.6s；校正滑行用短时长
+        const duration =
+          corrections === 0 ? Math.max(700, Math.min(1600, 700 + dist * 0.55)) : 420;
+        const t0 = performance.now();
+        const tick = (now) => {
+          if (token !== glideToken) return;
+          const t = Math.min(1, (now - t0) / duration);
+          // 每帧实时读取目标位置：滚动过程中参考站区块高度会变化
+          scroller.scrollTop = startY + (goal() - startY) * easeOutExpo(t);
+          if (t < 1) {
+            glideRaf = requestAnimationFrame(tick);
+            return;
+          }
+          glideRaf = 0;
+          // 落点不准则再补一段（对应参考站 scrollend 后的二次校正）
+          const off = target.getBoundingClientRect().top - marginTop();
+          if (Math.abs(off) > 4 && corrections < 6) {
+            corrections += 1;
+            run();
+            return;
+          }
+          revealTarget(target);
+        };
+        glideRaf = requestAnimationFrame(tick);
+      };
+      run();
+    }
 
     let bound = false;
     function bindGlobalClick() {
@@ -801,31 +910,14 @@
           e.stopPropagation();
           const target = document.querySelector(sel);
           if (!target) return;
-          smoothScrollTo(target);
+          setActiveNav(a);
+          scrollToTarget(target);
         },
         true
       );
-    }
-
-    /* 滚动到目标：参考站页面高度会随滚动变化（滚动驱动动画导致各区块高度增长），
-       所以一次 scrollIntoView 可能落偏；每次滚动结束后若未对齐就再滚动一次（最多几次）。 */
-    function smoothScrollTo(target) {
-      const refScroller = document.querySelector('[data-stage="true"]');
-      let tries = 0;
-      function step() {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
-        const onEnd = () => {
-          const top = target.getBoundingClientRect().top;
-          if (Math.abs(top) > 4 && tries < 6) {
-            tries += 1;
-            step();
-          }
-        };
-        if (refScroller) {
-          refScroller.addEventListener("scrollend", onEnd, { once: true });
-        }
-      }
-      step();
+      // 用户滚轮 / 触摸接管时，立即中止滑行
+      window.addEventListener("wheel", onUserScrollIntent, { passive: true });
+      window.addEventListener("touchstart", onUserScrollIntent, { passive: true });
     }
 
     function patch() {
