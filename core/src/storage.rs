@@ -211,3 +211,37 @@ impl ProjectStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::Document;
+
+    #[test]
+    fn write_document_leaves_no_temp_files_and_roundtrips() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        let root = std::env::temp_dir().join(format!(
+            "steplens-storage-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let store = ProjectStore::new(&root);
+        let mut doc = Document::new("存储测试");
+        store.create(doc.clone()).unwrap();
+        for i in 0..5 {
+            doc.title = format!("存储测试 {i}");
+            store.write_document(&doc).unwrap();
+        }
+        let dir = root.join(&doc.id);
+        let leftovers: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "不应残留临时文件：{leftovers:?}");
+        let loaded = store.load(&doc.id).unwrap();
+        assert_eq!(loaded.title, "存储测试 4");
+        let _ = fs::remove_dir_all(&root);
+    }
+}

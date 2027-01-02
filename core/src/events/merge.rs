@@ -658,3 +658,113 @@ pub(crate) fn annotation_rect(rect: Rect, frame: Rect) -> Option<Annotation> {
         confidence: 1.0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{Rect, StepKind};
+
+    fn frame() -> Rect {
+        Rect::new(0.0, 0.0, 1920.0, 1080.0)
+    }
+
+    fn raw_click(kind: StepKind, t_ms: u64) -> RawClick {
+        RawClick {
+            kind,
+            x: 100.0,
+            y: 100.0,
+            t_ms,
+            target: None,
+            shot_file: None,
+            frame_bounds: frame(),
+            screen_index: 0,
+            scale_factor: 1.0,
+            pre_action: true,
+        }
+    }
+
+    fn raw_key(combo: &str, t_ms: u64) -> RawKey {
+        RawKey {
+            combo: combo.to_string(),
+            t_ms,
+            shot_file: None,
+            frame_bounds: frame(),
+            screen_index: 0,
+            scale_factor: 1.0,
+        }
+    }
+
+    fn raw_zoom(t_ms: u64) -> RawZoom {
+        RawZoom {
+            direction: "in".into(),
+            method: "ctrl+wheel".into(),
+            delta: 120.0,
+            x: 100.0,
+            y: 100.0,
+            t_ms,
+            target: None,
+            shot_file: None,
+            frame_bounds: frame(),
+            screen_index: 0,
+            scale_factor: 1.0,
+            pre_action: true,
+        }
+    }
+
+    #[test]
+    fn scroll_merges_within_window_and_resets_on_other_step() {
+        let mut rec = StepRecorder::new();
+        let mut doc = Document::new("t");
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Scroll, 1_000), &[]).is_some());
+        // 800ms 内的连续滚动合并，只保留第一帧。
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Scroll, 1_500), &[]).is_none());
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Scroll, 1_700), &[]).is_none());
+        // 距上次被接受的滚动超过 800ms，重新成步。
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Scroll, 1_900), &[]).is_some());
+        // 非滚动操作打断滚动序列，下次滚动立即可成步。
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Click, 2_000), &[]).is_some());
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Scroll, 2_100), &[]).is_some());
+        assert_eq!(doc.steps.len(), 4);
+    }
+
+    #[test]
+    fn zoom_merges_within_window_and_click_resets() {
+        let mut rec = StepRecorder::new();
+        let mut doc = Document::new("t");
+        assert!(rec.push_zoom(&mut doc, raw_zoom(1_000)).is_some());
+        assert!(rec.push_zoom(&mut doc, raw_zoom(1_500)).is_none());
+        // 普通点击打断缩放序列。
+        assert!(rec.push_click(&mut doc, raw_click(StepKind::Click, 1_600), &[]).is_some());
+        assert!(rec.push_zoom(&mut doc, raw_zoom(1_700)).is_some());
+        assert_eq!(doc.steps.len(), 3);
+    }
+
+    #[test]
+    fn key_filter_drops_shift_only_and_bare_keys() {
+        let mut rec = StepRecorder::new();
+        let mut doc = Document::new("t");
+        assert!(rec.push_key(&mut doc, raw_key("Shift+A", 1_000)).is_none());
+        assert!(rec.push_key(&mut doc, raw_key("⇧A", 1_100)).is_none());
+        assert!(rec.push_key(&mut doc, raw_key("S", 1_200)).is_none());
+        assert!(rec.push_key(&mut doc, raw_key("Ctrl+S", 1_300)).is_some());
+        assert!(rec.push_key(&mut doc, raw_key("⌘S", 1_400)).is_some());
+        assert!(rec.push_key(&mut doc, raw_key("Ctrl+Shift+A", 1_500)).is_some());
+        assert_eq!(doc.steps.len(), 3);
+        assert_eq!(doc.steps[0].kind, StepKind::KeyPress);
+        assert_eq!(doc.steps[0].key.as_deref(), Some("Ctrl+S"));
+    }
+
+    #[test]
+    fn click_without_target_still_records_with_annotation() {
+        let mut rec = StepRecorder::new();
+        let mut doc = Document::new("t");
+        let idx = rec.push_click(&mut doc, raw_click(StepKind::Click, 5_000), &[]).unwrap();
+        let step = &doc.steps[idx];
+        assert_eq!(step.title, "点击界面");
+        assert!(step.annotation.is_some());
+        // 时间戳相对录制起点。
+        assert_eq!(step.t_ms, 0);
+        let idx2 = rec.push_click(&mut doc, raw_click(StepKind::Click, 5_250), &[]).unwrap();
+        assert_eq!(doc.steps[idx2].t_ms, 250);
+    }
+}

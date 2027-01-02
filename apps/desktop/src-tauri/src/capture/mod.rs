@@ -1270,3 +1270,62 @@ fn run_worker(
 fn step_count(doc: &Document) -> serde_json::Value {
     serde_json::json!({ "count": doc.steps.len() })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_target_masks_secret_control_and_adds_redaction() {
+        let bounds = Rect::new(10.0, 20.0, 200.0, 32.0);
+        let mut target = Some(TargetInfo {
+            role: "UIA:50004".into(),
+            name: "登录密码".into(),
+            description: "密码".into(),
+            path: "登录 > 登录密码".into(),
+            bounds: Some(bounds),
+        });
+        let mut redactions = Vec::new();
+        sanitize_target(&mut target, &mut redactions);
+        let t = target.unwrap();
+        assert_eq!(t.name, "敏感输入框");
+        assert_eq!(t.path, "已隐藏的敏感控件");
+        assert_eq!(redactions, vec![bounds]);
+    }
+
+    #[test]
+    fn sanitize_target_keeps_normal_control_untouched() {
+        let mut target = Some(TargetInfo {
+            role: "UIA:50000".into(),
+            name: "导出".into(),
+            description: String::new(),
+            path: "导出".into(),
+            bounds: Some(Rect::new(1.0, 2.0, 30.0, 10.0)),
+        });
+        let mut redactions = Vec::new();
+        sanitize_target(&mut target, &mut redactions);
+        assert_eq!(target.as_ref().unwrap().name, "导出");
+        assert!(redactions.is_empty());
+    }
+
+    #[test]
+    fn input_event_detection_and_shot_file_extraction() {
+        let click = HelperEvent::Click {
+            kind: "click".into(),
+            x: 1.0,
+            y: 2.0,
+            t: 3,
+            screen_index: 0,
+            scale: 1.0,
+            frame: Some("s-1.png".into()),
+            frame_bounds: None,
+            target: None,
+            redact: Vec::new(),
+        };
+        assert!(is_input_event(&click));
+        assert_eq!(event_shot_file(&click), Some("s-1.png"));
+        let status = HelperEvent::Status { message: "ok".into() };
+        assert!(!is_input_event(&status));
+        assert_eq!(event_shot_file(&status), None);
+    }
+}
