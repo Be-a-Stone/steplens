@@ -248,6 +248,30 @@
     mo.observe(document.body, { childList: true, subtree: true });
   })();
 
+  /* Hero 标题下方的英文介绍文案（p.bio）换成精简中文。
+     Hero 标题（h1.title）保留原英文不动。 */
+  (function replaceHeroBio() {
+    const TEXT = "自动记录点击、快捷键与滚动，自动圈选控件并导出 HTML / Markdown / Word / PDF。纯本地。";
+    function patch() {
+      const bio = document.querySelector(".hero .copy p.bio, .hero p.bio");
+      if (!bio) return;
+      if (bio.dataset.steplensBio === "1") return;
+      bio.textContent = TEXT;
+      bio.dataset.steplensBio = "1";
+    }
+    patch();
+    let scheduled = false;
+    const mo = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        patch();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  })();
+
   /* 把 #about 区域（参考站的地球 + Poland 标注）改造为「多端展示」。
      隐藏地球 canvas 与原 copy，注入一个 Mac / Windows / Android 三端演示卡。 */
   (function replaceAbout() {
