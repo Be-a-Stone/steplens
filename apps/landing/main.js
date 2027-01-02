@@ -642,10 +642,10 @@
 
     // Taste notes → 使用场景
     const SCENARIOS = [
-      { t: "新人培训", d: "把常见操作录一遍，新人打开就能跟着做。", img: "" },
-      { t: "客户支持", d: "把解决步骤发给客户，不用再反复电话指导。", img: "" },
-      { t: "产品文档", d: "把每个功能的真实操作变成可维护的文档。", img: "" },
-      { t: "流程沉淀", d: "把团队内部的工作流程标准化、可复用。", img: "" },
+      { t: "新人培训", d: "把常见操作录一遍，新人打开就能跟着做。", img: "/assets/scenario-onboarding.png" },
+      { t: "客户支持", d: "把解决步骤发给客户，不用再反复电话指导。", img: "/assets/scenario-support.png" },
+      { t: "产品文档", d: "把每个功能的真实操作变成可维护的文档。", img: "/assets/scenario-docs.png" },
+      { t: "流程沉淀", d: "把团队内部的工作流程标准化、可复用。", img: "/assets/scenario-workflow.png" },
     ];
     const scenariosHtml = `
       <ul class="sl-grid sl-grid-2 sl-grid-lg">
