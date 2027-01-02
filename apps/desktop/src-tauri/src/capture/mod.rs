@@ -1,7 +1,7 @@
 //! 采集层：平台无关的事件管线 + 按平台分派的采集后端。
 //!
 //! 目录划分：
-//!   - 本文件（共享）：Session、NDJSON 读取循环、事件 → 文档（`handle_event`）
+//!   - 本文件（共享）：Session、NDJSON 读取循环、事件归一化与单写者串行工作线程
 //!   - `capture/macos/`：Swift 助手子进程 + 三权限 FFI
 //!   - `capture/windows/`：Windows 原生采集后端（录制待实现）
 //!
@@ -12,18 +12,49 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, OnceLock};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter};
 use tauri::Manager;
 
 use crate::state::AppState;
-use steplens_core::events::{RawClick, RawDrag, RawSelection, RawTextSelect, RawZoom};
-use steplens_core::{Document, Rect, ScreenInfo, StepKind, TargetInfo};
+use steplens_core::events::{
+    RawClick, RawDrag, RawKey, RawSelection, RawTextSelect, RawZoom,
+};
+use steplens_core::{privacy, Document, Rect, ScreenInfo, StepKind, TargetInfo};
+
+/// 递增的录制会话代号：用于隔离迟到的平台事件与新旧录制会话。
+static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
+/// 单调时钟原点：所有录制时间戳只用于同一会话内的相对比较，不受系统校时影响。
+static MONO_ORIGIN: OnceLock<Instant> = OnceLock::new();
+
+/// 录制事件与标注步骤共用的单调毫秒时间戳。
+pub fn monotonic_now_ms() -> u64 {
+    MONO_ORIGIN.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// 共享事件管线的串行任务。所有事件由单个工作线程按顺序处理并写盘。
+pub(crate) enum WorkerMsg {
+    Event(HelperEvent),
+    Manual {
+        raw: RawClick,
+        title: String,
+        description: String,
+        clear_annotation: bool,
+        reply: mpsc::SyncSender<Result<ManualStepResult, String>>,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct ManualStepResult {
+    pub step_index: usize,
+    pub step_count: usize,
+    pub visible_steps: usize,
+}
 
 // 按平台选择采集后端目录。非 macOS 一律走 windows 目录（当前为占位实现）。
 #[cfg(target_os = "macos")]
@@ -280,6 +311,13 @@ pub struct Session {
     pub paused_total_ms: u64,
     /// 本次录制开始前文档已有的步骤数量（用于统计本次新增步骤）。
     pub start_step_count: usize,
+    /// 当前录制会话代号；事件必须携带一致代号才会被接收。
+    pub session_id: u64,
+    /// 串行工作线程的任务发送端；停止录制时置空以排空并结束工作线程。
+    pub(crate) worker_tx: Option<mpsc::Sender<WorkerMsg>>,
+    pub(crate) worker_thread: Option<JoinHandle<()>>,
+    /// macOS 助手 stdout 读取线程；停止时先等待其结束再关闭工作线程。
+    pub(crate) reader_thread: Option<JoinHandle<()>>,
 }
 
 fn epoch_ms() -> u64 {
@@ -308,24 +346,64 @@ pub struct HelperStatus {
     pub available: bool,
 }
 
-/// 启动录制：交给平台后端真正拉起采集源。
+/// 启动录制：创建串行工作线程并交给平台后端真正拉起采集源。
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
+    let session_id;
     {
         let state = app.state::<AppState>();
+        let mut session = state.session.lock().unwrap();
+        if session.worker_tx.is_some() || session.reader_alive.load(Ordering::SeqCst) {
+            return Err("已有录制正在进行，请先结束当前录制".into());
+        }
         let base = state
             .store
             .load(&project_id)
             .map(|d| d.steps.len())
             .unwrap_or(0);
-        let mut session = state.session.lock().unwrap();
+        let next_id = NEXT_SESSION_ID.fetch_add(1, Ordering::SeqCst);
+        session_id = next_id;
+        set_active_session_id(next_id);
+        session.session_id = next_id;
+        session.project_id = project_id.clone();
         session.paused.store(false, Ordering::SeqCst);
         session.started_at_ms = epoch_ms();
         session.paused_at_ms = None;
         session.paused_total_ms = 0;
         session.start_step_count = base;
+        session.reader_alive.store(true, Ordering::SeqCst);
+        session.child = None;
+        session.stdin = None;
+        session.reader_thread = None;
+        session.worker_thread = None;
+
+        // 每次录制从干净的时间线与圈选形状开始。
+        let shape = state
+            .settings
+            .lock()
+            .unwrap()
+            .annotation_shape
+            .to_annotation_type();
+        {
+            let mut rec = state.recorder.lock().unwrap();
+            rec.reset();
+            rec.set_annotation_shape(shape);
+        }
+
+        let (tx, rx) = mpsc::channel::<WorkerMsg>();
+        let worker_app = app.clone();
+        let worker_project = project_id.clone();
+        let handle = thread::spawn(move || {
+            run_worker(worker_app, worker_project, session_id, rx);
+        });
+        session.worker_tx = Some(tx);
+        session.worker_thread = Some(handle);
     }
     platform::set_paused(false);
-    platform::start(app, project_id)
+    if let Err(e) = platform::start(app.clone(), project_id) {
+        shutdown_worker(&app);
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// 暂停 / 继续录制：暂停期间忽略输入事件并冻结录制时长。
@@ -346,31 +424,66 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
     platform::set_paused(paused);
 }
 
-/// 停止录制：先让平台后端停止采集，再清理可能存在的子进程。
+/// 停止录制：先让平台后端停止采集并排空其内部队列，再等助手读取线程结束，
+/// 最后关闭共享工作线程（排空已入队事件并落盘）。
 pub fn stop(app: &AppHandle) {
     platform::stop(app);
     let state = app.state::<AppState>();
-    let mut session = state.session.lock().unwrap();
-    if let Some(mut stdin) = session.stdin.take() {
+    let (stdin_opt, child_opt, reader_handle) = {
+        let mut session = state.session.lock().unwrap();
+        (
+            session.stdin.take(),
+            session.child.take(),
+            session.reader_thread.take(),
+        )
+    };
+    if let Some(mut stdin) = stdin_opt {
         let _ = stdin.write_all(b"stop\n");
         let _ = stdin.flush();
     }
-    if let Some(mut child) = session.child.take() {
+    if let Some(mut child) = child_opt {
         // 给助手一点时间自行退出，否则强杀。
+        let mut exited = false;
         for _ in 0..20 {
             if let Ok(Some(_)) = child.try_wait() {
-                return;
+                exited = true;
+                break;
             }
             thread::sleep(Duration::from_millis(25));
         }
-        let _ = child.kill();
-        let _ = child.wait();
+        if !exited {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
+    if let Some(handle) = reader_handle {
+        let _ = handle.join();
+    }
+    shut_down_worker_locked(&state);
+}
+
+fn shut_down_worker_locked(state: &tauri::State<'_, AppState>) {
+    let (tx, worker) = {
+        let mut session = state.session.lock().unwrap();
+        session.reader_alive.store(false, Ordering::SeqCst);
+        ACTIVE_SESSION_ID.store(0, Ordering::SeqCst);
+        (session.worker_tx.take(), session.worker_thread.take())
+    };
+    drop(tx);
+    if let Some(handle) = worker {
+        let _ = handle.join();
+    }
+}
+
+fn shutdown_worker(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    shut_down_worker_locked(&state);
 }
 
 /// 把已拉起的采集进程接入 Session，并在后台线程里解析其 stdout。
 ///
-/// 平台后端拿到子进程后调用它即可，事件处理逻辑在此统一完成。
+/// 平台后端拿到子进程后调用它即可。读取线程只负责解析与投递，
+/// 真正的步骤判定、合并与写盘全部由共享工作线程串行完成。
 pub(crate) fn run(
     app: AppHandle,
     project_id: String,
@@ -378,18 +491,20 @@ pub(crate) fn run(
     stdin: Option<ChildStdin>,
     stdout: ChildStdout,
 ) {
-    let reader_alive = {
+    let (reader_alive, session_id) = {
         let state = app.state::<AppState>();
         let mut session = state.session.lock().unwrap();
         session.child = Some(child);
         session.stdin = stdin;
         session.project_id = project_id.clone();
         session.reader_alive.store(true, Ordering::SeqCst);
-        session.reader_alive.clone()
+        (session.reader_alive.clone(), session.session_id)
     };
 
     let reader_alive_for_thread = reader_alive.clone();
-    thread::spawn(move || {
+    let app_for_reader = app.clone();
+    let project_for_reader = project_id.clone();
+    let handle = thread::spawn(move || {
         let buf = BufReader::new(stdout);
         for line in buf.lines() {
             let Ok(line) = line else { break };
@@ -397,14 +512,161 @@ pub(crate) fn run(
                 continue;
             }
             match serde_json::from_str::<HelperEvent>(&line) {
-                Ok(event) => handle_event(&app, &project_id, event),
+                Ok(event) => {
+                    submit_event(&app_for_reader, session_id, &project_for_reader, event);
+                }
                 Err(e) => {
-                    let _ = app.emit("sl://helper-error", format!("解析失败：{e}"));
+                    let _ = app_for_reader.emit("sl://helper-error", format!("解析失败：{e}"));
+                    let _ = app_for_reader.emit(
+                        "sl://recording-status",
+                        serde_json::json!({ "type": "error", "message": format!("采集事件解析失败：{e}") }),
+                    );
                 }
             }
         }
         reader_alive_for_thread.store(false, Ordering::SeqCst);
     });
+    let state = app.state::<AppState>();
+    let mut session = state.session.lock().unwrap();
+    // 仅当仍属于同一会话时保存读取线程句柄。
+    if session.session_id == session_id {
+        session.reader_thread = Some(handle);
+    }
+}
+
+/// 当前活跃录制会话代号（Windows 平台启动时用于把事件绑定到会话）。
+pub(crate) fn active_session_id() -> Option<u64> {
+    // 注意：该函数由平台后端在 `capture::start` 之后调用，此时会话已写入。
+    // 使用全局静态避免在无 AppHandle 的钩子入口额外传递状态。
+    ACTIVE_SESSION_ID.load(Ordering::SeqCst).into()
+}
+
+static ACTIVE_SESSION_ID: AtomicU64 = AtomicU64::new(0);
+
+/// 投递平台事件到共享工作线程；会话不匹配、已暂停或队列已关闭时丢弃，
+/// 并清理该事件已生成的截图，避免孤儿文件与串会话写入。
+pub(crate) fn submit_event(
+    app: &AppHandle,
+    session_id: u64,
+    project_id: &str,
+    event: HelperEvent,
+) -> bool {
+    let state = app.state::<AppState>();
+    let target = {
+        let session = state.session.lock().unwrap();
+        if session.session_id == session_id
+            && session.project_id == project_id
+            && session.reader_alive.load(Ordering::SeqCst)
+        {
+            session
+                .worker_tx
+                .clone()
+                .map(|tx| (tx, session.paused.load(Ordering::SeqCst)))
+        } else {
+            None
+        }
+    };
+    let Some((tx, paused)) = target else {
+        cleanup_event_shot(app, project_id, &event);
+        return false;
+    };
+    if paused && is_input_event(&event) {
+        cleanup_event_shot(app, project_id, &event);
+        return false;
+    }
+    match tx.send(WorkerMsg::Event(event)) {
+        Ok(()) => true,
+        Err(mpsc::SendError(msg)) => {
+            if let WorkerMsg::Event(ev) = msg {
+                cleanup_event_shot(app, project_id, &ev);
+            }
+            false
+        }
+    }
+}
+
+fn is_input_event(event: &HelperEvent) -> bool {
+    matches!(
+        event,
+        HelperEvent::Click { .. }
+            | HelperEvent::Key { .. }
+            | HelperEvent::Scroll { .. }
+            | HelperEvent::Selection { .. }
+            | HelperEvent::TextSelect { .. }
+            | HelperEvent::Zoom { .. }
+            | HelperEvent::Drag { .. }
+    )
+}
+
+fn event_shot_file(event: &HelperEvent) -> Option<&str> {
+    match event {
+        HelperEvent::Click { frame, .. }
+        | HelperEvent::Key { frame, .. }
+        | HelperEvent::Scroll { frame, .. }
+        | HelperEvent::Selection { frame, .. }
+        | HelperEvent::TextSelect { frame, .. }
+        | HelperEvent::Zoom { frame, .. }
+        | HelperEvent::Drag { frame, .. } => frame.as_deref(),
+        _ => None,
+    }
+}
+
+fn cleanup_event_shot(app: &AppHandle, project_id: &str, event: &HelperEvent) {
+    if let Some(file) = event_shot_file(event) {
+        let state = app.state::<AppState>();
+        if let Ok(path) = state.store.shot_path(project_id, file) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn cleanup_shot_file(app: &AppHandle, project_id: &str, file: &str) {
+    let state = app.state::<AppState>();
+    if let Ok(path) = state.store.shot_path(project_id, file) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// 将手动步骤（如屏幕标注）投递到同一串行工作线程，保证与录制事件共享
+/// 同一份内存文档与 StepRecorder，避免互相覆盖。
+pub fn submit_manual_step(
+    app: &AppHandle,
+    project_id: &str,
+    raw: RawClick,
+    title: String,
+    description: String,
+    clear_annotation: bool,
+) -> Result<ManualStepResult, String> {
+    let state = app.state::<AppState>();
+    let tx = {
+        let session = state.session.lock().unwrap();
+        if session.project_id != project_id
+            || !session.reader_alive.load(Ordering::SeqCst)
+        {
+            return Err("当前未在录制中，请先开始录制后再保存步骤".into());
+        }
+        session
+            .worker_tx
+            .clone()
+            .ok_or_else(|| "录制管线尚未就绪".to_string())?
+    };
+    let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+    tx.send(WorkerMsg::Manual {
+        raw,
+        title,
+        description,
+        clear_annotation,
+        reply: reply_tx,
+    })
+    .map_err(|_| "录制管线已停止".to_string())?;
+    reply_rx
+        .recv_timeout(Duration::from_secs(8))
+        .map_err(|_| "保存步骤超时".to_string())?
+}
+
+/// 会话开始时更新全局活跃会话代号（供 Windows 后端绑定事件）。
+fn set_active_session_id(id: u64) {
+    ACTIVE_SESSION_ID.store(id, Ordering::SeqCst);
 }
 
 /// 主动触发系统授权请求（平台另实现）。
@@ -486,291 +748,521 @@ pub fn check_permissions(app: &AppHandle) -> HelperStatus {
     }
 }
 
-pub(crate) fn handle_event(app: &AppHandle, project_id: &str, event: HelperEvent) {
-    let state = app.state::<AppState>();
-    if matches!(
-        event,
-        HelperEvent::Click { .. }
-            | HelperEvent::Key { .. }
-            | HelperEvent::Scroll { .. }
-            | HelperEvent::Selection { .. }
-            | HelperEvent::TextSelect { .. }
-            | HelperEvent::Zoom { .. }
-            | HelperEvent::Drag { .. }
-    ) {
-        let paused = state.session.lock().unwrap().paused.load(Ordering::SeqCst);
-        if paused {
-            return;
+/// 共享工作线程的状态：持有当前会话的内存文档与待落盘标记。
+struct WorkerState {
+    app: AppHandle,
+    project_id: String,
+    doc: Option<Document>,
+    dirty: bool,
+    added: bool,
+}
+
+fn sanitize_target(target: &mut Option<TargetInfo>, redactions: &mut Vec<Rect>) {
+    let Some(t) = target.as_mut() else { return };
+    if privacy::looks_secret(&t.role, &t.name) {
+        if redactions.is_empty() {
+            if let Some(b) = t.bounds.filter(|b| !b.is_empty()) {
+                redactions.push(b);
+            }
+        }
+        t.name = "敏感输入框".into();
+        t.description = "已隐藏的敏感控件".into();
+        t.path = "已隐藏的敏感控件".into();
+    }
+}
+
+impl WorkerState {
+    fn ensure_doc(&mut self) -> Result<(), String> {
+        if self.doc.is_none() {
+            let state = self.app.state::<AppState>();
+            let doc = state
+                .store
+                .load(&self.project_id)
+                .map_err(|e| format!("读取录制文档失败：{e}"))?;
+            self.doc = Some(doc);
+        }
+        Ok(())
+    }
+
+    fn drop_shot(&self, file: Option<&str>) {
+        if let Some(f) = file {
+            cleanup_shot_file(&self.app, &self.project_id, f);
         }
     }
-    match event {
-        HelperEvent::Started { ax_trusted, screen_trusted, screens } => {
-            if let Ok(mut doc) = state.store.load(project_id) {
-                doc.screens = screens
-                    .iter()
-                    .map(|s| ScreenInfo {
-                        index: s.index,
-                        scale_factor: s.scale,
-                        x: s.x,
-                        y: s.y,
-                        w: s.w,
-                        h: s.h,
-                    })
-                    .collect();
-                let _ = state.store.write_document(&doc);
+
+    fn emit_error(&self, message: String) {
+        let _ = self.app.emit(
+            "sl://recording-status",
+            serde_json::json!({ "type": "error", "message": message }),
+        );
+    }
+
+    /// 将内存文档落盘（节流/批量后统一调用）；失败时保留 dirty 以便下次重试。
+    fn flush(&mut self) -> Result<usize, String> {
+        let Some(doc) = self.doc.as_ref() else {
+            self.dirty = false;
+            self.added = false;
+            return Ok(0);
+        };
+        let count = doc.steps.len();
+        let state = self.app.state::<AppState>();
+        let _guard = state.doc_lock.lock().unwrap();
+        match state.store.write_document(doc) {
+            Ok(()) => {
+                let emitted = self.added;
+                self.dirty = false;
+                self.added = false;
+                if emitted {
+                    let _ = self
+                        .app
+                        .emit("sl://step-added", serde_json::json!({ "count": count }));
+                }
+                Ok(count)
             }
-            let _ = app.emit(
-                "sl://recording-status",
-                serde_json::json!({
-                    "type": "started",
-                    "axTrusted": ax_trusted,
-                    "screenTrusted": screen_trusted,
-                }),
-            );
+            Err(e) => {
+                let msg = format!("保存录制步骤失败：{e}");
+                self.emit_error(msg.clone());
+                Err(msg)
+            }
         }
-        HelperEvent::Click { kind, x, y, t, screen_index, scale, frame, frame_bounds, target, redact } => {
-            let step_kind = match kind.as_str() {
-                "double" => StepKind::DoubleClick,
-                "right" => StepKind::RightClick,
-                _ => StepKind::Click,
-            };
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            // 截图缺失时用该屏幕的虚拟边界兜底，保证"每次点击都成步"。
-            // 只有当既没有帧边界、文档里也找不到该屏幕信息时才放弃。
-            let frame_rect = match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
-                Some(r) => r,
-                None => match doc.screens.iter().find(|s| s.index == screen_index) {
-                    Some(s) => s.bounds(),
-                    None => return,
-                },
-            };
-            let target_info = target.map(|t| TargetInfo {
-                role: t.role,
-                name: t.name,
-                description: t.description,
-                path: t.path,
-                bounds: t.bounds.map(|b| b.to_rect()),
-            });
-            let click = RawClick {
-                kind: step_kind,
-                x,
-                y,
-                t_ms: t,
-                target: target_info,
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: true,
-            };
-            let redactions: Vec<Rect> = redact.iter().map(|r| r.to_rect()).collect();
-            {
+    }
+
+    fn process_manual(
+        &mut self,
+        raw: RawClick,
+        title: String,
+        description: String,
+        clear_annotation: bool,
+        reply: mpsc::SyncSender<Result<ManualStepResult, String>>,
+    ) {
+        let result = (|| -> Result<ManualStepResult, String> {
+            self.ensure_doc()?;
+            let state = self.app.state::<AppState>();
+            let idx = {
                 let mut rec = state.recorder.lock().unwrap();
-                rec.push_click(&mut doc, click, &redactions);
+                let doc = self.doc.as_mut().unwrap();
+                rec.push_click(doc, raw, &[])
+                    .ok_or_else(|| "写入手动步骤失败".to_string())?
+            };
+            let (step_count, visible_steps) = {
+                let doc = self.doc.as_mut().unwrap();
+                if let Some(step) = doc.steps.get_mut(idx) {
+                    step.kind = StepKind::Manual;
+                    step.title = title;
+                    step.description = description;
+                    if clear_annotation {
+                        step.annotation = None;
+                        step.manual_annotations.clear();
+                    }
+                }
+                doc.touch();
+                (
+                    doc.steps.len(),
+                    doc.steps.iter().filter(|s| !s.hidden).count(),
+                )
+            };
+            self.dirty = true;
+            self.added = true;
+            self.flush()?;
+            Ok(ManualStepResult {
+                step_index: idx,
+                step_count,
+                visible_steps,
+            })
+        })();
+        let _ = reply.send(result);
+    }
+
+    fn process(&mut self, msg: WorkerMsg) {
+        match msg {
+            WorkerMsg::Event(event) => {
+                if let Err(e) = self.apply_event(event) {
+                    self.emit_error(e);
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
+            WorkerMsg::Manual {
+                raw,
+                title,
+                description,
+                clear_annotation,
+                reply,
+            } => self.process_manual(raw, title, description, clear_annotation, reply),
         }
-        HelperEvent::Key { combo, t, screen_index, scale, frame, frame_bounds } => {
-            let key = steplens_core::events::RawKey {
-                combo,
-                t_ms: t,
-                shot_file: frame,
-                frame_bounds: frame_bounds.map(|r| r.to_rect()).unwrap_or_default(),
-                screen_index,
-                scale_factor: scale,
-            };
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_key(&mut doc, key);
+    }
+
+    fn apply_event(&mut self, event: HelperEvent) -> Result<(), String> {
+        let shot_file = event_shot_file(&event).map(|s| s.to_string());
+        match event {
+            HelperEvent::Started { ax_trusted, screen_trusted, screens } => {
+                self.ensure_doc()?;
+                {
+                    let doc = self.doc.as_mut().unwrap();
+                    doc.screens = screens
+                        .iter()
+                        .map(|s| ScreenInfo {
+                            index: s.index,
+                            scale_factor: s.scale,
+                            x: s.x,
+                            y: s.y,
+                            w: s.w,
+                            h: s.h,
+                        })
+                        .collect();
+                }
+                self.dirty = true;
+                let _ = self.app.emit(
+                    "sl://recording-status",
+                    serde_json::json!({
+                        "type": "started",
+                        "axTrusted": ax_trusted,
+                        "screenTrusted": screen_trusted,
+                    }),
+                );
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
-        }
-        HelperEvent::Scroll { x, y, t, screen_index, scale, frame, frame_bounds } => {
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            // 截图缺失时用屏幕边界兜底，保证每次滚动也成步。
-            let frame_rect = match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
-                Some(r) => r,
-                None => match doc.screens.iter().find(|s| s.index == screen_index) {
-                    Some(s) => s.bounds(),
-                    None => return,
-                },
-            };
-            let click = RawClick {
-                kind: StepKind::Scroll,
-                x,
-                y,
-                t_ms: t,
-                target: None,
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: true,
-            };
-            let added = {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_click(&mut doc, click, &[])
-            };
-            // 连滚合并会返回 None：不写盘、不通知前端，避免刷新风暴。
-            if added.is_none() {
-                return;
+            HelperEvent::Click { kind, x, y, t, screen_index, scale, frame, frame_bounds, target, redact } => {
+                let step_kind = match kind.as_str() {
+                    "double" => StepKind::DoubleClick,
+                    "right" => StepKind::RightClick,
+                    _ => StepKind::Click,
+                };
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
+                        Some(r) => r,
+                        None => match doc.screens.iter().find(|s| s.index == screen_index) {
+                            Some(s) => s.bounds(),
+                            None => {
+                                self.drop_shot(shot_file.as_deref());
+                                return Ok(());
+                            }
+                        },
+                    }
+                };
+                let mut target_info = target.map(helper_target_to_target);
+                let mut redactions: Vec<Rect> = redact.iter().map(|r| r.to_rect()).collect();
+                sanitize_target(&mut target_info, &mut redactions);
+                let click = RawClick {
+                    kind: step_kind,
+                    x,
+                    y,
+                    t_ms: t,
+                    target: target_info,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: true,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_click(self.doc.as_mut().unwrap(), click, &redactions)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
-        }
-        HelperEvent::Selection { x, y, t, screen_index, scale, frame, frame_bounds, target, items } => {
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            let frame_rect = frame_bounds
-                .map(|r| r.to_rect())
-                .filter(|r| !r.is_empty())
-                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
-                .unwrap_or_default();
-            let raw = RawSelection {
-                x,
-                y,
-                t_ms: t,
-                items: items
-                    .into_iter()
-                    .map(|it| steplens_core::SelectionItem {
-                        name: it.name,
-                        role: it.role,
-                        state: it.state,
-                    })
-                    .collect(),
-                target: target.map(helper_target_to_target),
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: true,
-            };
-            {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_selection(&mut doc, raw);
+            HelperEvent::Key { combo, t, screen_index, scale, frame, frame_bounds } => {
+                self.ensure_doc()?;
+                let key = RawKey {
+                    combo,
+                    t_ms: t,
+                    shot_file: frame,
+                    frame_bounds: frame_bounds.map(|r| r.to_rect()).unwrap_or_default(),
+                    screen_index,
+                    scale_factor: scale,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_key(self.doc.as_mut().unwrap(), key)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
-        }
-        HelperEvent::TextSelect { x, y, t, screen_index, scale, frame, frame_bounds, target, text, rect } => {
-            if text.trim().is_empty() {
-                return;
+            HelperEvent::Scroll { x, y, t, screen_index, scale, frame, frame_bounds } => {
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    match frame_bounds.map(|r| r.to_rect()).filter(|r| !r.is_empty()) {
+                        Some(r) => r,
+                        None => match doc.screens.iter().find(|s| s.index == screen_index) {
+                            Some(s) => s.bounds(),
+                            None => {
+                                self.drop_shot(shot_file.as_deref());
+                                return Ok(());
+                            }
+                        },
+                    }
+                };
+                let click = RawClick {
+                    kind: StepKind::Scroll,
+                    x,
+                    y,
+                    t_ms: t,
+                    target: None,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: true,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_click(self.doc.as_mut().unwrap(), click, &[])
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            let frame_rect = frame_bounds
-                .map(|r| r.to_rect())
-                .filter(|r| !r.is_empty())
-                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
-                .unwrap_or_default();
-            let raw = RawTextSelect {
-                text,
-                rect: rect.map(|r| r.to_rect()),
-                x,
-                y,
-                t_ms: t,
-                target: target.map(helper_target_to_target),
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: false,
-            };
-            {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_text_select(&mut doc, raw);
+            HelperEvent::Selection { x, y, t, screen_index, scale, frame, frame_bounds, target, items } => {
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    frame_bounds
+                        .map(|r| r.to_rect())
+                        .filter(|r| !r.is_empty())
+                        .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                        .unwrap_or_default()
+                };
+                let mut target_info = target.map(helper_target_to_target);
+                let mut redactions: Vec<Rect> = Vec::new();
+                sanitize_target(&mut target_info, &mut redactions);
+                let raw = RawSelection {
+                    x,
+                    y,
+                    t_ms: t,
+                    items: items
+                        .into_iter()
+                        .map(|it| steplens_core::SelectionItem {
+                            name: it.name,
+                            role: it.role,
+                            state: it.state,
+                        })
+                        .collect(),
+                    target: target_info,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: true,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_selection(self.doc.as_mut().unwrap(), raw)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
-        }
-        HelperEvent::Zoom { x, y, t, screen_index, scale, frame, frame_bounds, target, direction, method, delta } => {
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            let frame_rect = frame_bounds
-                .map(|r| r.to_rect())
-                .filter(|r| !r.is_empty())
-                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
-                .unwrap_or_default();
-            let raw = RawZoom {
-                direction,
-                method,
-                delta,
-                x,
-                y,
-                t_ms: t,
-                target: target.map(helper_target_to_target),
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: true,
-            };
-            let added = {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_zoom(&mut doc, raw)
-            };
-            if added.is_none() {
-                return;
+            HelperEvent::TextSelect { x, y, t, screen_index, scale, frame, frame_bounds, target, text, rect } => {
+                if text.trim().is_empty() {
+                    self.drop_shot(shot_file.as_deref());
+                    return Ok(());
+                }
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    frame_bounds
+                        .map(|r| r.to_rect())
+                        .filter(|r| !r.is_empty())
+                        .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                        .unwrap_or_default()
+                };
+                let text = if privacy::contains_sensitive_hint(&text) {
+                    "[疑似敏感文本，已隐藏]".to_string()
+                } else {
+                    text
+                };
+                let mut target_info = target.map(helper_target_to_target);
+                let mut redactions: Vec<Rect> = Vec::new();
+                sanitize_target(&mut target_info, &mut redactions);
+                let raw = RawTextSelect {
+                    text,
+                    rect: rect.map(|r| r.to_rect()),
+                    x,
+                    y,
+                    t_ms: t,
+                    target: target_info,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: false,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_text_select(self.doc.as_mut().unwrap(), raw)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
-        }
-        HelperEvent::Drag { from_x, from_y, to_x, to_y, t, screen_index, scale, frame, frame_bounds, target } => {
-            let mut doc = match state.store.load(project_id) {
-                Ok(d) => d,
-                Err(_) => return,
-            };
-            let frame_rect = frame_bounds
-                .map(|r| r.to_rect())
-                .filter(|r| !r.is_empty())
-                .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
-                .unwrap_or_default();
-            let raw = RawDrag {
-                from_x,
-                from_y,
-                to_x,
-                to_y,
-                t_ms: t,
-                target: target.map(helper_target_to_target),
-                shot_file: frame,
-                frame_bounds: frame_rect,
-                screen_index,
-                scale_factor: scale,
-                pre_action: false,
-            };
-            {
-                let mut rec = state.recorder.lock().unwrap();
-                rec.push_drag(&mut doc, raw);
+            HelperEvent::Zoom { x, y, t, screen_index, scale, frame, frame_bounds, target, direction, method, delta } => {
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    frame_bounds
+                        .map(|r| r.to_rect())
+                        .filter(|r| !r.is_empty())
+                        .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                        .unwrap_or_default()
+                };
+                let mut target_info = target.map(helper_target_to_target);
+                let mut redactions: Vec<Rect> = Vec::new();
+                sanitize_target(&mut target_info, &mut redactions);
+                let raw = RawZoom {
+                    direction,
+                    method,
+                    delta,
+                    x,
+                    y,
+                    t_ms: t,
+                    target: target_info,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: true,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_zoom(self.doc.as_mut().unwrap(), raw)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
             }
-            let _ = state.store.write_document(&doc);
-            let _ = app.emit("sl://step-added", step_count(&doc));
+            HelperEvent::Drag { from_x, from_y, to_x, to_y, t, screen_index, scale, frame, frame_bounds, target } => {
+                self.ensure_doc()?;
+                let frame_rect = {
+                    let doc = self.doc.as_ref().unwrap();
+                    frame_bounds
+                        .map(|r| r.to_rect())
+                        .filter(|r| !r.is_empty())
+                        .or_else(|| doc.screens.iter().find(|s| s.index == screen_index).map(|s| s.bounds()))
+                        .unwrap_or_default()
+                };
+                let mut target_info = target.map(helper_target_to_target);
+                let mut redactions: Vec<Rect> = Vec::new();
+                sanitize_target(&mut target_info, &mut redactions);
+                let raw = RawDrag {
+                    from_x,
+                    from_y,
+                    to_x,
+                    to_y,
+                    t_ms: t,
+                    target: target_info,
+                    shot_file: frame,
+                    frame_bounds: frame_rect,
+                    screen_index,
+                    scale_factor: scale,
+                    pre_action: false,
+                };
+                let added = {
+                    let state = self.app.state::<AppState>();
+                    let mut rec = state.recorder.lock().unwrap();
+                    rec.push_drag(self.doc.as_mut().unwrap(), raw)
+                };
+                if added.is_some() {
+                    self.dirty = true;
+                    self.added = true;
+                } else {
+                    self.drop_shot(shot_file.as_deref());
+                }
+            }
+            HelperEvent::Status { message } => {
+                let _ = self.app.emit(
+                    "sl://recording-status",
+                    serde_json::json!({ "type": "status", "message": message }),
+                );
+            }
+            HelperEvent::Error { message } => {
+                let _ = self.app.emit(
+                    "sl://recording-status",
+                    serde_json::json!({ "type": "error", "message": message }),
+                );
+            }
+            HelperEvent::Ended { reason } => {
+                let _ = self.app.emit(
+                    "sl://recording-status",
+                    serde_json::json!({ "type": "ended", "reason": reason }),
+                );
+            }
         }
-        HelperEvent::Status { message } => {
-            let _ = app.emit("sl://recording-status", serde_json::json!({ "type": "status", "message": message }));
-        }
-        HelperEvent::Error { message } => {
-            let _ = app.emit("sl://recording-status", serde_json::json!({ "type": "error", "message": message }));
-        }
-        HelperEvent::Ended { reason } => {
-            let _ = app.emit("sl://recording-status", serde_json::json!({ "type": "ended", "reason": reason }));
+        Ok(())
+    }
+}
+
+/// 串行工作线程主循环：按 FIFO 处理事件，短时间内的多条事件合并成一批后
+/// 一次性落盘，减少整份文档的重复序列化；停止时排空队列并做最终 flush。
+fn run_worker(
+    app: AppHandle,
+    project_id: String,
+    _session_id: u64,
+    rx: mpsc::Receiver<WorkerMsg>,
+) {
+    let mut ws = WorkerState {
+        app,
+        project_id,
+        doc: None,
+        dirty: false,
+        added: false,
+    };
+    loop {
+        match rx.recv_timeout(Duration::from_millis(180)) {
+            Ok(first) => {
+                ws.process(first);
+                let mut processed = 1;
+                while processed < 64 {
+                    match rx.try_recv() {
+                        Ok(msg) => {
+                            ws.process(msg);
+                            processed += 1;
+                        }
+                        Err(mpsc::TryRecvError::Empty) => break,
+                        Err(mpsc::TryRecvError::Disconnected) => break,
+                    }
+                }
+                if ws.dirty {
+                    let _ = ws.flush();
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if ws.dirty {
+                    let _ = ws.flush();
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                if ws.dirty {
+                    let _ = ws.flush();
+                }
+                break;
+            }
         }
     }
 }

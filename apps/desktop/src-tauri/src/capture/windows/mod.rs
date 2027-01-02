@@ -1,6 +1,6 @@
 //! Windows 采集后端。
 //!
-//! 只做平台相关的事，产出的数据接入共享事件管线（`super::handle_event`）：
+//! 只做平台相关的事，产出的数据接入共享事件管线（`super::submit_event`）：
 //!   - 全局事件：`SetWindowsHookEx` 的 `WH_MOUSE_LL` / `WH_KEYBOARD_LL`
 //!   - 控件信息：UI Automation `ElementFromPoint`
 //!   - 截帧：GDI `BitBlt` 抓取点击所在显示器一帧
@@ -11,7 +11,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
@@ -20,8 +21,8 @@ use windows::Win32::Foundation::{CloseHandle, HINSTANCE, HWND, LPARAM, LRESULT, 
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
-    GetMonitorInfoW, MonitorFromPoint, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, HDC,
-    HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST, SRCCOPY,
+    GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, HDC,
+    HMONITOR, MONITORINFO, SRCCOPY,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -45,9 +46,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW,
     GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, PostThreadMessageW,
     SetWindowDisplayAffinity, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    WindowFromPoint, GA_ROOT, HHOOK, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, SM_CXDOUBLECLK,
-    SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WindowFromPoint, GA_ROOT, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
+    MSLLHOOKSTRUCT, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WDA_EXCLUDEFROMCAPTURE, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT,
+    WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 use steplens_core::Rect;
@@ -59,25 +61,41 @@ use super::{HelperEvent, HelperRect, HelperScreen, HelperSelectionItem, HelperTa
 // 全局状态
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, Default)]
+struct Mods {
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+    win: bool,
+}
+
+/// 低级钩子回调只负责采样并入队的轻量消息；UIA / 截屏 / 判定全部在工作线程完成。
+enum HookMsg {
+    LeftDown { pt: POINT, time: u32, mods: Mods },
+    LeftUp { pt: POINT, time: u32 },
+    RightDown { pt: POINT, time: u32 },
+    Wheel { pt: POINT, time: u32, delta: f64, ctrl: bool },
+    KeyDown { vk: u16, time: u32, mods: Mods, pt: POINT },
+}
+
 struct Backend {
-    app: AppHandle,
-    project_id: String,
-    shots_dir: PathBuf,
-    running: Arc<AtomicBool>,
-    hook_thread: Arc<AtomicU32>,
+    hook_thread_id: Arc<AtomicU32>,
+    hook_handle: Option<JoinHandle<()>>,
+    worker_handle: Option<JoinHandle<()>>,
 }
 
 static BACKEND: Mutex<Option<Backend>> = Mutex::new(None);
 static HOOKS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+static WIN_TX: Mutex<Option<mpsc::Sender<HookMsg>>> = Mutex::new(None);
 static FRAME_COUNTER: AtomicU64 = AtomicU64::new(0);
-/// 双击判定：上次点击的 (time, x, y, 连击计数)。
+/// 双击判定：上次已确认点击的 (time, x, y, 连击计数)。
 static LAST_CLICK: Mutex<(u32, i32, i32, u32)> = Mutex::new((0, 0, 0, 0));
-/// 滚轮去抖：一次滚动手势会产生大量高频 wheel 消息，窗口内的直接丢弃，
-/// 避免为每个消息都做一次截图与步骤写入。
-const WHEEL_COALESCE_MS: u32 = 700;
+/// 滚轮去抖：一次滚动手势会产生大量高频 wheel 消息，窗口内的直接丢弃。
+/// 与核心合并窗口保持 800ms 一致，避免“平台放行、核心丢弃”造成孤儿截图。
+const WHEEL_COALESCE_MS: u32 = 800;
 static LAST_WHEEL_MS: AtomicU32 = AtomicU32::new(0);
-/// 缩放（Ctrl+滚轮 / 缩放快捷键）去抖窗口，避免高分辨率滚轮刷屏。
-const ZOOM_COALESCE_MS: u32 = 600;
+/// 缩放（Ctrl+滚轮 / 缩放快捷键）去抖窗口；统一使用钩子 tick 时钟。
+const ZOOM_COALESCE_MS: u32 = 800;
 static LAST_ZOOM_MS: AtomicU32 = AtomicU32::new(0);
 /// 判定拖动的最小位移（像素）。
 const DRAG_THRESHOLD: f64 = 8.0;
@@ -87,6 +105,8 @@ const SELECTION_SETTLE_MS: u64 = 140;
 static INPUT_SUPPRESSED: AtomicBool = AtomicBool::new(false);
 /// 录制暂停期间忽略钩子事件。
 static RECORDING_PAUSED: AtomicBool = AtomicBool::new(false);
+/// 按键按住状态：用于过滤键盘自动连发（keyDown 重复），keyUp 时清除。
+static HELD_VKS: Mutex<[bool; 256]> = Mutex::new([false; 256]);
 
 pub fn set_input_suppressed(suppressed: bool) {
     INPUT_SUPPRESSED.store(suppressed, Ordering::SeqCst);
@@ -94,20 +114,31 @@ pub fn set_input_suppressed(suppressed: bool) {
 
 pub fn set_paused(paused: bool) {
     RECORDING_PAUSED.store(paused, Ordering::SeqCst);
+    if paused {
+        // 暂停期间不保留按下中的状态，恢复后重新开始一次完整操作。
+        reset_hook_state();
+    }
 }
 
 /// 按下后等待抬起再判定是点击 / 选择 / 文字选中 / 拖动的暂存状态。
 struct PendingLeft {
     down: POINT,
+    hook_time: u32,
     t_ms: u64,
-    kind: String,
     target: Option<UiaTarget>,
-    ctrl: bool,
-    shift: bool,
-    shot_rx: mpsc::Receiver<Option<Shot>>,
+    shot: Option<CaptureResult>,
 }
 
 static PENDING_LEFT: Mutex<Option<PendingLeft>> = Mutex::new(None);
+
+fn reset_hook_state() {
+    PENDING_LEFT.lock().unwrap().take();
+    *LAST_CLICK.lock().unwrap() = (0, 0, 0, 0);
+    LAST_WHEEL_MS.store(0, Ordering::Relaxed);
+    LAST_ZOOM_MS.store(0, Ordering::Relaxed);
+    let mut held = HELD_VKS.lock().unwrap();
+    *held = [false; 256];
+}
 
 // ---------------------------------------------------------------------------
 // 平台接口
@@ -139,9 +170,20 @@ pub fn exclude_overlay_from_capture(title: &str) {
     }
 }
 
-/// 某点是否落在本进程的窗口上（用于跳过对自身悬浮窗/主窗的录制）。
+/// 某点是否落在本进程的窗口上（用于跳过对自身悬浮窗/主窗的点击录制）。
 unsafe fn is_self_point(pt: POINT) -> bool {
     let hwnd = WindowFromPoint(pt);
+    if hwnd.is_invalid() {
+        return false;
+    }
+    let mut pid: u32 = 0;
+    let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    pid == GetCurrentProcessId()
+}
+
+/// 当前前台窗口是否属于本进程（用于键盘 / 缩放快捷键过滤，而不是用光标位置）。
+unsafe fn foreground_is_self() -> bool {
+    let hwnd = GetForegroundWindow();
     if hwnd.is_invalid() {
         return false;
     }
@@ -163,21 +205,13 @@ pub fn init_process() {
 
 pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
     RECORDING_PAUSED.store(false, Ordering::SeqCst);
+    reset_hook_state();
     let shots_dir = {
         let state = app.state::<AppState>();
         state.store.shots_dir(&project_id).map_err(|e| e.to_string())?
     };
-    std::fs::create_dir_all(&shots_dir).map_err(|e| e.to_string())?;
-
-    let running = Arc::new(AtomicBool::new(true));
-    let hook_thread = Arc::new(AtomicU32::new(0));
-
-    {
-        let state = app.state::<AppState>();
-        let mut session = state.session.lock().unwrap();
-        session.reader_alive.store(true, Ordering::SeqCst);
-        session.project_id = project_id.clone();
-    }
+    std::fs::create_dir_all(&shots_dir).map_err(|e| format!("创建截图目录失败：{e}"))?;
+    let session_id = super::active_session_id().ok_or_else(|| "录制会话尚未就绪".to_string())?;
 
     // 先登记显示器信息，让文档拿到 screens（后续坐标换算依赖它）。
     let screens = monitors()
@@ -192,34 +226,47 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
             h: m.h as f64,
         })
         .collect();
-    super::handle_event(
-        &app,
-        &project_id,
-        HelperEvent::Started { ax_trusted: true, screen_trusted: true, screens },
-    );
 
-    *BACKEND.lock().unwrap() = Some(Backend {
-        app: app.clone(),
-        project_id,
-        shots_dir,
-        running: running.clone(),
-        hook_thread: hook_thread.clone(),
+    let (tx, rx) = mpsc::channel::<HookMsg>();
+
+    let worker_app = app.clone();
+    let worker_project = project_id.clone();
+    let worker_shots = shots_dir.clone();
+    let worker_handle = std::thread::spawn(move || {
+        unsafe {
+            win_worker(worker_app, worker_project, session_id, worker_shots, rx);
+        }
     });
 
-    std::thread::spawn(move || unsafe {
+    let hook_thread_id = Arc::new(AtomicU32::new(0));
+    let tid_for_thread = hook_thread_id.clone();
+    let (setup_tx, setup_rx) = mpsc::channel::<Result<(), String>>();
+    let hook_handle = std::thread::spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let tid = GetCurrentThreadId();
-        hook_thread.store(tid, Ordering::SeqCst);
+        tid_for_thread.store(tid, Ordering::SeqCst);
 
         let hinst = GetModuleHandleW(None).map(|h| HINSTANCE(h.0)).unwrap_or_default();
-        let mut hooks = Vec::new();
-        if let Ok(h) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), Some(hinst), 0) {
-            hooks.push(h.0 as isize);
+        let mouse = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), Some(hinst), 0);
+        let keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), Some(hinst), 0);
+        match (mouse, keyboard) {
+            (Ok(m), Ok(k)) => {
+                *HOOKS.lock().unwrap() = vec![m.0 as isize, k.0 as isize];
+                let _ = setup_tx.send(Ok(()));
+            }
+            (Err(me), k) => {
+                if let Ok(k) = k {
+                    let _ = UnhookWindowsHookEx(k);
+                }
+                let _ = setup_tx.send(Err(format!("安装鼠标钩子失败：{me}")));
+                return;
+            }
+            (Ok(m), Err(ke)) => {
+                let _ = UnhookWindowsHookEx(m);
+                let _ = setup_tx.send(Err(format!("安装键盘钩子失败：{ke}")));
+                return;
+            }
         }
-        if let Ok(h) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), Some(hinst), 0) {
-            hooks.push(h.0 as isize);
-        }
-        *HOOKS.lock().unwrap() = hooks;
 
         // 低级钩子需要消息循环才能持续收到回调。
         let mut msg = MSG::default();
@@ -233,63 +280,139 @@ pub fn start(app: AppHandle, project_id: String) -> Result<(), String> {
         }
     });
 
+    let setup = setup_rx
+        .recv_timeout(Duration::from_secs(3))
+        .unwrap_or_else(|_| Err("安装全局输入钩子超时".to_string()));
+    if let Err(e) = setup {
+        // 先丢弃发送端，Windows 工作线程才会排空退出，随后再 join。
+        drop(tx);
+        let tid = hook_thread_id.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe {
+                let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
+            }
+        }
+        let _ = worker_handle.join();
+        let _ = hook_handle.join();
+        return Err(e);
+    }
+
+    // 钩子安装成功后再登记 Started 并开放钩子入口，保证事件不会先于 Started。
+    super::submit_event(
+        &app,
+        session_id,
+        &project_id,
+        HelperEvent::Started { ax_trusted: true, screen_trusted: true, screens },
+    );
+    *WIN_TX.lock().unwrap() = Some(tx);
+
+    *BACKEND.lock().unwrap() = Some(Backend {
+        hook_thread_id,
+        hook_handle: Some(hook_handle),
+        worker_handle: Some(worker_handle),
+    });
+
     Ok(())
 }
 
-pub fn stop(app: &AppHandle) {
-    let tid = {
-        let mut guard = BACKEND.lock().unwrap();
-        match guard.take() {
-            Some(b) => {
-                b.running.store(false, Ordering::SeqCst);
-                b.hook_thread.load(Ordering::SeqCst)
+pub fn stop(_app: &AppHandle) {
+    let backend = BACKEND.lock().unwrap().take();
+    // 先断开钩子入口与工作线程的连接（Receiver 仍会排空已经入队的消息）。
+    *WIN_TX.lock().unwrap() = None;
+    if let Some(b) = backend {
+        let tid = b.hook_thread_id.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe {
+                let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
             }
-            None => 0,
         }
-    };
-    if tid != 0 {
-        unsafe {
-            let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
+        if let Some(h) = b.hook_handle {
+            let _ = h.join();
+        }
+        if let Some(h) = b.worker_handle {
+            let _ = h.join();
         }
     }
-    let state = app.state::<AppState>();
-    state.session.lock().unwrap().reader_alive.store(false, Ordering::SeqCst);
+    reset_hook_state();
 }
 
 // ---------------------------------------------------------------------------
-// 钩子回调
+// 低级钩子回调：只做采样 + 入队，绝不做 UIA/截图/磁盘/线程创建等重逻辑
 // ---------------------------------------------------------------------------
+
+fn in_hook_skip_state() -> bool {
+    INPUT_SUPPRESSED.load(Ordering::SeqCst) || RECORDING_PAUSED.load(Ordering::SeqCst)
+}
+
+fn key_down(vk: i32) -> bool {
+    unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
+}
+
+fn current_mods() -> Mods {
+    Mods {
+        ctrl: key_down(0x11),
+        alt: key_down(0x12),
+        shift: key_down(0x10),
+        win: key_down(0x5B) || key_down(0x5C),
+    }
+}
+
+fn send_hook_msg(msg: HookMsg) {
+    if let Ok(guard) = WIN_TX.lock() {
+        if let Some(tx) = guard.as_ref() {
+            let _ = tx.send(msg);
+        }
+    }
+}
 
 unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code < 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    if INPUT_SUPPRESSED.load(Ordering::SeqCst) || RECORDING_PAUSED.load(Ordering::SeqCst) {
+    let msg = wparam.0 as u32;
+    // 左键抬起始终投递（用于清理按下暂存），其余在暂停/抑制期间跳过。
+    if msg == WM_LBUTTONUP {
+        let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+        if info.flags & LLMHF_INJECTED == 0 && !in_hook_skip_state() {
+            send_hook_msg(HookMsg::LeftUp { pt: info.pt, time: info.time });
+        }
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    let msg = wparam.0 as u32;
+    if in_hook_skip_state() {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+    let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
+    // 过滤模拟/注入事件（远程控制、自动化脚本），避免与人工步骤混杂。
+    if info.flags & LLMHF_INJECTED != 0 {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
     match msg {
         WM_LBUTTONDOWN => {
-            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
-            handle_left_down(&info);
-        }
-        WM_LBUTTONUP => {
-            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
-            handle_left_up(&info);
+            if is_self_point(info.pt) {
+                return CallNextHookEx(None, code, wparam, lparam);
+            }
+            send_hook_msg(HookMsg::LeftDown {
+                pt: info.pt,
+                time: info.time,
+                mods: current_mods(),
+            });
         }
         WM_RBUTTONDOWN => {
-            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
-            handle_right_down(&info);
+            if is_self_point(info.pt) {
+                return CallNextHookEx(None, code, wparam, lparam);
+            }
+            send_hook_msg(HookMsg::RightDown { pt: info.pt, time: info.time });
         }
         WM_MOUSEWHEEL => {
-            let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
-            let delta = ((info.mouseData >> 16) as u16 as i16) as f64;
-            let ctrl = key_down(0x11);
-            if ctrl && delta != 0.0 {
-                handle_zoom_wheel(&info, delta);
-            } else {
-                handle_scroll(lparam);
+            if is_self_point(info.pt) {
+                return CallNextHookEx(None, code, wparam, lparam);
             }
+            let delta = ((info.mouseData >> 16) as u16 as i16) as f64;
+            if delta == 0.0 {
+                return CallNextHookEx(None, code, wparam, lparam);
+            }
+            let ctrl = key_down(0x11);
+            send_hook_msg(HookMsg::Wheel { pt: info.pt, time: info.time, delta, ctrl });
         }
         _ => {}
     }
@@ -300,63 +423,93 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     if code < 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    if INPUT_SUPPRESSED.load(Ordering::SeqCst) || RECORDING_PAUSED.load(Ordering::SeqCst) {
+    let msg = wparam.0 as u32;
+    let info = *(lparam.0 as *const KBDLLHOOKSTRUCT);
+    if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+        let vk = info.vkCode as usize;
+        if vk < 256 {
+            HELD_VKS.lock().unwrap()[vk] = false;
+        }
         return CallNextHookEx(None, code, wparam, lparam);
     }
-    let msg = wparam.0 as u32;
-    if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
-        let info = *(lparam.0 as *const KBDLLHOOKSTRUCT);
-        let vk = info.vkCode as u16;
-        if let Some(direction) = zoom_shortcut(vk) {
-            handle_zoom_key(direction);
-        } else {
-            handle_key(vk);
-        }
+    if msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN {
+        return CallNextHookEx(None, code, wparam, lparam);
     }
+    if in_hook_skip_state() {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+    if info.flags.contains(LLKHF_INJECTED) {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+    // 忽略键盘自动连发（长按产生的重复 keyDown）。
+    let vk = info.vkCode as usize;
+    if vk < 256 {
+        let mut held = HELD_VKS.lock().unwrap();
+        if held[vk] {
+            return CallNextHookEx(None, code, wparam, lparam);
+        }
+        held[vk] = true;
+    }
+    if foreground_is_self() {
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+    let mut pt = POINT::default();
+    let _ = GetCursorPos(&mut pt);
+    send_hook_msg(HookMsg::KeyDown {
+        vk: info.vkCode as u16,
+        time: info.time,
+        mods: current_mods(),
+        pt,
+    });
     CallNextHookEx(None, code, wparam, lparam)
 }
 
-fn backend_snapshot() -> Option<(AppHandle, String, PathBuf)> {
-    BACKEND
-        .lock()
-        .unwrap()
-        .as_ref()
-        .map(|b| (b.app.clone(), b.project_id.clone(), b.shots_dir.clone()))
-}
+// ---------------------------------------------------------------------------
+// Windows 采集工作线程：串行处理钩子消息（UIA / 截屏 / 判定都在这里）
+// ---------------------------------------------------------------------------
 
-fn key_down(vk: i32) -> bool {
-    unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
-}
-
-fn zoom_shortcut(vk: u16) -> Option<&'static str> {
-    if !key_down(0x11) || key_down(0x12) || key_down(0x5B) || key_down(0x5C) {
-        return None;
+unsafe fn win_worker(
+    app: AppHandle,
+    project_id: String,
+    session_id: u64,
+    shots_dir: PathBuf,
+    rx: mpsc::Receiver<HookMsg>,
+) {
+    // 让线程持有持久的 UI Automation 实例（thread_local），避免每事件重新初始化 COM。
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    while let Ok(msg) = rx.recv() {
+        match msg {
+            HookMsg::LeftDown { pt, time, mods } => {
+                handle_left_down(&shots_dir, pt, time, mods);
+            }
+            HookMsg::LeftUp { pt, time } => {
+                handle_left_up(&app, &project_id, session_id, &shots_dir, pt, time);
+            }
+            HookMsg::RightDown { pt, time } => {
+                handle_right_down(&app, &project_id, session_id, &shots_dir, pt, time);
+            }
+            HookMsg::Wheel { pt, time, delta, ctrl } => {
+                if ctrl {
+                    handle_zoom_wheel(&app, &project_id, session_id, &shots_dir, pt, time, delta);
+                } else {
+                    handle_scroll(&app, &project_id, session_id, &shots_dir, pt, time);
+                }
+            }
+            HookMsg::KeyDown { vk, time, mods, pt } => {
+                handle_key(&app, &project_id, session_id, &shots_dir, vk, time, mods, pt);
+            }
+        }
     }
-    match vk {
-        0xBB | 0x6B => Some("in"),
-        0xBD | 0x6D => Some("out"),
-        0x30 | 0x60 => Some("reset"),
-        _ => None,
-    }
 }
 
-unsafe fn next_left_click_kind(info: &MSLLHOOKSTRUCT, pt: POINT) -> &'static str {
-    let mut last = LAST_CLICK.lock().unwrap();
-    let (lt, lx, ly, count) = *last;
-    let dbl_ms = GetDoubleClickTime();
-    let dx = (pt.x - lx).abs();
-    let dy = (pt.y - ly).abs();
-    let near = dx <= GetSystemMetrics(SM_CXDOUBLECLK) / 2
-        && dy <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
-    let within = info.time >= lt && info.time - lt <= dbl_ms;
-    let n = if within && near { count + 1 } else { 1 };
-    *last = (info.time, pt.x, pt.y, n);
-    if n >= 2 { "double" } else { "click" }
-}
-
-fn shot_tuple(shot: Option<Shot>) -> (Option<String>, Option<HelperRect>, u32, f64) {
+fn capture_tuple(shot: Option<CaptureResult>) -> (Option<String>, Option<HelperRect>, u32, f64) {
     match shot {
-        Some(s) => (Some(s.file), Some(rect_to_helper(s.frame)), s.index, s.scale),
+        Some(s) => (
+            s.file,
+            Some(rect_to_helper(s.frame)),
+            s.index,
+            s.scale,
+        ),
         None => (None, None, 0u32, 1.0),
     }
 }
@@ -371,70 +524,77 @@ fn target_to_helper(t: &UiaTarget) -> HelperTarget {
     }
 }
 
-unsafe fn handle_left_down(info: &MSLLHOOKSTRUCT) {
-    let pt = info.pt;
-    if is_self_point(pt) {
-        return;
-    }
-    let Some((_app, _project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let kind = next_left_click_kind(info, pt).to_string();
+fn submit(app: &AppHandle, session_id: u64, project_id: &str, event: HelperEvent) {
+    super::submit_event(app, session_id, project_id, event);
+}
+
+unsafe fn next_left_click_kind(time: u32, pt: POINT) -> &'static str {
+    let mut last = LAST_CLICK.lock().unwrap();
+    let (lt, lx, ly, count) = *last;
+    let dbl_ms = GetDoubleClickTime();
+    let dx = (pt.x - lx).abs();
+    let dy = (pt.y - ly).abs();
+    // 使用系统完整的双击矩形，而不是其一半，避免与系统双击判定不一致。
+    let near = dx <= GetSystemMetrics(SM_CXDOUBLECLK)
+        && dy <= GetSystemMetrics(SM_CYDOUBLECLK);
+    let within = time >= lt && time - lt <= dbl_ms;
+    let n = if within && near { count + 1 } else { 1 };
+    *last = (time, pt.x, pt.y, n);
+    if n >= 2 { "double" } else { "click" }
+}
+
+unsafe fn handle_left_down(shots_dir: &Path, pt: POINT, _time: u32, _mods: Mods) {
     let target = uia_target(pt).map(|t| t.0);
-    let ctrl = key_down(0x11);
-    let shift = key_down(0x10);
-    let (tx, rx) = mpsc::channel::<Option<Shot>>();
-    let x = pt.x;
-    let y = pt.y;
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let _ = tx.send(shot);
-    });
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
     *PENDING_LEFT.lock().unwrap() = Some(PendingLeft {
         down: pt,
-        t_ms: now_ms(),
-        kind,
+        hook_time: _time,
+        t_ms: super::monotonic_now_ms(),
         target,
-        ctrl,
-        shift,
-        shot_rx: rx,
+        shot,
     });
 }
 
-unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
-    let up = info.pt;
-    let pending = PENDING_LEFT.lock().unwrap().take();
-    let Some(pending) = pending else { return };
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
+unsafe fn handle_left_up(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    up: POINT,
+    time: u32,
+) {
+    let Some(mut pending) = PENDING_LEFT.lock().unwrap().take() else { return };
     let dx = (up.x - pending.down.x) as f64;
     let dy = (up.y - pending.down.y) as f64;
     let dist = (dx * dx + dy * dy).sqrt();
-    std::thread::spawn(move || {
+
+    if dist >= DRAG_THRESHOLD {
         // 拖动：不等待按下帧（“操作前”截图对选区/拖动无意义），直接按当前画面记录。
-        if dist >= DRAG_THRESHOLD {
-            let shot = capture_at(&shots_dir, up.x, up.y);
-            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-            let target_helper = pending.target.as_ref().map(target_to_helper);
-            let skip_text = pending
-                .target
-                .as_ref()
-                .map(|t| matches!(t.control_type, 50014 | 50015 | 50027))
-                .unwrap_or(false);
-            let selected_text = if skip_text {
-                None
-            } else {
-                query_text_selection(pending.down, up)
-            };
-            if let Some(text) = selected_text {
-                let rect = Rect::new(
-                    pending.down.x.min(up.x) as f64,
-                    pending.down.y.min(up.y) as f64,
-                    dx.abs(),
-                    dy.abs(),
-                );
-                let ev = HelperEvent::TextSelect {
+        let shot = capture_meta_at(shots_dir, up.x, up.y);
+        let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+        let target_helper = pending.target.as_ref().map(target_to_helper);
+        let skip_text = pending
+            .target
+            .as_ref()
+            .map(|t| t.secure || matches!(t.control_type, 50014 | 50015 | 50027))
+            .unwrap_or(false);
+        let selected_text = if skip_text {
+            None
+        } else {
+            query_text_selection(pending.down, up).filter(|t| !t.trim().is_empty())
+        };
+        if let Some(text) = selected_text {
+            let rect = Rect::new(
+                pending.down.x.min(up.x) as f64,
+                pending.down.y.min(up.y) as f64,
+                dx.abs(),
+                dy.abs(),
+            );
+            submit(
+                app,
+                session_id,
+                project_id,
+                HelperEvent::TextSelect {
                     x: pending.down.x as f64,
                     y: pending.down.y as f64,
                     t: pending.t_ms,
@@ -445,10 +605,14 @@ unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
                     target: target_helper,
                     text,
                     rect: Some(rect_to_helper(rect)),
-                };
-                super::handle_event(&app, &project_id, ev);
-            } else {
-                let ev = HelperEvent::Drag {
+                },
+            );
+        } else {
+            submit(
+                app,
+                session_id,
+                project_id,
+                HelperEvent::Drag {
                     from_x: pending.down.x as f64,
                     from_y: pending.down.y as f64,
                     to_x: up.x as f64,
@@ -459,23 +623,23 @@ unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
                     frame,
                     frame_bounds,
                     target: target_helper,
-                };
-                super::handle_event(&app, &project_id, ev);
-            }
-            return;
+                },
+            );
         }
+        return;
+    }
 
-        // 选择 / 多选：先独立于截图等待动作生效，再取按下帧与状态快照一起落盘。
-        if let Some(pre) = pending.target.as_ref().and_then(|t| t.selection.clone()) {
-            std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
-            if let Some(items) = query_selection_after(pending.down, &pre) {
-                let pre_shot = pending
-                    .shot_rx
-                    .recv_timeout(Duration::from_secs(10))
-                    .ok()
-                    .flatten();
-                let (frame, frame_bounds, screen_index, scale) = shot_tuple(pre_shot);
-                let ev = HelperEvent::Selection {
+    // 选择 / 多选：先独立于截图等待动作生效，再取按下帧与状态快照一起落盘。
+    if let Some(pre) = pending.target.as_ref().and_then(|t| t.selection.clone()) {
+        std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
+        if let Some(items) = query_selection_after(pending.down, &pre) {
+            let pre_shot = pending.shot.take();
+            let (frame, frame_bounds, screen_index, scale) = capture_tuple(pre_shot);
+            submit(
+                app,
+                session_id,
+                project_id,
+                HelperEvent::Selection {
                     x: pending.down.x as f64,
                     y: pending.down.y as f64,
                     t: pending.t_ms,
@@ -492,28 +656,30 @@ unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
                             state: it.state,
                         })
                         .collect(),
-                };
-                super::handle_event(&app, &project_id, ev);
-                return;
-            }
+                },
+            );
+            return;
         }
+    }
 
-        // 普通点击 / 双击：等待按下时的“操作前”画面。
-        let pre_shot = pending
-            .shot_rx
-            .recv_timeout(Duration::from_secs(10))
-            .ok()
-            .flatten();
-        let (frame, frame_bounds, screen_index, scale) = shot_tuple(pre_shot);
-        let redact: Vec<HelperRect> = pending
-            .target
-            .as_ref()
-            .filter(|t| t.secure)
-            .and_then(|t| t.bounds)
-            .map(|r| vec![rect_to_helper(r)])
-            .unwrap_or_default();
-        let ev = HelperEvent::Click {
-            kind: pending.kind,
+    // 普通点击 / 双击：等待按下时的“操作前”画面（已在按下阶段截好）。
+    let kind = next_left_click_kind(pending.hook_time, pending.down).to_string();
+    let pre_shot = pending.shot.take();
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(pre_shot);
+    let redact: Vec<HelperRect> = pending
+        .target
+        .as_ref()
+        .filter(|t| t.secure)
+        .and_then(|t| t.bounds)
+        .map(|r| vec![rect_to_helper(r)])
+        .unwrap_or_default();
+    let _ = time;
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Click {
+            kind,
             x: pending.down.x as f64,
             y: pending.down.y as f64,
             t: pending.t_ms,
@@ -523,20 +689,18 @@ unsafe fn handle_left_up(info: &MSLLHOOKSTRUCT) {
             frame_bounds,
             target: pending.target.as_ref().map(target_to_helper),
             redact,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-
-unsafe fn handle_right_down(info: &MSLLHOOKSTRUCT) {
-    let pt = info.pt;
-    if is_self_point(pt) {
-        return;
-    }
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
+unsafe fn handle_right_down(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    pt: POINT,
+    _time: u32,
+) {
     let target = uia_target(pt).map(|t| t.0);
     let redact: Vec<HelperRect> = target
         .as_ref()
@@ -544,51 +708,52 @@ unsafe fn handle_right_down(info: &MSLLHOOKSTRUCT) {
         .and_then(|t| t.bounds)
         .map(|r| vec![rect_to_helper(r)])
         .unwrap_or_default();
-    let x = pt.x;
-    let y = pt.y;
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-        let ev = HelperEvent::Click {
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Click {
             kind: "right".to_string(),
-            x: x as f64,
-            y: y as f64,
-            t: now_ms(),
+            x: pt.x as f64,
+            y: pt.y as f64,
+            t: super::monotonic_now_ms(),
             screen_index,
             scale,
             frame,
             frame_bounds,
             target: target.as_ref().map(target_to_helper),
             redact,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-unsafe fn handle_zoom_wheel(info: &MSLLHOOKSTRUCT, delta: f64) {
-    let pt = info.pt;
-    if is_self_point(pt) {
+unsafe fn handle_zoom_wheel(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    pt: POINT,
+    time: u32,
+    delta: f64,
+) {
+    if time.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
         return;
     }
-    let now = info.time;
-    if now.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
-        return;
-    }
-    LAST_ZOOM_MS.store(now, Ordering::Relaxed);
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let x = pt.x;
-    let y = pt.y;
+    LAST_ZOOM_MS.store(time, Ordering::Relaxed);
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+    let target = uia_target(pt).map(|t| t.0);
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
     let direction = if delta > 0.0 { "in" } else { "out" };
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let target = uia_target(POINT { x, y }).map(|t| t.0);
-        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-        let ev = HelperEvent::Zoom {
-            x: x as f64,
-            y: y as f64,
-            t: now_ms(),
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Zoom {
+            x: pt.x as f64,
+            y: pt.y as f64,
+            t: super::monotonic_now_ms(),
             screen_index,
             scale,
             frame,
@@ -597,34 +762,34 @@ unsafe fn handle_zoom_wheel(info: &MSLLHOOKSTRUCT, delta: f64) {
             direction: direction.to_string(),
             method: "ctrl+wheel".to_string(),
             delta,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-unsafe fn handle_zoom_key(direction: &'static str) {
-    let now = now_ms() as u32;
-    if now.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
+unsafe fn handle_zoom_key(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    direction: &'static str,
+    time: u32,
+    pt: POINT,
+) {
+    if time.wrapping_sub(LAST_ZOOM_MS.load(Ordering::Relaxed)) < ZOOM_COALESCE_MS {
         return;
     }
-    LAST_ZOOM_MS.store(now, Ordering::Relaxed);
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let mut pt = POINT::default();
-    let _ = GetCursorPos(&mut pt);
-    if is_self_point(pt) {
-        return;
-    }
-    let (x, y) = (pt.x, pt.y);
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let target = uia_target(POINT { x, y }).map(|t| t.0);
-        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-        let ev = HelperEvent::Zoom {
-            x: x as f64,
-            y: y as f64,
-            t: now_ms(),
+    LAST_ZOOM_MS.store(time, Ordering::Relaxed);
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+    let target = uia_target(pt).map(|t| t.0);
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Zoom {
+            x: pt.x as f64,
+            y: pt.y as f64,
+            t: super::monotonic_now_ms(),
             screen_index,
             scale,
             frame,
@@ -633,109 +798,110 @@ unsafe fn handle_zoom_key(direction: &'static str) {
             direction: direction.to_string(),
             method: "shortcut".to_string(),
             delta: 0.0,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-unsafe fn handle_scroll(lparam: LPARAM) {
-    let info = *(lparam.0 as *const MSLLHOOKSTRUCT);
-    let pt = info.pt;
-    if is_self_point(pt) {
+unsafe fn handle_scroll(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    pt: POINT,
+    time: u32,
+) {
+    if time.wrapping_sub(LAST_WHEEL_MS.load(Ordering::Relaxed)) < WHEEL_COALESCE_MS {
         return;
     }
-    // 滚轮去抖：合并窗口内的后续 wheel 消息直接跳过。
-    let now = info.time;
-    if now.wrapping_sub(LAST_WHEEL_MS.load(Ordering::Relaxed)) < WHEEL_COALESCE_MS {
-        return;
-    }
-    LAST_WHEEL_MS.store(now, Ordering::Relaxed);
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let x = pt.x;
-    let y = pt.y;
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let (frame, frame_bounds, screen_index, scale) = match shot {
-            Some(s) => (Some(s.file), Some(rect_to_helper(s.frame)), s.index, s.scale),
-            None => (None, None, 0u32, 1.0),
-        };
-        let ev = HelperEvent::Scroll {
-            x: x as f64,
-            y: y as f64,
-            t: now_ms(),
+    LAST_WHEEL_MS.store(time, Ordering::Relaxed);
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Scroll {
+            x: pt.x as f64,
+            y: pt.y as f64,
+            t: super::monotonic_now_ms(),
             screen_index,
             scale,
             frame,
             frame_bounds,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-unsafe fn handle_key(vk: u16) {
+unsafe fn handle_key(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    vk: u16,
+    time: u32,
+    mods: Mods,
+    pt: POINT,
+) {
+    if let Some(direction) = zoom_shortcut_with(vk, &mods) {
+        handle_zoom_key(app, project_id, session_id, shots_dir, direction, time, pt);
+        return;
+    }
     // Ctrl+A：优先识别为“选中文字”，取不到选中文本时回退为普通快捷键。
-    if vk == 0x41 && key_down(0x11) && !key_down(0x12) && !key_down(0x5B) && !key_down(0x5C) {
-        handle_ctrl_a_select();
+    // 必须排除 Shift/Alt/Win，避免 Ctrl+Shift+A 被误判为 Ctrl+A。
+    if vk == 0x41 && mods.ctrl && !mods.alt && !mods.win && !mods.shift {
+        handle_ctrl_a_select(app, project_id, session_id, shots_dir, pt);
         return;
     }
-    let Some(combo) = build_combo(vk) else {
+    let Some(combo) = build_combo_with(vk, &mods) else {
         return;
     };
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let mut pt = POINT::default();
-    let _ = GetCursorPos(&mut pt);
-    if is_self_point(pt) {
-        return;
-    }
-    let (x, y) = (pt.x, pt.y);
-    std::thread::spawn(move || {
-        let shot = capture_at(&shots_dir, x, y);
-        let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-        let ev = HelperEvent::Key {
+    let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+    let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+    submit(
+        app,
+        session_id,
+        project_id,
+        HelperEvent::Key {
             combo,
-            t: now_ms(),
+            t: super::monotonic_now_ms(),
             screen_index,
             scale,
             frame,
             frame_bounds,
-        };
-        super::handle_event(&app, &project_id, ev);
-    });
+        },
+    );
 }
 
-unsafe fn handle_ctrl_a_select() {
-    let Some((app, project_id, shots_dir)) = backend_snapshot() else {
-        return;
-    };
-    let mut pt = POINT::default();
-    let _ = GetCursorPos(&mut pt);
-    if is_self_point(pt) {
-        return;
-    }
-    let (cx, cy) = (pt.x, pt.y);
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
-        if let Some((text, bounds)) = query_focused_selection() {
-            let (px, py, x, y) = match bounds {
-                Some(b) if !b.is_empty() => (
-                    (b.x + b.w / 2.0).round() as i32,
-                    (b.y + b.h / 2.0).round() as i32,
-                    b.x + b.w / 2.0,
-                    b.y + b.h / 2.0,
-                ),
-                _ => (cx, cy, cx as f64, cy as f64),
-            };
-            let shot = capture_at(&shots_dir, px, py);
-            let target = uia_target(POINT { x: px, y: py }).map(|t| t.0);
-            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-            let ev = HelperEvent::TextSelect {
+unsafe fn handle_ctrl_a_select(
+    app: &AppHandle,
+    project_id: &str,
+    session_id: u64,
+    shots_dir: &Path,
+    pt: POINT,
+) {
+    std::thread::sleep(Duration::from_millis(SELECTION_SETTLE_MS));
+    let pb = pt;
+    if let Some((text, bounds)) = query_focused_selection() {
+        let (px, py, x, y) = match bounds {
+            Some(b) if !b.is_empty() => (
+                (b.x + b.w / 2.0).round() as i32,
+                (b.y + b.h / 2.0).round() as i32,
+                b.x + b.w / 2.0,
+                b.y + b.h / 2.0,
+            ),
+            _ => (pb.x, pb.y, pb.x as f64, pb.y as f64),
+        };
+        let shot = capture_meta_at(shots_dir, px, py);
+        let target = uia_target(POINT { x: px, y: py }).map(|t| t.0);
+        let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+        submit(
+            app,
+            session_id,
+            project_id,
+            HelperEvent::TextSelect {
                 x,
                 y,
-                t: now_ms(),
+                t: super::monotonic_now_ms(),
                 screen_index,
                 scale,
                 frame,
@@ -743,46 +909,57 @@ unsafe fn handle_ctrl_a_select() {
                 target: target.as_ref().map(target_to_helper),
                 text,
                 rect: bounds.map(rect_to_helper),
-            };
-            super::handle_event(&app, &project_id, ev);
-        } else {
-            let shot = capture_at(&shots_dir, cx, cy);
-            let (frame, frame_bounds, screen_index, scale) = shot_tuple(shot);
-            let ev = HelperEvent::Key {
+            },
+        );
+    } else {
+        let shot = capture_meta_at(shots_dir, pt.x, pt.y);
+        let (frame, frame_bounds, screen_index, scale) = capture_tuple(shot);
+        submit(
+            app,
+            session_id,
+            project_id,
+            HelperEvent::Key {
                 combo: "Ctrl+A".to_string(),
-                t: now_ms(),
+                t: super::monotonic_now_ms(),
                 screen_index,
                 scale,
                 frame,
                 frame_bounds,
-            };
-            super::handle_event(&app, &project_id, ev);
-        }
-    });
+            },
+        );
+    }
 }
 
-/// 读取当前修饰键状态并拼出 `Ctrl+Shift+S`；没有修饰键则返回 None。
-unsafe fn build_combo(vk: u16) -> Option<String> {
-    let down = |k: i32| (GetAsyncKeyState(k) as u16 & 0x8000) != 0;
-    let ctrl = down(0x11);
-    let alt = down(0x12);
-    let shift = down(0x10);
-    let win = down(0x5B) || down(0x5C);
-    if !(ctrl || alt || shift || win) {
+fn zoom_shortcut_with(vk: u16, mods: &Mods) -> Option<&'static str> {
+    if !mods.ctrl || mods.alt || mods.win {
+        return None;
+    }
+    match vk {
+        0xBB | 0x6B => Some("in"),
+        0xBD | 0x6D => Some("out"),
+        0x30 | 0x60 => Some("reset"),
+        _ => None,
+    }
+}
+
+/// 读取修饰键状态并拼出 `Ctrl+Shift+S`；必须包含 Ctrl/Alt/Win 之一，
+/// 仅 Shift 输入（大写字母/符号）不视为快捷键，与 macOS 端规则一致。
+fn build_combo_with(vk: u16, mods: &Mods) -> Option<String> {
+    if !(mods.ctrl || mods.alt || mods.win) {
         return None;
     }
     let key = key_name(vk)?;
     let mut parts: Vec<&str> = Vec::new();
-    if ctrl {
+    if mods.ctrl {
         parts.push("Ctrl");
     }
-    if alt {
+    if mods.alt {
         parts.push("Alt");
     }
-    if shift {
+    if mods.shift {
         parts.push("Shift");
     }
-    if win {
+    if mods.win {
         parts.push("Win");
     }
     parts.push(&key);
@@ -1221,6 +1398,15 @@ struct Shot {
     scale: f64,
 }
 
+/// 手动录制的截屏结果：即使 PNG 写入失败也保留显示器矩形/序号/缩放，
+/// 让核心仍能用正确屏幕边界兜底成步。
+struct CaptureResult {
+    file: Option<String>,
+    frame: Rect,
+    index: u32,
+    scale: f64,
+}
+
 /// 从屏幕坐标区域抓取一帧并保存为 PNG（BGRA -> RGBA）。
 fn save_capture_region(dir: &Path, src_x: i32, src_y: i32, w: i32, h: i32) -> Option<String> {
     if w <= 0 || h <= 0 {
@@ -1277,7 +1463,8 @@ fn save_capture_region(dir: &Path, src_x: i32, src_y: i32, w: i32, h: i32) -> Op
     }
 }
 
-fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
+/// 解析操作点所在显示器并尝试截取一帧；截屏失败仍返回显示器元数据。
+fn capture_meta_at(dir: &Path, px: i32, py: i32) -> Option<CaptureResult> {
     let mons = monitors();
     let idx = mons
         .iter()
@@ -1287,15 +1474,8 @@ fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
     if m.w <= 0 || m.h <= 0 {
         return None;
     }
-    // 用 MonitorFromPoint 确认物理边界；枚举值一般已足够，这里仅作兜底。
-    unsafe {
-        let hmon = MonitorFromPoint(POINT { x: px, y: py }, MONITOR_DEFAULTTONEAREST);
-        let mut mi: MONITORINFO = std::mem::zeroed();
-        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        let _ = GetMonitorInfoW(hmon, &mut mi);
-    }
-    let file = save_capture_region(dir, m.x, m.y, m.w, m.h)?;
-    Some(Shot {
+    let file = save_capture_region(dir, m.x, m.y, m.w, m.h);
+    Some(CaptureResult {
         file,
         frame: Rect::new(m.x as f64, m.y as f64, m.w as f64, m.h as f64),
         index: idx as u32,
@@ -1303,13 +1483,21 @@ fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
     })
 }
 
+fn capture_at(dir: &Path, px: i32, py: i32) -> Option<Shot> {
+    let captured = capture_meta_at(dir, px, py)?;
+    let file = captured.file?;
+    Some(Shot {
+        file,
+        frame: captured.frame,
+        index: captured.index,
+        scale: captured.scale,
+    })
+}
+
 // ---------------------------------------------------------------------------
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    super::monotonic_now_ms()
 }
 
 #[cfg(test)]
@@ -1336,6 +1524,40 @@ mod tests {
         assert!(meta.len() > 1000, "PNG 体积异常：{}", meta.len());
         assert!(shot.frame.w > 0.0 && shot.frame.h > 0.0);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn combo_requires_non_shift_modifier_and_preserves_shift_with_ctrl() {
+        let shift_only = Mods { shift: true, ..Mods::default() };
+        assert!(build_combo_with(0x41, &shift_only).is_none());
+        let none = Mods::default();
+        assert!(build_combo_with(0x41, &none).is_none());
+
+        let ctrl_shift = Mods { ctrl: true, shift: true, ..Mods::default() };
+        assert_eq!(
+            build_combo_with(0x41, &ctrl_shift).as_deref(),
+            Some("Ctrl+Shift+A")
+        );
+        let ctrl = Mods { ctrl: true, ..Mods::default() };
+        assert_eq!(build_combo_with(0x41, &ctrl).as_deref(), Some("Ctrl+A"));
+        let win = Mods { win: true, ..Mods::default() };
+        assert_eq!(build_combo_with(0x52, &win).as_deref(), Some("Win+R"));
+    }
+
+    #[test]
+    fn zoom_shortcut_requires_ctrl_without_alt_or_win() {
+        let ctrl = Mods { ctrl: true, ..Mods::default() };
+        assert_eq!(zoom_shortcut_with(0xBB, &ctrl), Some("in"));
+        assert_eq!(zoom_shortcut_with(0xBD, &ctrl), Some("out"));
+        assert_eq!(zoom_shortcut_with(0x30, &ctrl), Some("reset"));
+
+        let ctrl_alt = Mods { ctrl: true, alt: true, ..Mods::default() };
+        assert_eq!(zoom_shortcut_with(0xBB, &ctrl_alt), None);
+        let shift_only = Mods { shift: true, ..Mods::default() };
+        assert_eq!(zoom_shortcut_with(0xBB, &shift_only), None);
+        // Ctrl+Shift+=（Ctrl++）仍识别为放大。
+        let ctrl_shift = Mods { ctrl: true, shift: true, ..Mods::default() };
+        assert_eq!(zoom_shortcut_with(0xBB, &ctrl_shift), Some("in"));
     }
 }
 

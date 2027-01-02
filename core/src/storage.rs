@@ -105,10 +105,16 @@ impl ProjectStore {
         let dir = self.doc_dir(&doc.id)?;
         fs::create_dir_all(dir.join(SHOTS_DIR))?;
         let json = serde_json::to_string_pretty(doc)?;
-        // 先写临时文件再原子替换，避免中途崩溃写出半截 JSON。
-        let tmp = dir.join(format!("{DOC_FILE}.tmp"));
+        // 先写唯一临时文件再原子替换，避免中途崩溃或并发写入时共享同一个
+        // `document.json.tmp` 造成互相覆盖/rename 失败。
+        static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = dir.join(format!(".{DOC_FILE}.{}.{}.tmp", std::process::id(), seq));
         fs::write(&tmp, json)?;
-        fs::rename(&tmp, dir.join(DOC_FILE))?;
+        if let Err(e) = fs::rename(&tmp, dir.join(DOC_FILE)) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.into());
+        }
         Ok(())
     }
 

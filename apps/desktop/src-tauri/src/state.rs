@@ -11,6 +11,9 @@ pub struct AppState {
     pub store: ProjectStore,
     pub recorder: Mutex<StepRecorder>,
     pub session: Mutex<Session>,
+    /// 文档级写入互斥：录制单写者线程、AI 文案写回与 AI 自动执行等
+    /// 跨模块的 `load → 修改 → write` 通过它串行化，避免互相覆盖。
+    pub doc_lock: Mutex<()>,
     /// 应用设置（形状 / AI / 快捷键）。持久化到数据目录的 settings.json。
     pub settings: Mutex<Settings>,
     pub data_dir: PathBuf,
@@ -40,6 +43,7 @@ impl AppState {
             store: ProjectStore::new(root),
             recorder: Mutex::new(recorder),
             session: Mutex::new(Session::default()),
+            doc_lock: Mutex::new(()),
             settings: Mutex::new(settings),
             data_dir,
             settings_path,

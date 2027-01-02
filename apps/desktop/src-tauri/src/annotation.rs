@@ -168,16 +168,12 @@ pub fn save(app: &AppHandle, state: &AppState, data_url: &str) -> Result<Annotat
     let file_name = format!("anno-{}.png", now_ms());
     std::fs::write(shots_dir.join(&file_name), &bytes).map_err(|e| format!("保存标注截图失败：{e}"))?;
 
-    let mut doc = state
-        .store
-        .load(&project_id)
-        .map_err(|e| format!("读取录制文档失败：{e}"))?;
     let (cx, cy) = (ctx.frame.x + ctx.frame.w / 2.0, ctx.frame.y + ctx.frame.h / 2.0);
     let raw = RawClick {
         kind: StepKind::Manual,
         x: cx,
         y: cy,
-        t_ms: now_ms(),
+        t_ms: crate::capture::monotonic_now_ms(),
         target: Some(TargetInfo {
             role: "annotation".into(),
             name: "屏幕标注".into(),
@@ -191,40 +187,29 @@ pub fn save(app: &AppHandle, state: &AppState, data_url: &str) -> Result<Annotat
         scale_factor: ctx.scale_factor,
         pre_action: false,
     };
-    let idx = {
-        let mut recorder = state.recorder.lock().unwrap();
-        recorder
-            .push_click(&mut doc, raw, &[])
-            .ok_or_else(|| "写入屏幕标注步骤失败".to_string())?
-    };
-    if let Some(step) = doc.steps.get_mut(idx) {
-        step.kind = StepKind::Manual;
-        step.title = "屏幕标注".into();
-        step.description = "录制中对当前屏幕的标注说明。".into();
-        step.annotation = None;
-        step.manual_annotations.clear();
-    }
-    doc.touch();
-    state
-        .store
-        .write_document(&doc)
-        .map_err(|e| format!("保存录制文档失败：{e}"))?;
-    let visible_steps = doc.steps.iter().filter(|s| !s.hidden).count();
-    let _ = app.emit("sl://step-added", serde_json::json!({ "count": doc.steps.len() }));
+    // 通过录制会话的串行工作线程追加手动步骤，与录制事件共享同一份内存文档。
+    let saved = crate::capture::submit_manual_step(
+        app,
+        &project_id,
+        raw,
+        "屏幕标注".into(),
+        "录制中对当前屏幕的标注说明。".into(),
+        true,
+    )?;
     let _ = app.emit(
         "sl://annotation-status",
         serde_json::json!({
             "type": "saved",
-            "message": format!("屏幕标注已保存为第 {visible_steps} 步"),
-            "stepCount": doc.steps.len(),
+            "message": format!("屏幕标注已保存为第 {} 步", saved.visible_steps),
+            "stepCount": saved.step_count,
         }),
     );
     cleanup();
     close_window(app);
     Ok(AnnotationSaveResult {
-        step_index: idx,
-        step_count: doc.steps.len(),
-        visible_steps,
+        step_index: saved.step_index,
+        step_count: saved.step_count,
+        visible_steps: saved.visible_steps,
         title: "屏幕标注".into(),
     })
 }

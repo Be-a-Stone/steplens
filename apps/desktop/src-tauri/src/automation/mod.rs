@@ -191,6 +191,8 @@ pub fn execute_plan(app: AppHandle, project_id: String, plan: AutoPlan) {
 
 fn run_plan(app: &AppHandle, project_id: &str, plan: &AutoPlan) -> Result<(), ExecError> {
     let state = app.state::<AppState>();
+    // 与手动录制的串行工作线程、AI 文案写回互斥，避免整份文档互相覆盖。
+    let _doc_guard = state.doc_lock.lock().unwrap();
     let mut doc = state
         .store
         .load(project_id)

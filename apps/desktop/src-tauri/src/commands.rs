@@ -154,6 +154,7 @@ pub fn load_project(state: State<AppState>, id: String) -> R<Document> {
 pub fn save_project(state: State<AppState>, doc: Document) -> R<()> {
     let mut doc = doc;
     doc.touch();
+    let _guard = state.doc_lock.lock().unwrap();
     state.store.write_document(&doc).map_err(err)
 }
 
@@ -187,6 +188,7 @@ impl From<RectInput> for Rect {
 
 #[tauri::command]
 pub fn add_annotation(state: State<AppState>, id: String, step_id: String, rect: RectInput, ellipse: bool) -> R<Document> {
+    let _guard = state.doc_lock.lock().unwrap();
     let mut doc = state.store.load(&id).map_err(err)?;
     let step = doc.find_step_mut(&step_id).ok_or("步骤不存在")?;
     step.manual_annotations.push(Annotation {
@@ -202,6 +204,7 @@ pub fn add_annotation(state: State<AppState>, id: String, step_id: String, rect:
 
 #[tauri::command]
 pub fn add_redaction(state: State<AppState>, id: String, step_id: String, rect: RectInput) -> R<Document> {
+    let _guard = state.doc_lock.lock().unwrap();
     let mut doc = state.store.load(&id).map_err(err)?;
     let step = doc.find_step_mut(&step_id).ok_or("步骤不存在")?;
     step.redactions.push(Redaction {
@@ -216,6 +219,7 @@ pub fn add_redaction(state: State<AppState>, id: String, step_id: String, rect: 
 
 #[tauri::command]
 pub fn clear_annotations(state: State<AppState>, id: String, step_id: String) -> R<Document> {
+    let _guard = state.doc_lock.lock().unwrap();
     let mut doc = state.store.load(&id).map_err(err)?;
     let step = doc.find_step_mut(&step_id).ok_or("步骤不存在")?;
     step.manual_annotations.clear();
@@ -728,14 +732,9 @@ pub fn check_browser_control(
 }
 
 #[tauri::command]
-pub fn start_recording(app: AppHandle, state: State<AppState>, project_id: String) -> R<()> {
-    {
-        // 录制前清空 reader 状态，并注入当前圈选形状。
-        let shape = state.settings.lock().unwrap().annotation_shape.to_annotation_type();
-        let mut rec = state.recorder.lock().unwrap();
-        rec.reset();
-        rec.set_annotation_shape(shape);
-    }
+pub fn start_recording(app: AppHandle, _state: State<AppState>, project_id: String) -> R<()> {
+    // 由 capture::start 校验是否已有录制会话并重置 recorder，避免重复启动时
+    // 先重置正在进行的录制状态或叠加第二套钩子。
     capture::start(app.clone(), project_id)?;
     // 主窗口隐藏到托盘，显示悬浮窗并把其排除出截图。
     crate::enter_recording_ui(&app);
@@ -767,6 +766,7 @@ fn run_ai_for_project(
         (s.ai.clone(), s.prompt_body(), s.network.clone())
     };
     let st = app.state::<AppState>();
+    let _doc_guard = st.doc_lock.lock().unwrap();
     let mut doc = st.store.load(project_id).map_err(|e| e.to_string())?;
     let changed = crate::ai::generate_document(&mut doc, &ai, &system, mode, &network);
     if changed > 0 {
