@@ -113,6 +113,26 @@ export type ProjectSummary = {
   coverShot: string | null;
 };
 
+export type GitChange = {
+  path: string;
+  indexStatus: string;
+  worktreeStatus: string;
+  staged: boolean;
+  unstaged: boolean;
+  untracked: boolean;
+  conflicted: boolean;
+};
+
+export type GitStatus = {
+  isRepo: boolean;
+  branch: string | null;
+  changes: GitChange[];
+  hasCommits: boolean;
+  ahead: number;
+  behind: number;
+  repoPath: string | null;
+};
+
 export type PermissionReport = {
   ax: boolean;
   screen: boolean;
@@ -393,6 +413,14 @@ export const api = {
   loadProject: (id: string) => invoke<Document>("load_project", { id }),
   saveProject: (doc: Document) => invoke<void>("save_project", { doc }),
   deleteProject: (id: string) => invoke<void>("delete_project", { id }),
+  gitStatus: (projectId: string) => invoke<GitStatus>("git_status", { projectId }),
+  gitInit: (projectId: string) => invoke<GitStatus>("git_init", { projectId }),
+  gitStage: (projectId: string, paths: string[]) =>
+    invoke<GitStatus>("git_stage", { projectId, paths }),
+  gitUnstage: (projectId: string, paths: string[]) =>
+    invoke<GitStatus>("git_unstage", { projectId, paths }),
+  gitCommit: (projectId: string, message: string) =>
+    invoke<GitStatus>("git_commit", { projectId, message }),
   readShot: (id: string, file: string) => invoke<string>("read_shot", { id, file }),
   addAnnotation: (id: string, stepId: string, rect: Rect, ellipse = false) =>
     invoke<Document>("add_annotation", { id, stepId, rect, ellipse }),

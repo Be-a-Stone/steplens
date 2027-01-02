@@ -2138,6 +2138,393 @@ html[data-theme="dark"] .workbench .modal-back {
   outline-offset: -1px;
 }
 
+/* ============ Git 源代码管理视图 ============ */
+.wb-activity-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--wb-accent-fill);
+  color: #ffffff;
+  font-family: var(--wb-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--wb-bg-activity);
+}
+.wb-git-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.wb-git-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 8px 16px;
+}
+.wb-git-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 8px 12px;
+  color: var(--wb-text-muted);
+  text-align: center;
+}
+.wb-git-empty-icon {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--wb-border-strong);
+  border-radius: 6px;
+  background: var(--wb-bg-editor);
+  color: var(--wb-accent);
+}
+.wb-git-empty-icon.error {
+  border-color: var(--wb-error);
+  color: var(--wb-error);
+}
+.wb-git-empty b {
+  color: var(--wb-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wb-git-empty p {
+  margin: 0;
+  color: var(--wb-text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.wb-git-empty .wb-btn {
+  margin-top: 4px;
+}
+.wb-git-error-text {
+  color: var(--wb-error) !important;
+  word-break: break-word;
+}
+.wb-git-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+.wb-git-branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--wb-text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.wb-git-branch > svg {
+  flex: 0 0 auto;
+  color: var(--wb-accent);
+}
+.wb-git-branch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-git-branch-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  color: var(--wb-text-muted);
+  font-family: var(--wb-font-mono);
+  font-size: 10px;
+}
+.wb-git-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--wb-bg-selected);
+  color: var(--wb-accent);
+  font-family: var(--wb-font-ui);
+  font-size: 10px;
+}
+.wb-git-project-name,
+.wb-git-path {
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-git-project-name {
+  color: var(--wb-text-secondary);
+  font-size: 11.5px;
+}
+.wb-git-path {
+  color: var(--wb-text-muted);
+  font-family: var(--wb-font-mono);
+  font-size: 10px;
+}
+.wb-git-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-bg-editor);
+  color: var(--wb-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.wb-git-notice > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.wb-git-notice.ok {
+  border-color: var(--green-border);
+  background: var(--green-soft);
+  color: var(--wb-success);
+}
+.wb-git-notice.error {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--wb-error);
+}
+.wb-git-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px 0;
+  color: var(--wb-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wb-git-spacer {
+  flex: 1;
+}
+.wb-git-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--wb-accent);
+  font: inherit;
+  font-size: 10.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.wb-git-link:hover:not(:disabled) {
+  color: var(--wb-accent-hover);
+  text-decoration: underline;
+}
+.wb-git-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wb-git-clean {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-bg-editor);
+  color: var(--wb-success);
+  font-size: 11.5px;
+}
+.wb-git-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wb-git-change {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 4px 3px 6px;
+  border-radius: 3px;
+}
+.wb-git-change:hover {
+  background: var(--wb-bg-hover);
+}
+.wb-git-status {
+  flex: 0 0 auto;
+  width: 16px;
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.tone-modified { color: var(--wb-warning); }
+.tone-added { color: var(--wb-success); }
+.tone-deleted { color: var(--wb-error); }
+.tone-untracked { color: var(--wb-accent); }
+.tone-conflict { color: var(--wb-error); }
+.tone-renamed { color: var(--wb-info); }
+.wb-git-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wb-text-primary);
+  font-size: 11.5px;
+}
+.wb-git-change-actions {
+  display: flex;
+  gap: 1px;
+  flex: 0 0 auto;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+.wb-git-change:hover .wb-git-change-actions,
+.wb-git-change:focus-within .wb-git-change-actions {
+  opacity: 1;
+}
+.wb-git-icon-btn {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--wb-text-muted);
+  cursor: pointer;
+}
+.wb-git-icon-btn:hover:not(:disabled) {
+  background: var(--wb-bg-selected);
+  color: var(--wb-accent);
+}
+.wb-git-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wb-git-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wb-border);
+}
+.wb-git-commit-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-bg-input);
+  color: var(--wb-text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.45;
+  outline: none;
+  resize: vertical;
+  user-select: text;
+}
+.wb-git-commit-input:focus {
+  border-color: var(--wb-focus);
+  box-shadow: 0 0 0 1px var(--wb-focus-soft);
+}
+.wb-git-commit-input::placeholder {
+  color: var(--wb-text-muted);
+}
+.wb-git-commit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-git-staged-count {
+  color: var(--wb-text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.wb-git-commit-btn {
+  flex: 0 0 auto;
+  min-width: 54px;
+  height: 26px;
+  padding: 0 12px;
+}
+.wb-spin {
+  animation: wb-spin 0.9s linear infinite;
+}
+
+/* ============ 新建项目 Git 确认弹窗 ============ */
+.wb-git-prompt {
+  width: 480px;
+}
+.wb-git-prompt-icon {
+  color: var(--wb-accent);
+}
+.wb-git-prompt-project {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-bg-sidebar);
+  color: var(--wb-text-primary);
+  font-size: 12.5px;
+}
+.wb-git-prompt-project > svg {
+  flex: 0 0 auto;
+  color: var(--wb-accent);
+}
+.wb-git-prompt-project span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-git-prompt-points {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--wb-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.wb-git-prompt-points code {
+  padding: 1px 4px;
+  border: 1px solid var(--wb-border);
+  border-radius: 3px;
+  background: var(--wb-bg-sidebar);
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+}
+.wb-git-prompt-foot {
+  margin-top: 4px;
+}
+
+/* 文档标签显示主侧栏时，给历史编辑器三栏让出空间 */
+.wb-body--sidebar-open .editor {
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+}
+@media (max-width: 1180px) {
+  .wb-body--sidebar-open .editor {
+    grid-template-columns: 170px minmax(0, 1fr) 260px;
+  }
+}
+@media (max-width: 1020px) {
+  .wb-body--sidebar-open .editor {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .wb-body--sidebar-open .editor > .detail {
+    display: none;
+  }
+}
+
 /* 动画 */
 @keyframes wb-pulse {
   0%,
@@ -2156,6 +2543,11 @@ html[data-theme="dark"] .workbench .modal-back {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes wb-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

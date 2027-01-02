@@ -38,6 +38,7 @@ export type IconName =
   | "share"
   | "scroll"
   | "info"
+  | "git"
   | "star"
   | "shield"
   | "guide";
@@ -252,6 +253,15 @@ function paths(name: IconName): ReactNode {
           <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
           <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5" />
           <path d="M9 8h7M9 12h5" />
+        </>
+      );
+    case "git":
+      return (
+        <>
+          <circle cx="6" cy="5" r="2" />
+          <circle cx="6" cy="19" r="2" />
+          <circle cx="18" cy="9" r="2" />
+          <path d="M6 7v10M6 15c0-4 12-2 12-4V11" />
         </>
       );
     default:

@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  api,
+  type GitStatus,
   type PermissionReport,
   type ProjectSummary,
   type Settings,
@@ -15,6 +17,7 @@ import {
   categoryMeta,
   type SettingsCategory,
 } from "../components/settingsCategories";
+import GitView from "./GitView";
 
 export type WorkbenchTabKind = "welcome" | "settings" | "doc";
 
@@ -25,7 +28,7 @@ export type WorkbenchTab = {
   docId?: string;
 };
 
-export type PrimaryView = "workspace" | "record" | "plugins" | "settings";
+export type PrimaryView = "workspace" | "git" | "record" | "plugins" | "settings";
 export type PanelTab = "problems" | "output" | "plan";
 
 export type OutputLogLine = {
@@ -72,6 +75,7 @@ type Props = {
   onSetPanelTab: (tab: PanelTab) => void;
   onStartRecording: (id: string) => void | Promise<void>;
   onStopRecording: () => void | Promise<void>;
+  onLog?: (text: string, level?: OutputLogLine["level"]) => void;
 };
 
 type PaletteMode = "commands" | "quick";
@@ -921,12 +925,47 @@ export default function Workbench({
   onSetPanelTab,
   onStartRecording,
   onStopRecording,
+  onLog,
 }: Props) {
   const [palette, setPalette] = useState<{
     open: boolean;
     mode: PaletteMode;
     initialQuery: string;
   }>({ open: false, mode: "commands", initialQuery: "" });
+  const [gitStatus, setGitStatus] = useState<GitStatus | null>(null);
+  const [gitLoading, setGitLoading] = useState(false);
+  const [gitError, setGitError] = useState<string | null>(null);
+  const [gitRefreshSeq, setGitRefreshSeq] = useState(0);
+  const refreshGit = useCallback(() => setGitRefreshSeq((v) => v + 1), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeDocId) {
+      setGitStatus(null);
+      setGitError(null);
+      setGitLoading(false);
+      return;
+    }
+    setGitLoading(true);
+    setGitError(null);
+    api
+      .gitStatus(activeDocId)
+      .then((status) => {
+        if (!cancelled) setGitStatus(status);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setGitStatus(null);
+          setGitError(e instanceof Error ? e.message : String(e));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setGitLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDocId, gitRefreshSeq]);
 
   const openPalette = (mode: PaletteMode, initialQuery = "") => {
     setPalette({ open: true, mode, initialQuery });
@@ -1002,6 +1041,13 @@ export default function Workbench({
         group: "导航",
         icon: "settings",
         run: () => onOpenSettings(),
+      },
+      {
+        id: "source-control",
+        label: "打开源代码管理",
+        group: "Git",
+        icon: "git",
+        run: () => onSetPrimaryView("git"),
       },
       {
         id: "plugin-picker",
@@ -1081,6 +1127,7 @@ export default function Workbench({
     onOpenPluginPicker,
     onOpenSettings,
     onOpenWelcome,
+    onSetPrimaryView,
     onStartRecording,
     onStopRecording,
     onTogglePanel,
@@ -1134,8 +1181,11 @@ export default function Workbench({
     return items;
   }, [onOpenPlugin, onOpenProject, onOpenSettings, onOpenWelcome, plugins, projects]);
 
-  const showSidebar = sidebarOpen && activeTab?.kind !== "doc";
+  const showSidebar =
+    sidebarOpen && (activeTab?.kind !== "doc" || primaryView !== "workspace");
   const activeActivity: PrimaryView = primaryView;
+  const activeProject = projects.find((p) => p.id === activeDocId) ?? null;
+  const gitChangeCount = gitStatus?.isRepo ? gitStatus.changes.length : 0;
 
   const issueItems = useMemo(() => {
     const list: { level: "warn" | "error" | "info"; text: string }[] = [];
@@ -1174,7 +1224,7 @@ export default function Workbench({
         onToggleTheme={onToggleTheme}
       />
 
-      <div className="wb-body">
+      <div className={`wb-body ${showSidebar ? "wb-body--sidebar-open" : ""}`}>
         <nav className="wb-activity" aria-label="活动栏">
           <div className="wb-activity-top">
             <button
@@ -1186,6 +1236,21 @@ export default function Workbench({
               onClick={() => onSetPrimaryView("workspace")}
             >
               <Icon name="folder" size={20} />
+            </button>
+            <button
+              type="button"
+              className={`wb-activity-item ${activeActivity === "git" ? "active" : ""}`}
+              title={gitChangeCount > 0 ? `源代码管理（${gitChangeCount} 处更改）` : "源代码管理"}
+              aria-label="源代码管理"
+              aria-pressed={activeActivity === "git"}
+              onClick={() => onSetPrimaryView("git")}
+            >
+              <Icon name="git" size={20} />
+              {gitChangeCount > 0 && (
+                <span className="wb-activity-badge">
+                  {gitChangeCount > 99 ? "99+" : gitChangeCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -1234,27 +1299,39 @@ export default function Workbench({
           </div>
         </nav>
 
-        {showSidebar && (
-          <WorkbenchSidebar
-            view={activeActivity}
-            projects={projects}
-            activeDocId={activeDocId}
-            plugins={plugins}
-            perms={perms}
-            recordingId={recordingId}
-            appSettings={appSettings}
-            settingsCategory={settingsCategory}
-            onOpenProject={onOpenProject}
-            onDeleteProject={onDeleteProject}
-            onNewDoc={onNewDoc}
-            onStartRecording={onStartRecording}
-            onStopRecording={onStopRecording}
-            onOpenPlugin={onOpenPlugin}
-            onOpenPluginPicker={onOpenPluginPicker}
-            onSelectSettingsCategory={onSelectSettingsCategory}
-            onOpenWelcome={onOpenWelcome}
-          />
-        )}
+        {showSidebar &&
+          (activeActivity === "git" ? (
+            <GitView
+              projectId={activeDocId}
+              projectTitle={activeProject?.title}
+              status={gitStatus}
+              loading={gitLoading}
+              error={gitError}
+              onRefresh={refreshGit}
+              onStatus={setGitStatus}
+              onLog={onLog}
+            />
+          ) : (
+            <WorkbenchSidebar
+              view={activeActivity}
+              projects={projects}
+              activeDocId={activeDocId}
+              plugins={plugins}
+              perms={perms}
+              recordingId={recordingId}
+              appSettings={appSettings}
+              settingsCategory={settingsCategory}
+              onOpenProject={onOpenProject}
+              onDeleteProject={onDeleteProject}
+              onNewDoc={onNewDoc}
+              onStartRecording={onStartRecording}
+              onStopRecording={onStopRecording}
+              onOpenPlugin={onOpenPlugin}
+              onOpenPluginPicker={onOpenPluginPicker}
+              onSelectSettingsCategory={onSelectSettingsCategory}
+              onOpenWelcome={onOpenWelcome}
+            />
+          ))}
 
         <div className="wb-main">
           <div className="wb-tabs" role="tablist" aria-label="编辑器标签">

@@ -8,7 +8,7 @@
  * Tauri 运行时不会加载本模块；生产打包行为不变。
  */
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import type { Document, Rect, Settings, Step } from "../api";
+import type { Document, GitChange, GitStatus, Rect, Settings, Step } from "../api";
 
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
 
@@ -190,6 +190,68 @@ function persistDoc() {
 }
 
 let currentDoc: Document = loadPreviewDoc();
+
+// ---- 预览 Git 仓库：按项目 id 维护一份内存/本地存储状态 ----
+type PreviewGitRepo = {
+  branch: string;
+  hasCommits: boolean;
+  changes: GitChange[];
+};
+
+const GIT_STORAGE_KEY = "steplens.preview.git";
+
+function loadPreviewGit(): Record<string, PreviewGitRepo> {
+  try {
+    const raw = localStorage.getItem(GIT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, PreviewGitRepo>;
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {
+    /* 忽略损坏的预览 Git 状态 */
+  }
+  return {};
+}
+
+function persistPreviewGit() {
+  try {
+    localStorage.setItem(GIT_STORAGE_KEY, JSON.stringify(previewGit));
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
+let previewGit: Record<string, PreviewGitRepo> = loadPreviewGit();
+
+function previewGitStatus(projectId: string): GitStatus {
+  const repo = previewGit[projectId];
+  if (!repo) {
+    return {
+      isRepo: false,
+      branch: null,
+      changes: [],
+      hasCommits: false,
+      ahead: 0,
+      behind: 0,
+      repoPath: null,
+    };
+  }
+  return {
+    isRepo: true,
+    branch: repo.branch,
+    changes: structuredClone(repo.changes),
+    hasCommits: repo.hasCommits,
+    ahead: 0,
+    behind: 0,
+    repoPath: `${previewDataDir}\\projects\\${projectId}`,
+  };
+}
+
+function previewGitRepo(projectId: string): PreviewGitRepo {
+  const repo = previewGit[projectId];
+  if (!repo) throw new Error("当前项目尚未初始化 Git 仓库");
+  return repo;
+}
 
 function handle(cmd: string, args: any): unknown {
   switch (cmd) {
@@ -377,11 +439,104 @@ function handle(cmd: string, args: any): unknown {
       persistDoc();
       return null;
     case "delete_project":
+      if (args?.id) {
+        delete previewGit[String(args.id)];
+        persistPreviewGit();
+      }
       if (args?.id === currentDoc.id) {
         currentDoc = makeDoc();
         persistDoc();
       }
       return null;
+
+    // ---- Git 管理 ----
+    case "git_status":
+      return previewGitStatus(String(args?.projectId ?? ""));
+    case "git_init": {
+      const projectId = String(args?.projectId ?? "");
+      if (!projectId) throw new Error("缺少项目 id");
+      if (!previewGit[projectId]) {
+        previewGit[projectId] = {
+          branch: "main",
+          hasCommits: false,
+          changes: [
+            {
+              path: "document.json",
+              indexStatus: "?",
+              worktreeStatus: "?",
+              staged: false,
+              unstaged: false,
+              untracked: true,
+              conflicted: false,
+            },
+          ],
+        };
+        persistPreviewGit();
+      }
+      return previewGitStatus(projectId);
+    }
+    case "git_stage": {
+      const projectId = String(args?.projectId ?? "");
+      const repo = previewGitRepo(projectId);
+      const paths: string[] = Array.isArray(args?.paths) ? args.paths.map(String) : [];
+      const wanted = new Set(paths);
+      for (const change of repo.changes) {
+        if (!wanted.has(change.path)) continue;
+        if (change.untracked) {
+          change.indexStatus = "A";
+          change.worktreeStatus = " ";
+          change.staged = true;
+          change.unstaged = false;
+          change.untracked = false;
+        } else if (change.unstaged) {
+          change.indexStatus = change.indexStatus === "?" ? "A" : "M";
+          change.worktreeStatus = " ";
+          change.staged = true;
+          change.unstaged = false;
+        }
+      }
+      persistPreviewGit();
+      return previewGitStatus(projectId);
+    }
+    case "git_unstage": {
+      const projectId = String(args?.projectId ?? "");
+      const repo = previewGitRepo(projectId);
+      const paths: string[] = Array.isArray(args?.paths) ? args.paths.map(String) : [];
+      const wanted = new Set(paths);
+      for (const change of repo.changes) {
+        if (!wanted.has(change.path) || !change.staged) continue;
+        if (repo.hasCommits) {
+          change.indexStatus = " ";
+          change.worktreeStatus = "M";
+          change.staged = false;
+          change.unstaged = true;
+        } else {
+          change.indexStatus = "?";
+          change.worktreeStatus = "?";
+          change.staged = false;
+          change.unstaged = false;
+          change.untracked = true;
+        }
+      }
+      persistPreviewGit();
+      return previewGitStatus(projectId);
+    }
+    case "git_commit": {
+      const projectId = String(args?.projectId ?? "");
+      const repo = previewGitRepo(projectId);
+      const message = String(args?.message ?? "").trim();
+      if (!message) throw new Error("提交信息不能为空");
+      if (!repo.changes.some((c) => c.staged)) {
+        throw new Error("没有暂存的更改，请先暂存要提交的文件");
+      }
+      repo.hasCommits = true;
+      repo.changes = repo.changes
+        .filter((c) => !c.staged)
+        .map((c) => ({ ...c, staged: false }));
+      persistPreviewGit();
+      return previewGitStatus(projectId);
+    }
+
     case "read_shot":
       return PLACEHOLDER_SHOT;
 

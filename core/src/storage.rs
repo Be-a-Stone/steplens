@@ -74,6 +74,11 @@ impl ProjectStore {
         Ok(self.root.join(Self::safe_id(id)?))
     }
 
+    /// 项目目录（`<数据目录>/projects/<id>`），供 Git 等桌面端功能使用。
+    pub fn project_dir(&self, id: &str) -> Result<PathBuf> {
+        self.doc_dir(id)
+    }
+
     pub fn shots_dir(&self, id: &str) -> Result<PathBuf> {
         Ok(self.doc_dir(id)?.join(SHOTS_DIR))
     }

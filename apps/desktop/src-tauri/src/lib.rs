@@ -6,6 +6,7 @@ mod capture;
 mod clipboard;
 mod commands;
 mod data_storage;
+mod git;
 #[cfg(not(feature = "portable"))]
 mod mcp;
 mod network;
@@ -58,6 +59,11 @@ macro_rules! app_invoke_handler {
             commands::load_project,
             commands::save_project,
             commands::delete_project,
+            git::git_status,
+            git::git_init,
+            git::git_stage,
+            git::git_unstage,
+            git::git_commit,
             commands::read_shot,
             commands::add_annotation,
             commands::add_redaction,
@@ -109,6 +115,11 @@ macro_rules! app_invoke_handler {
             commands::load_project,
             commands::save_project,
             commands::delete_project,
+            git::git_status,
+            git::git_init,
+            git::git_stage,
+            git::git_unstage,
+            git::git_commit,
             commands::read_shot,
             commands::add_annotation,
             commands::add_redaction,
